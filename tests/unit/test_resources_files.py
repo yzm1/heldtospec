@@ -1,6 +1,6 @@
 import os
 
-from lydite.resources import ManagedTempDir, ManagedTempFile, cleanup_registry
+from heldtospec.resources import ManagedTempDir, ManagedTempFile, cleanup_registry
 
 
 class TestManagedFiles:

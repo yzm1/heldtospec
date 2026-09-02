@@ -13,7 +13,7 @@ def _run(config: Path, *options: str) -> list[dict]:
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "-c",
             str(config),
             "--format",
@@ -42,7 +42,7 @@ def test_parallel_process_pool_matches_sequential_results(tmp_path: Path) -> Non
         "group,sequence,value\na,1,1\na,2,3\nb,1,10\nb,2,14\n",
         encoding="utf-8",
     )
-    config = tmp_path / "lydite.yaml"
+    config = tmp_path / "heldtospec.yaml"
     config.write_text(
         f"""
 sources:

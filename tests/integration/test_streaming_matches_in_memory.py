@@ -54,7 +54,7 @@ def _values(workspace, streaming: bool) -> dict[str, float]:
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "-c",
             "c.yaml",
             *(["--streaming"] if streaming else []),
@@ -66,7 +66,7 @@ def _values(workspace, streaming: bool) -> dict[str, float]:
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
         timeout=900,
     )
     assert completed.returncode == 0, completed.stderr[-500:]

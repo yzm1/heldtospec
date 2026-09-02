@@ -14,7 +14,7 @@ turn exactly this into a `DataIngestError`:
 
 import pytest
 
-from lydite.errors import DataIngestError
+from heldtospec.errors import DataIngestError
 
 
 @pytest.fixture
@@ -22,7 +22,7 @@ def iceberg_module(monkeypatch):
     """`pyiceberg` is an optional extra and is absent in most environments, so
     `read_iceberg` raises ImportError before reaching the path check. Substitute
     the guard to exercise the check itself."""
-    import lydite.ingest.iceberg as module
+    import heldtospec.ingest.iceberg as module
 
     monkeypatch.setattr(module, "pyiceberg", object())
     module.read_iceberg.cache_clear()

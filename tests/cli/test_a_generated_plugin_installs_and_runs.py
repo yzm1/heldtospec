@@ -4,13 +4,13 @@
 tests pass, the package directory is renamed, no file still references the
 template, bad names are rejected. All of that is about the files on disk.
 
-None of it installs the plugin and runs Lydite with it, which is the first
+None of it installs the plugin and runs HeldToSpec with it, which is the first
 thing a plugin author does and the only thing that exercises the entry points.
-The template declares three groups -- `lydite.metrics`, `lydite.loaders` and
-`lydite.outputs` -- and a project can be perfectly well-formed with every one
-of them pointing somewhere Lydite never looks.
+The template declares three groups -- `heldtospec.metrics`, `heldtospec.loaders` and
+`heldtospec.outputs` -- and a project can be perfectly well-formed with every one
+of them pointing somewhere HeldToSpec never looks.
 
-The venv is created with `--system-site-packages` so Lydite and Polars are
+The venv is created with `--system-site-packages` so HeldToSpec and Polars are
 already visible: it costs about two seconds, and the plugin goes in with
 `--no-deps`. Installing into the running interpreter instead would put the
 template's metrics into the process-global registry for every other test in
@@ -35,7 +35,7 @@ def installed_plugin(tmp_path_factory):
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "create-plugin",
             "my_probe_plugin",
             "-o",
@@ -72,13 +72,13 @@ def installed_plugin(tmp_path_factory):
     return workspace, python
 
 
-def _lydite(python, cwd, *args, **env):
+def _heldtospec(python, cwd, *args, **env):
     return subprocess.run(
-        [str(python), "-m", "lydite", *args],
+        [str(python), "-m", "heldtospec", *args],
         capture_output=True,
         text=True,
         cwd=cwd,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL", **env},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL", **env},
         timeout=600,
     )
 
@@ -110,7 +110,7 @@ def test_the_plugin_imports_once_installed(installed_plugin):
 
 def test_its_metric_is_discovered(data):
     workspace, python = data
-    listed = _lydite(python, workspace, "--list-metrics")
+    listed = _heldtospec(python, workspace, "--list-metrics")
     assert "count_above_threshold" in listed.stdout, listed.stdout[-400:]
 
 
@@ -132,7 +132,7 @@ def test_its_metric_computes_the_right_answer(data):
                 parameters: {threshold: 3.0}
         """,
     )
-    completed = _lydite(python, workspace, "-c", config)
+    completed = _heldtospec(python, workspace, "-c", config)
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "│ 2" in completed.stdout.replace("  ", " "), (
@@ -140,7 +140,7 @@ def test_its_metric_computes_the_right_answer(data):
     )
 
 
-def test_its_loader_reads_a_file_lydite_could_not_otherwise_open(data):
+def test_its_loader_reads_a_file_heldtospec_could_not_otherwise_open(data):
     workspace, python = data
     config = _config(
         workspace,
@@ -150,7 +150,7 @@ def test_its_loader_reads_a_file_lydite_could_not_otherwise_open(data):
         validate: [{name: t, dataset: s, scope: table, checks: [row_count]}]
         """,
     )
-    completed = _lydite(python, workspace, "-c", config)
+    completed = _heldtospec(python, workspace, "-c", config)
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert "row_count" in completed.stdout
@@ -171,7 +171,9 @@ def test_its_output_target_is_registered_and_invoked(data):
             url: https://example.invalid/hook
         """,
     )
-    completed = _lydite(python, workspace, "-c", config, LYDITE_LOG_LEVEL="ERROR")
+    completed = _heldtospec(
+        python, workspace, "-c", config, HELDTOSPEC_LOG_LEVEL="ERROR"
+    )
 
     combined = completed.stdout + completed.stderr
     assert "example_webhook" in combined, combined[-500:]
@@ -194,13 +196,13 @@ def test_a_required_plugin_output_that_fails_promotes_the_exit_code(data):
             required: true
         """,
     )
-    from lydite.errors import ExitCode
+    from heldtospec.errors import ExitCode
 
-    completed = _lydite(python, workspace, "-c", config)
+    completed = _heldtospec(python, workspace, "-c", config)
     assert completed.returncode == ExitCode.PLUGIN_ERROR, completed.stdout
 
 
 def test_an_optional_plugin_output_that_fails_does_not(data):
     workspace, python = data
-    completed = _lydite(python, workspace, "-c", "output.yaml")
+    completed = _heldtospec(python, workspace, "-c", "output.yaml")
     assert completed.returncode == 0, completed.stdout

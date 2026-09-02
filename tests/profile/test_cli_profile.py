@@ -5,7 +5,7 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from lydite.cli.main import main
+from heldtospec.cli.main import main
 
 
 def test_cli_profile_command(tmp_path, capsys):
@@ -13,7 +13,7 @@ def test_cli_profile_command(tmp_path, capsys):
     p = tmp_path / "data.parquet"
     df.write_parquet(p)
 
-    test_args = ["lydite", "profile", str(p), "--format", "json"]
+    test_args = ["heldtospec", "profile", str(p), "--format", "json"]
 
     with patch.object(sys, "argv", test_args):
         with pytest.raises(SystemExit) as cm:

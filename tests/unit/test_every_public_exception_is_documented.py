@@ -1,7 +1,7 @@
 """A name a caller can `except` must be one they can look up.
 
-`lydite.__all__` exports 37 exception classes. `docs/api/core.md` rendered
-five of them: the `::: lydite.errors` directive carried an explicit
+`heldtospec.__all__` exports 37 exception classes. `docs/api/core.md` rendered
+five of them: the `::: heldtospec.errors` directive carried an explicit
 `members:` list, so the other thirty-two were public API documented nowhere
 at all.
 
@@ -30,8 +30,8 @@ def _public_exception_names() -> list[str]:
     sys.path.insert(0, str(REPO_ROOT / "src"))
     import inspect
 
-    import lydite
-    import lydite.errors as errors
+    import heldtospec
+    import heldtospec.errors as errors
 
     return sorted(
         name
@@ -39,16 +39,16 @@ def _public_exception_names() -> list[str]:
         if inspect.isclass(obj)
         and issubclass(obj, Exception)
         and obj is not Exception
-        and name in lydite.__all__
+        and name in heldtospec.__all__
     )
 
 
 def _errors_directive_options() -> dict:
     text = CORE_API.read_text(encoding="utf-8")
     match = re.search(
-        r"^::: lydite\.errors\n((?:^[ \t]+.*\n|^\n)*)", text, flags=re.MULTILINE
+        r"^::: heldtospec\.errors\n((?:^[ \t]+.*\n|^\n)*)", text, flags=re.MULTILINE
     )
-    assert match, "docs/api/core.md no longer renders `lydite.errors` at all"
+    assert match, "docs/api/core.md no longer renders `heldtospec.errors` at all"
     block = "\n".join(line[4:] for line in match.group(1).splitlines() if line.strip())
     return yaml.safe_load(block) or {}
 
@@ -67,8 +67,8 @@ def test_the_api_reference_does_not_render_a_hand_picked_subset():
 
     missing = sorted(set(_public_exception_names()) - set(members))
     assert not missing, (
-        f"`::: lydite.errors` lists members explicitly and omits {missing}. "
-        "Those names are in `lydite.__all__`, so a caller can catch them and "
+        f"`::: heldtospec.errors` lists members explicitly and omits {missing}. "
+        "Those names are in `heldtospec.__all__`, so a caller can catch them and "
         "has nowhere to read what they mean. Either drop the `members:` list "
         "so everything public renders, or take the names out of `__all__`."
     )

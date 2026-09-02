@@ -1,10 +1,10 @@
 """Tests for the example plugin metrics."""
 
 # Import the metrics module which registers metrics on import
-import lydite_example_plugin.metrics  # noqa: F401
+import heldtospec_example_plugin.metrics  # noqa: F401
 import polars as pl
 
-from lydite.registry import metric
+from heldtospec.registry import metric
 
 
 class TestMeanDeviation:

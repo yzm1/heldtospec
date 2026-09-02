@@ -2,7 +2,7 @@
 
 import polars as pl
 
-from lydite.metrics.cross_table import (
+from heldtospec.metrics.cross_table import (
     foreign_key_null_rate,
     lookup_coverage,
     orphan_count,

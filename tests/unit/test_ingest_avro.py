@@ -5,8 +5,8 @@ import fastavro
 import polars as pl
 import pytest
 
-from lydite.errors import DataIngestError
-from lydite.ingest.avro import read_avro
+from heldtospec.errors import DataIngestError
+from heldtospec.ingest.avro import read_avro
 
 
 @pytest.fixture

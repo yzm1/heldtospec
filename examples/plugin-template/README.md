@@ -1,8 +1,8 @@
-# Lydite Example Plugin
+# HeldToSpec Example Plugin
 
-A minimal example demonstrating how to create a Lydite plugin package.
+A minimal example demonstrating how to create a HeldToSpec plugin package.
 
-**Target Lydite series:** 0.3.x
+**Target HeldToSpec series:** 0.3.x
 
 > **📖 Documentation:** See [docs/PLUGIN_API_VERSIONING.md](../../docs/PLUGIN_API_VERSIONING.md) for versioning strategy
 
@@ -10,19 +10,19 @@ A minimal example demonstrating how to create a Lydite plugin package.
 
 This plugin package shows how to:
 
-1. **Register custom metrics** via the `lydite.metrics` entry point
-2. **Add custom file loaders** via the `lydite.loaders` entry point
-3. **Create custom output targets** via the `lydite.outputs` entry point
+1. **Register custom metrics** via the `heldtospec.metrics` entry point
+2. **Add custom file loaders** via the `heldtospec.loaders` entry point
+3. **Create custom output targets** via the `heldtospec.outputs` entry point
 
 ## Requirements
 
 - Python 3.10+
-- Lydite 0.3.x
+- HeldToSpec 0.3.x
 
 ```toml
-# Pin to specific Lydite minor version for stability
+# Pin to specific HeldToSpec minor version for stability
 dependencies = [
-    "lydite>=0.3.0,<0.4.0",
+    "heldtospec>=0.3.0,<0.4.0",
 ]
 ```
 
@@ -31,13 +31,13 @@ dependencies = [
 For local development:
 
 ```bash
-pip install -e /path/to/lydite-example-plugin
+pip install -e /path/to/heldtospec-example-plugin
 ```
 
 Once published to PyPI:
 
 ```bash
-pip install lydite-example-plugin
+pip install heldtospec-example-plugin
 ```
 
 ## Usage
@@ -96,11 +96,11 @@ outputs:
 ## Project Structure
 
 ```
-lydite-example-plugin/
+heldtospec-example-plugin/
 ├── pyproject.toml          # Package config with entry points
 ├── README.md
 ├── src/
-│   └── lydite_example_plugin/
+│   └── heldtospec_example_plugin/
 │       ├── __init__.py
 │       ├── metrics.py      # Custom metrics
 │       ├── loaders.py      # Custom file loaders
@@ -113,7 +113,7 @@ lydite-example-plugin/
 ## Creating Your Own Plugin
 
 1. Copy this template directory
-2. Rename `lydite_example_plugin` to your package name
+2. Rename `heldtospec_example_plugin` to your package name
 3. Update `pyproject.toml` with your details
 4. Add your custom metrics, loaders, and outputs
 5. Register them via entry points in `pyproject.toml`
@@ -121,35 +121,35 @@ lydite-example-plugin/
 
 ## Entry Point Reference
 
-### lydite.metrics
+### heldtospec.metrics
 
 ```toml
-[project.entry-points."lydite.metrics"]
+[project.entry-points."heldtospec.metrics"]
 # Bundle name = module path
 my_bundle = "my_plugin.metrics"
 ```
 
 The module is imported and all `@register` decorated functions are discovered.
 
-### lydite.loaders
+### heldtospec.loaders
 
 ```toml
-[project.entry-points."lydite.loaders"]
+[project.entry-points."heldtospec.loaders"]
 # Extension = module:function
 ".xyz" = "my_plugin.loaders:read_xyz"
 ```
 
 Function signature: `(path: Path) -> pl.LazyFrame`
 
-### lydite.outputs
+### heldtospec.outputs
 
 ```toml
-[project.entry-points."lydite.outputs"]
+[project.entry-points."heldtospec.outputs"]
 # Type name = module:class
 "my_output" = "my_plugin.outputs:MyOutputClass"
 ```
 
-Class must implement the `OutputTarget` protocol from `lydite.outputs`.
+Class must implement the `OutputTarget` protocol from `heldtospec.outputs`.
 
 ## License
 

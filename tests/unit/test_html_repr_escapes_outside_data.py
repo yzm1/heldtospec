@@ -17,8 +17,8 @@ others, so this was an omission rather than a decision.
 
 import pytest
 
-from lydite.results import ExecutionStatus, RunResult, TaskResult
-from lydite.validation.thresholds import ThresholdViolation
+from heldtospec.results import ExecutionStatus, RunResult, TaskResult
+from heldtospec.validation.thresholds import ThresholdViolation
 
 PAYLOAD = '<img src=x onerror="alert(1)">'
 ESCAPED = "&lt;img src=x onerror="

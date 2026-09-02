@@ -22,7 +22,7 @@ import sys
 
 import polars as pl
 
-from lydite import dag
+from heldtospec import dag
 
 CONFIG = """version: "0.2"
 sources:
@@ -60,7 +60,7 @@ def _run(config, out, *flags):
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "--config",
             str(config),
             "--format",

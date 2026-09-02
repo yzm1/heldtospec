@@ -24,7 +24,7 @@ import textwrap
 
 import pytest
 
-from lydite.cli.config_loader import load_configs_from_paths
+from heldtospec.cli.config_loader import load_configs_from_paths
 
 
 @pytest.fixture

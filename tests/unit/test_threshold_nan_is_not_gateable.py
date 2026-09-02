@@ -8,7 +8,7 @@ not run." NaN slipped past that guard because NaN *is* a float.
 The consequence is worse than a skipped rule. Every comparison against NaN is
 False, so both `nan < rule.min` and `nan > rule.max` report "no violation" and
 the run exits 0 with no output at all. The metric that produced one in practice
-was `ks_test` from `packages/lydite-stats`, where scipy returns NaN on an empty
+was `ks_test` from `packages/heldtospec-stats`, where scipy returns NaN on an empty
 sample - but the guard belongs here, because the threshold layer should not
 depend on every present and future metric avoiding NaN.
 
@@ -20,8 +20,8 @@ import logging
 
 import pytest
 
-from lydite.config import ThresholdRule
-from lydite.validation.thresholds import check_thresholds
+from heldtospec.config import ThresholdRule
+from heldtospec.validation.thresholds import check_thresholds
 
 NAN = float("nan")
 INF = float("inf")
@@ -39,7 +39,7 @@ def _rows(value):
 def test_nan_never_counts_as_a_satisfied_bound(rule, caplog):
     """No violation is raised - matching the documented `None` behaviour - but
     it must not happen silently."""
-    with caplog.at_level(logging.WARNING, logger="lydite"):
+    with caplog.at_level(logging.WARNING, logger="heldtospec"):
         violations = check_thresholds(_rows(NAN), {"drift": rule}, {})
 
     assert violations == []
@@ -49,7 +49,7 @@ def test_nan_never_counts_as_a_satisfied_bound(rule, caplog):
 
 
 def test_the_warning_names_the_metric_and_the_rule(caplog):
-    with caplog.at_level(logging.WARNING, logger="lydite"):
+    with caplog.at_level(logging.WARNING, logger="heldtospec"):
         check_thresholds(_rows(NAN), {"drift": ThresholdRule(max=0.1)}, {})
     warning = " ".join(record.message for record in caplog.records)
     assert "drift" in warning and "max=0.1" in warning
@@ -59,7 +59,7 @@ def test_the_warning_names_the_metric_and_the_rule(caplog):
 def test_nan_is_rejected_however_it_is_spelled(value, caplog):
     """`_coerce_numeric_value` parses strings too, and `float("nan")` succeeds,
     so the string forms have to be caught on the same path."""
-    with caplog.at_level(logging.WARNING, logger="lydite"):
+    with caplog.at_level(logging.WARNING, logger="heldtospec"):
         assert (
             check_thresholds(_rows(value), {"drift": ThresholdRule(max=0.1)}, {}) == []
         )

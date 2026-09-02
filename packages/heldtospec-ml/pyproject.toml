@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=80.3.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "heldtospec-ml"
+version = "0.1.0"
+description = "Machine Learning metrics for HeldToSpec"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [
+    {name = "HeldToSpec Contributors"}
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+dependencies = [
+    "heldtospec>=0.2.0",
+    "scikit-learn>=1.0.0",
+    "polars>=0.19.0",
+]
+
+[project.entry-points."heldtospec.metrics"]
+heldtospec_ml = "heldtospec_ml"

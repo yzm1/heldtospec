@@ -29,10 +29,10 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from lydite.config import AnalysisTask, DataSourceDefinition, RootConfig
-from lydite.output import output_registry
-from lydite.registry import MetricMetadata
-from lydite.validator import validate_config
+from heldtospec.config import AnalysisTask, DataSourceDefinition, RootConfig
+from heldtospec.output import output_registry
+from heldtospec.registry import MetricMetadata
+from heldtospec.validator import validate_config
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -64,11 +64,12 @@ def stubbed_registry():
         callable=MagicMock(), name="metric1", description="Test metric"
     )
     with (
-        patch("lydite.validator.build_dataset", return_value=frame),
+        patch("heldtospec.validator.build_dataset", return_value=frame),
         patch(
-            "lydite.validator.get_all_metrics", return_value={"metric1": MagicMock()}
+            "heldtospec.validator.get_all_metrics",
+            return_value={"metric1": MagicMock()},
         ),
-        patch("lydite.validator.get_metric_metadata", return_value=metadata),
+        patch("heldtospec.validator.get_metric_metadata", return_value=metadata),
     ):
         yield
 
@@ -78,7 +79,7 @@ def _cli(tmp_path, output_type):
     config = tmp_path / "c.yaml"
     config.write_text(CONFIG.format(output_type=output_type))
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config), "--validate-config"],
+        [sys.executable, "-m", "heldtospec", "-c", str(config), "--validate-config"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

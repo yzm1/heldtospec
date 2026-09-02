@@ -42,7 +42,7 @@ def data_files(tmp_path):
 
 class TestEnvVarsCannotInjectStructure:
     def test_a_value_cannot_add_a_data_file(self, data_files, monkeypatch):
-        from lydite.cli.config_loader import load_configs_from_paths
+        from heldtospec.cli.config_loader import load_configs_from_paths
 
         cfg = _write(
             data_files,
@@ -72,7 +72,7 @@ validate:
         assert files[0].alias == "main"
 
     def test_a_value_cannot_add_a_mapping_key(self, data_files, monkeypatch):
-        from lydite.cli.config_loader import load_configs_from_paths
+        from heldtospec.cli.config_loader import load_configs_from_paths
 
         cfg = _write(
             data_files,
@@ -99,7 +99,7 @@ class TestOrdinarySubstitutionStillWorks:
     """The risk of the fix is breaking configs that were fine."""
 
     def test_block_style(self, data_files, monkeypatch):
-        from lydite.cli.config_loader import load_configs_from_paths
+        from heldtospec.cli.config_loader import load_configs_from_paths
 
         cfg = _write(
             data_files,
@@ -123,7 +123,7 @@ validate:
     def test_flow_style(self, data_files, monkeypatch):
         """`{path: ${VAR}}` is invalid YAML on its own - `{` opens a nested
         mapping. Substituting after the parse must not break it."""
-        from lydite.cli.config_loader import load_configs_from_paths
+        from heldtospec.cli.config_loader import load_configs_from_paths
 
         cfg = _write(
             data_files,
@@ -149,7 +149,7 @@ validate:
         assert config.analysis_tasks[0].sample_size == 25
 
     def test_embedded_in_a_longer_value(self, data_files, monkeypatch):
-        from lydite.cli.config_loader import load_configs_from_paths
+        from heldtospec.cli.config_loader import load_configs_from_paths
 
         cfg = _write(
             data_files,
@@ -171,7 +171,7 @@ class TestNothingToCheckIsAnError:
     @staticmethod
     def _run(*args):
         return subprocess.run(
-            [sys.executable, "-m", "lydite.cli.main", *args],
+            [sys.executable, "-m", "heldtospec.cli.main", *args],
             capture_output=True,
             text=True,
             timeout=180,
@@ -202,8 +202,8 @@ class TestNothingToCheckIsAnError:
 
 class TestNonMappingRoot:
     def test_the_message_names_the_real_mistake(self, tmp_path):
-        from lydite.cli.config_loader import load_configs_from_paths
-        from lydite.errors import ConfigError
+        from heldtospec.cli.config_loader import load_configs_from_paths
+        from heldtospec.errors import ConfigError
 
         cfg = _write(tmp_path, "list.yaml", "- a\n- b\n")
         with pytest.raises(ConfigError) as exc:

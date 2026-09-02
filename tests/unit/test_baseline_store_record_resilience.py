@@ -21,8 +21,8 @@ import json
 
 import pytest
 
-from lydite.anomaly.baseline import BaselineStore
-from lydite.anomaly.models import Baseline, BaselineStats, MetricIdentity
+from heldtospec.anomaly.baseline import BaselineStore
+from heldtospec.anomaly.models import Baseline, BaselineStats, MetricIdentity
 
 
 def _identity(dataset: str = "sales") -> MetricIdentity:

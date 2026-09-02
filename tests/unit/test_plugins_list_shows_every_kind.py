@@ -1,8 +1,8 @@
 """`plugins list` must show every plugin kind it renders, or it misleads.
 
 Four of the six groups, not all six. The tests below check metrics, loaders,
-outputs and scopes against the registries behind them; `lydite.hooks` and
-`lydite.ingest` have no section here and no filter flag, and appear only in
+outputs and scopes against the registries behind them; `heldtospec.hooks` and
+`heldtospec.ingest` have no section here and no filter flag, and appear only in
 `plugins entrypoints`. That gap is covered by
 `test_plugins_list_declares_what_it_omits`, which asserts the command says so
 rather than leaving a user unable to tell "not rendered" from "not installed".
@@ -11,10 +11,10 @@ The original title of this file claimed every kind while its own last test is
 named `test_the_default_listing_still_shows_all_four`, which is the accurate
 number.
 
-The command describes itself as listing "all registered Lydite plugins from
+The command describes itself as listing "all registered HeldToSpec plugins from
 entry points and built-in registries", and showed metrics, file loaders and
 output targets. Scopes were absent - no section, no `--scopes` flag - though
-`lydite.scopes` is one of the six plugin entry-point groups and `register_scope`
+`heldtospec.scopes` is one of the six plugin entry-point groups and `register_scope`
 is public API. Someone who wrote a custom scope had no way to ask whether it had
 registered, which is the same gap that once hid `.json` and `.yaml` from the
 loader list.
@@ -36,7 +36,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 def _run(*flags: str) -> str:
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", "plugins", "list", *flags],
+        [sys.executable, "-m", "heldtospec", "plugins", "list", *flags],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -59,14 +59,14 @@ def _rendered(text: str, name: str) -> bool:
 
 
 def test_every_registered_scope_is_listed(full_listing):
-    from lydite.scopes.strategies import ALL_SCOPES
+    from heldtospec.scopes.strategies import ALL_SCOPES
 
     missing = sorted(s for s in ALL_SCOPES if not _rendered(full_listing, s))
     assert missing == [], f"scopes registered but not listed: {missing}"
 
 
 def test_every_registered_output_is_listed(full_listing):
-    from lydite.output import output_registry
+    from heldtospec.output import output_registry
 
     missing = sorted(
         o for o in output_registry.list_available() if not _rendered(full_listing, o)
@@ -75,7 +75,7 @@ def test_every_registered_output_is_listed(full_listing):
 
 
 def test_every_supported_extension_is_listed(full_listing):
-    from lydite.ingest import list_supported_extensions
+    from heldtospec.ingest import list_supported_extensions
 
     missing = sorted(
         e for e in list_supported_extensions() if not _rendered(full_listing, e)

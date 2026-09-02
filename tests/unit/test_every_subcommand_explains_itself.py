@@ -1,9 +1,9 @@
-"""`lydite <command> --help` must say what the command does.
+"""`heldtospec <command> --help` must say what the command does.
 
 Eight of the thirteen subcommands set only `help=`, which argparse shows in the
 *parent's* listing. Their own `--help` was a bare usage block:
 
-    usage: lydite doctor [-h] [-c CONFIG]
+    usage: heldtospec doctor [-h] [-c CONFIG]
 
     options:
       -h, --help           show this help message and exit
@@ -19,7 +19,7 @@ later is covered without editing this file.
 
 import pytest
 
-from lydite.cli.parser import create_parser
+from heldtospec.cli.parser import create_parser
 
 
 def _subcommands() -> dict:
@@ -43,7 +43,7 @@ def test_there_are_subcommands_to_check():
 def test_the_subcommand_has_a_description(name):
     description = (getattr(_subcommands()[name], "description", None) or "").strip()
     assert description, (
-        f"`lydite {name} --help` shows no description; set description= on its "
+        f"`heldtospec {name} --help` shows no description; set description= on its "
         f"parser so the command explains itself where a user asks"
     )
 
@@ -58,6 +58,6 @@ def test_the_description_says_more_than_the_one_line_help(name):
     parser = _subcommands()[name]
     description = " ".join((parser.description or "").split())
     assert len(description) > 40, (
-        f"`lydite {name} --help` describes itself in {len(description)} "
+        f"`heldtospec {name} --help` describes itself in {len(description)} "
         f"characters: {description!r}"
     )

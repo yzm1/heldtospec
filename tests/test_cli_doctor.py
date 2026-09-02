@@ -3,14 +3,14 @@ from unittest.mock import MagicMock, patch
 import pytest
 from rich.console import Console
 
-from lydite.cli.doctor import (
+from heldtospec.cli.doctor import (
     check_config,
     check_dependencies,
     check_environment,
     run_doctor,
 )
-from lydite.config.models import RootConfig
-from lydite.errors import ConfigError
+from heldtospec.config.models import RootConfig
+from heldtospec.errors import ConfigError
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def mock_console():
 
 
 def test_check_dependencies_quiet_no_issues(mock_console):
-    with patch("lydite.cli.doctor.get_installed_version", return_value="1.0.0"):
+    with patch("heldtospec.cli.doctor.get_installed_version", return_value="1.0.0"):
         check_dependencies(mock_console, quiet=True)
     # Should not print anything if no issues
     mock_console.print.assert_not_called()
@@ -30,7 +30,9 @@ def test_check_dependencies_quiet_with_issues(mock_console):
     def mock_get_version(pkg):
         return None if pkg == "polars" else "1.0.0"
 
-    with patch("lydite.cli.doctor.get_installed_version", side_effect=mock_get_version):
+    with patch(
+        "heldtospec.cli.doctor.get_installed_version", side_effect=mock_get_version
+    ):
         check_dependencies(mock_console, quiet=True)
 
     # Should print table because core pkg is missing
@@ -41,7 +43,9 @@ def test_numpy_is_a_diagnosed_core_dependency(mock_console):
     def mock_get_version(package):
         return None if package == "numpy" else "1.0.0"
 
-    with patch("lydite.cli.doctor.get_installed_version", side_effect=mock_get_version):
+    with patch(
+        "heldtospec.cli.doctor.get_installed_version", side_effect=mock_get_version
+    ):
         issues_found = check_dependencies(mock_console, quiet=True)
 
     assert issues_found is True
@@ -49,7 +53,7 @@ def test_numpy_is_a_diagnosed_core_dependency(mock_console):
 
 
 def test_check_environment_quiet(mock_console):
-    with patch.dict("os.environ", {"LYDITE_TEST": "val"}, clear=True):
+    with patch.dict("os.environ", {"HELDTOSPEC_TEST": "val"}, clear=True):
         check_environment(mock_console, quiet=True)
     mock_console.print.assert_not_called()
 
@@ -68,7 +72,7 @@ def test_check_config_valid_quiet(mock_console, tmp_path):
     # program never produced. It survived only while `check_config` did
     # nothing with the config beyond loading it; now that it validates one,
     # a mock reports itself invalid ("MagicMock is not JSON serializable").
-    with patch("lydite.cli.doctor.load_configs_from_paths") as mock_load:
+    with patch("heldtospec.cli.doctor.load_configs_from_paths") as mock_load:
         mock_load.return_value = RootConfig()
         check_config(mock_console, str(config_file), quiet=True)
 
@@ -80,7 +84,7 @@ def test_check_config_invalid_quiet(mock_console, tmp_path):
     config_file.touch()
 
     with patch(
-        "lydite.cli.doctor.load_configs_from_paths",
+        "heldtospec.cli.doctor.load_configs_from_paths",
         side_effect=ConfigError("Bad config"),
     ):
         check_config(mock_console, str(config_file), quiet=True)
@@ -91,13 +95,13 @@ def test_check_config_invalid_quiet(mock_console, tmp_path):
 
 # --- Added by the cli/doctor.py audit -------------------------------------
 #
-# `lydite doctor` exited 0 unconditionally: run_doctor returned None and
+# `heldtospec doctor` exited 0 unconditionally: run_doctor returned None and
 # main.py called sys.exit(0), so it printed "Configuration invalid" and then
 # told the caller everything was fine. check_dependencies computed
 # `issues_found` and dropped it on the floor.
 #
 # Its env-var masking used its own list - SECRET/KEY/PASSWORD/TOKEN - which
-# missed `pwd` and `auth`, so LYDITE_DB_PWD and LYDITE_AUTH were printed in
+# missed `pwd` and `auth`, so HELDTOSPEC_DB_PWD and HELDTOSPEC_AUTH were printed in
 # clear in the output people paste into bug reports.
 #
 # And the config summary read config.datasets / config.checks, neither of
@@ -105,7 +109,7 @@ def test_check_config_invalid_quiet(mock_console, tmp_path):
 
 import io
 
-from lydite.errors import ExitCode
+from heldtospec.errors import ExitCode
 
 # `check_environment` and `run_doctor` are imported at the top of this file.
 # The private `_looks_like_a_secret` is imported inside the two tests that
@@ -137,7 +141,7 @@ class TestSecretMasking:
     @staticmethod
     def _render_env(monkeypatch, **env):
         for key in list(__import__("os").environ):
-            if key.startswith("LYDITE_"):
+            if key.startswith("HELDTOSPEC_"):
                 monkeypatch.delenv(key, raising=False)
         for key, value in env.items():
             monkeypatch.setenv(key, value)
@@ -148,30 +152,30 @@ class TestSecretMasking:
     def test_pwd_and_auth_are_masked(self, monkeypatch):
         out = self._render_env(
             monkeypatch,
-            LYDITE_DB_PWD="hunter2",
-            LYDITE_AUTH="bearer-abc123",
-            LYDITE_API_TOKEN="t0ps3cret",
+            HELDTOSPEC_DB_PWD="hunter2",
+            HELDTOSPEC_AUTH="bearer-abc123",
+            HELDTOSPEC_API_TOKEN="t0ps3cret",
         )
         for secret in ("hunter2", "bearer-abc123", "t0ps3cret"):
             assert secret not in out, f"{secret!r} was printed in clear"
 
     def test_non_secret_values_are_still_shown(self, monkeypatch):
         """Masking everything would make the diagnostic useless."""
-        out = self._render_env(monkeypatch, LYDITE_LOG_LEVEL="INFO")
+        out = self._render_env(monkeypatch, HELDTOSPEC_LOG_LEVEL="INFO")
         assert "INFO" in out
 
     def test_masking_matches_the_shared_credential_vocabulary(self):
-        from lydite.cli.doctor import _looks_like_a_secret
-        from lydite.errors import _CREDENTIAL_KEYS
+        from heldtospec.cli.doctor import _looks_like_a_secret
+        from heldtospec.errors import _CREDENTIAL_KEYS
 
         for key in _CREDENTIAL_KEYS:
-            assert _looks_like_a_secret(f"LYDITE_{key.upper()}"), key
+            assert _looks_like_a_secret(f"HELDTOSPEC_{key.upper()}"), key
 
     def test_a_plain_name_is_not_treated_as_a_secret(self):
-        from lydite.cli.doctor import _looks_like_a_secret  # noqa: PLC0415
+        from heldtospec.cli.doctor import _looks_like_a_secret  # noqa: PLC0415
 
-        assert not _looks_like_a_secret("LYDITE_LOG_LEVEL")
-        assert not _looks_like_a_secret("LYDITE_CACHE_DIR")
+        assert not _looks_like_a_secret("HELDTOSPEC_LOG_LEVEL")
+        assert not _looks_like_a_secret("HELDTOSPEC_CACHE_DIR")
 
 
 class TestConfigSummary:
@@ -189,7 +193,7 @@ class TestConfigSummary:
             encoding="utf-8",
         )
         buf = io.StringIO()
-        from lydite.cli.doctor import check_config
+        from heldtospec.cli.doctor import check_config
 
         check_config(Console(file=buf, width=200, no_color=True), str(cfg), quiet=False)
         out = buf.getvalue()

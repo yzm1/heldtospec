@@ -1,4 +1,4 @@
-from lydite.ingest.utils import analyze_protocol_error, detect_protocol
+from heldtospec.ingest.utils import analyze_protocol_error, detect_protocol
 
 
 def test_detect_protocol():
@@ -22,7 +22,7 @@ def test_analyze_protocol_error_s3():
     # Missing dependencies
     err = ImportError("No module named 's3fs'")
     hint = analyze_protocol_error("s3://bucket/key", err)
-    assert "pip install lydite[s3]" in hint
+    assert "pip install heldtospec[s3]" in hint
 
 
 def test_analyze_protocol_error_gcs():
@@ -32,7 +32,7 @@ def test_analyze_protocol_error_gcs():
 
     err = ImportError("No module named 'gcsfs'")
     hint = analyze_protocol_error("gs://bucket/key", err)
-    assert "pip install lydite[gcs]" in hint
+    assert "pip install heldtospec[gcs]" in hint
 
 
 def test_analyze_protocol_error_azure():

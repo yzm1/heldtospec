@@ -1,8 +1,8 @@
 import polars as pl
 import pytest
 
-from lydite.ingest.loaders import get_loader
-from lydite.ingest.tsv import read_tsv
+from heldtospec.ingest.loaders import get_loader
+from heldtospec.ingest.tsv import read_tsv
 
 
 def test_read_tsv_simple(tmp_path):

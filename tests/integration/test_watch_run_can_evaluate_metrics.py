@@ -1,4 +1,4 @@
-"""`lydite watch run` could not evaluate any metric at all.
+"""`heldtospec watch run` could not evaluate any metric at all.
 
 main.py, lineage.py and plugins.py each call `discover_and_load_all_metrics`
 before doing anything with a config. `watch.run_detection` called
@@ -44,9 +44,9 @@ validate:
 """
 
 
-def _lydite(*args, cwd):
+def _heldtospec(*args, cwd):
     return subprocess.run(
-        [sys.executable, "-m", "lydite", *args],
+        [sys.executable, "-m", "heldtospec", *args],
         capture_output=True,
         text=True,
         timeout=600,
@@ -73,7 +73,7 @@ def workspace(tmp_path):
     config = tmp_path / "c.yaml"
     config.write_text(CONFIG.format(path=tmp_path / "data.csv"))
 
-    learned = _lydite("watch", "learn", "--history-dir", str(history), cwd=tmp_path)
+    learned = _heldtospec("watch", "learn", "--history-dir", str(history), cwd=tmp_path)
     assert learned.returncode == 0, learned.stdout + learned.stderr
     return tmp_path, config
 
@@ -86,7 +86,7 @@ def test_a_run_matching_the_baseline_passes(workspace):
     directory, config = workspace
     _write_rows(directory, 100)
 
-    result = _lydite("watch", "run", "-c", str(config), cwd=directory)
+    result = _heldtospec("watch", "run", "-c", str(config), cwd=directory)
 
     assert "not found" not in result.stderr, result.stderr
     assert "None registered" not in result.stderr, result.stderr
@@ -98,7 +98,7 @@ def test_a_run_far_outside_the_baseline_is_flagged(workspace):
     directory, config = workspace
     _write_rows(directory, 400)
 
-    result = _lydite("watch", "run", "-c", str(config), cwd=directory)
+    result = _heldtospec("watch", "run", "-c", str(config), cwd=directory)
 
     assert result.returncode == 1, result.stdout + result.stderr
     assert "anomal" in (result.stdout + result.stderr).lower()
@@ -109,7 +109,7 @@ def test_the_learned_baseline_uses_the_sample_deviation(workspace):
     import statistics
 
     directory, _ = workspace
-    result = _lydite("watch", "status", cwd=directory)
+    result = _heldtospec("watch", "status", cwd=directory)
 
     mean = statistics.mean(HISTORY_VALUES)
     deviation = statistics.stdev(HISTORY_VALUES)

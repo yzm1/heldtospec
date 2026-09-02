@@ -1,7 +1,7 @@
 import pytest
 
-from lydite.contracts.mapper import contract_to_checks, parse_duration
-from lydite.contracts.models import (
+from heldtospec.contracts.mapper import contract_to_checks, parse_duration
+from heldtospec.contracts.models import (
     ColumnDefinition,
     ContractDefinition,
     FreshnessSLA,
@@ -99,13 +99,13 @@ def test_contract_to_checks_sla():
 # --- Regression tests for the checks_to_v1_config AttributeError ---
 # checks_to_v1_config referenced `check.metrics`, a field that has never existed
 # on CheckDefinition (its field is the singular `metric`), so it raised
-# AttributeError for every contract producing a check - i.e. `lydite contract
+# AttributeError for every contract producing a check - i.e. `heldtospec contract
 # verify` was unusable. The tests in tests/cli/test_contract_verify.py @patch
 # this function out entirely, so they passed regardless.
 
 from pathlib import Path  # noqa: E402
 
-from lydite.contracts.mapper import (  # noqa: E402
+from heldtospec.contracts.mapper import (  # noqa: E402
     CheckDefinition,
     ParameterizedMetric,
     checks_to_v1_config,
@@ -184,7 +184,7 @@ def test_empty_check_list_is_safe():
 
 
 def _contract(**schema_kwargs):
-    from lydite.contracts.models import (
+    from heldtospec.contracts.models import (
         ColumnDefinition,
         ContractDefinition,
         SchemaDefinition,
@@ -205,9 +205,9 @@ class TestChecksUseTheMetricsRealParameters:
         """The bug was parameter *names*, so compare against the signatures."""
         import inspect
 
-        from lydite.contracts.mapper import contract_to_checks
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import get_all_metrics
+        from heldtospec.contracts.mapper import contract_to_checks
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         registry = get_all_metrics()
@@ -233,7 +233,7 @@ class TestChecksUseTheMetricsRealParameters:
             assert not unknown, f"{name} does not accept {sorted(unknown)}"
 
     def test_no_check_passes_column_as_a_metric_parameter(self):
-        from lydite.contracts.mapper import contract_to_checks
+        from heldtospec.contracts.mapper import contract_to_checks
 
         contract = _contract(
             columns=[{"name": "a", "type": "string", "allowed_values": ["x"]}]
@@ -248,7 +248,7 @@ class TestChecksUseTheMetricsRealParameters:
 class TestExpectationsMatchWhatTheMetricReturns:
     def test_count_metrics_expect_zero(self):
         """`allowed_values` and `value_range` return a count of offenders."""
-        from lydite.contracts.mapper import contract_to_checks
+        from heldtospec.contracts.mapper import contract_to_checks
 
         contract = _contract(
             columns=[
@@ -262,7 +262,7 @@ class TestExpectationsMatchWhatTheMetricReturns:
                 assert check.expect.eq == 0.0, f"{name} expects {check.expect}"
 
     def test_percentage_metrics_expect_one_hundred(self):
-        from lydite.contracts.mapper import contract_to_checks
+        from heldtospec.contracts.mapper import contract_to_checks
 
         contract = _contract(
             columns=[{"name": "a", "type": "string", "constraints": {"regex": "^A$"}}]
@@ -277,7 +277,7 @@ class TestExpectationsMatchWhatTheMetricReturns:
 
 class TestPerColumnChecksAreScopedToTheirColumn:
     def test_the_task_names_the_column(self):
-        from lydite.contracts.mapper import checks_to_v1_config, contract_to_checks
+        from heldtospec.contracts.mapper import checks_to_v1_config, contract_to_checks
 
         contract = _contract(
             columns=[
@@ -292,8 +292,8 @@ class TestPerColumnChecksAreScopedToTheirColumn:
         assert not task.default_metrics, "the metric would run on every column"
 
     def test_a_table_level_check_is_not_column_scoped(self):
-        from lydite.contracts.mapper import checks_to_v1_config, contract_to_checks
-        from lydite.contracts.models import CompletenessSLA, SLADefinition
+        from heldtospec.contracts.mapper import checks_to_v1_config, contract_to_checks
+        from heldtospec.contracts.models import CompletenessSLA, SLADefinition
 
         contract = _contract(
             columns=[{"name": "a", "type": "integer"}],
@@ -309,8 +309,8 @@ class TestPerColumnChecksAreScopedToTheirColumn:
 class TestTheSlaIsEnforced:
     def test_max_null_percentage_becomes_a_check(self):
         """It was documented as a commitment and enforced by nothing."""
-        from lydite.contracts.mapper import contract_to_checks
-        from lydite.contracts.models import CompletenessSLA, SLADefinition
+        from heldtospec.contracts.mapper import contract_to_checks
+        from heldtospec.contracts.models import CompletenessSLA, SLADefinition
 
         contract = _contract(
             columns=[{"name": "a", "type": "integer"}],
@@ -327,8 +327,8 @@ class TestTheSlaIsEnforced:
         assert null_checks[0].column == "a"
 
     def test_min_validity_says_out_loud_that_it_is_not_enforced(self, caplog):
-        from lydite.contracts.mapper import contract_to_checks
-        from lydite.contracts.models import QualitySLA, SLADefinition
+        from heldtospec.contracts.mapper import contract_to_checks
+        from heldtospec.contracts.models import QualitySLA, SLADefinition
 
         contract = _contract(
             columns=[{"name": "a", "type": "integer"}],

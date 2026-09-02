@@ -2,14 +2,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from lydite.actions import ResultAction
-from lydite.api import ValidationResult
-from lydite.cli.runner import run_pipeline
-from lydite.config import AnalysisTask, DataSourceDefinition, RootConfig
-from lydite.hooks.base import PipelineHook
-from lydite.hooks.manager import HookManager
-from lydite.pipeline_executor import PipelineExecutor
-from lydite.results import ExecutionStatus, RunResult, TaskResult
+from heldtospec.actions import ResultAction
+from heldtospec.api import ValidationResult
+from heldtospec.cli.runner import run_pipeline
+from heldtospec.config import AnalysisTask, DataSourceDefinition, RootConfig
+from heldtospec.hooks.base import PipelineHook
+from heldtospec.hooks.manager import HookManager
+from heldtospec.pipeline_executor import PipelineExecutor
+from heldtospec.results import ExecutionStatus, RunResult, TaskResult
 
 
 class MockHook(PipelineHook):
@@ -51,8 +51,8 @@ def clean_executor():
     return PipelineExecutor()
 
 
-@patch("lydite.pipeline_executor.build_dataset")
-@patch("lydite.pipeline_executor.run_analysis_task")
+@patch("heldtospec.pipeline_executor.build_dataset")
+@patch("heldtospec.pipeline_executor.run_analysis_task")
 def test_hooks_lifecycle(mock_run_task, mock_build_ds, clean_executor):
     # Setup mocks
     mock_build_ds.return_value = MagicMock()
@@ -108,8 +108,8 @@ def test_hooks_lifecycle(mock_run_task, mock_build_ds, clean_executor):
     assert hook.last_run_result.task_outcomes[0]["name"] == result.tasks[0].task_name
 
 
-@patch("lydite.pipeline_executor.build_dataset")
-@patch("lydite.pipeline_executor.run_analysis_task")
+@patch("heldtospec.pipeline_executor.build_dataset")
+@patch("heldtospec.pipeline_executor.run_analysis_task")
 def test_hooks_on_error(mock_run_task, mock_build_ds, clean_executor):
     mock_build_ds.return_value = MagicMock()
 
@@ -161,7 +161,7 @@ def test_hooks_on_error(mock_run_task, mock_build_ds, clean_executor):
 #     no failure                     -> ['start', 'task_start', 'end']
 #     hook raises KeyboardInterrupt  -> ['start', 'task_start']
 #
-# lydite treats cancellation as a first-class path (cancellation.py,
+# heldtospec treats cancellation as a first-class path (cancellation.py,
 # cli/signals.py), so this is how a long run is expected to end.
 
 
@@ -200,9 +200,9 @@ def runnable_config():
 def _run(executor, cfg, hook):
     executor.hook_manager.register(hook)
     with (
-        patch("lydite.pipeline_executor.build_dataset", return_value=MagicMock()),
+        patch("heldtospec.pipeline_executor.build_dataset", return_value=MagicMock()),
         patch(
-            "lydite.pipeline_executor.run_analysis_task",
+            "heldtospec.pipeline_executor.run_analysis_task",
             return_value=([{"metric": "m", "value": 1}], 0, []),
         ),
     ):
@@ -262,10 +262,11 @@ class TestEveryStartGetsAnEnd:
         for _ in range(2):
             with (
                 patch(
-                    "lydite.pipeline_executor.build_dataset", return_value=MagicMock()
+                    "heldtospec.pipeline_executor.build_dataset",
+                    return_value=MagicMock(),
                 ),
                 patch(
-                    "lydite.pipeline_executor.run_analysis_task",
+                    "heldtospec.pipeline_executor.run_analysis_task",
                     return_value=([{"metric": "m", "value": 1}], 0, []),
                 ),
             ):
@@ -277,7 +278,7 @@ class TestEveryStartGetsAnEnd:
 class TestHooksCanBeRegisteredInProcess:
     """Entry points were the only way in, so `tests/unit/test_hooks.py` reached
     into `manager.hooks` directly - twice. Every other extension point in
-    lydite has a `register`."""
+    heldtospec has a `register`."""
 
     def test_a_registered_hook_receives_events(self, clean_executor, runnable_config):
         hook = _Recording()
@@ -329,8 +330,8 @@ def test_runner_terminal_hook_receives_the_exact_public_result_instance():
     plan.materialize_config.return_value = cfg.model_copy(deep=True)
     plan.source_frames.return_value = {}
     with (
-        patch("lydite.cli.runner.PipelineExecutor", return_value=pipeline_executor),
-        patch("lydite.cli.runner.build_execution_plan", return_value=plan),
+        patch("heldtospec.cli.runner.PipelineExecutor", return_value=pipeline_executor),
+        patch("heldtospec.cli.runner.build_execution_plan", return_value=plan),
     ):
         result = run_pipeline(
             cfg,

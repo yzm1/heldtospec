@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from lydite.builder.utils.inspection import _get_available_columns_for_estimator
-from lydite.config.models import DataSourceDefinition, FileSource, RootConfig
+from heldtospec.builder.utils.inspection import _get_available_columns_for_estimator
+from heldtospec.config.models import DataSourceDefinition, FileSource, RootConfig
 
 
 @pytest.fixture

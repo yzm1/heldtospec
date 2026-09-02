@@ -99,7 +99,7 @@ def test_the_example_validates(relative_path):
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "-c",
             f"examples/{relative_path}",
             "--validate-config",
@@ -128,8 +128,8 @@ def test_custom_outputs_example_is_valid_once_imported():
         "import sys; sys.path.insert(0, 'examples')\n"
         "import custom_outputs.webhook  # registers example_webhook\n"
         "import custom_outputs.slack    # registers example_slack\n"
-        "from lydite.config.loader import load_configs_from_paths\n"
-        "from lydite.validator import validate_outputs\n"
+        "from heldtospec.config.loader import load_configs_from_paths\n"
+        "from heldtospec.validator import validate_outputs\n"
         "from pathlib import Path\n"
         "cfg = load_configs_from_paths([Path('examples/ex_custom_outputs.yaml')])\n"
         "issues = []\n"
@@ -198,7 +198,7 @@ def test_the_example_actually_runs(relative_path):
     the moment the example is run.
     """
     result = subprocess.run(
-        [sys.executable, "-m", "lydite", "--config", str(EXAMPLES / relative_path)],
+        [sys.executable, "-m", "heldtospec", "--config", str(EXAMPLES / relative_path)],
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,

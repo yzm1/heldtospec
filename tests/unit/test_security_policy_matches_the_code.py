@@ -15,29 +15,29 @@ import re
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SECURITY = REPO_ROOT / "SECURITY.md"
-SRC = REPO_ROOT / "src" / "lydite"
+SRC = REPO_ROOT / "src" / "heldtospec"
 
 #: Where each discovery group is named. Kept as (file, constant-or-literal)
 #: so a group that moves house fails loudly rather than dropping out.
 GROUP_SITES = {
-    "lydite.hooks": "hooks/manager.py",
-    "lydite.ingest": "ingest/registry.py",
-    "lydite.loaders": "ingest/loaders.py",
-    "lydite.metrics": "metric_loader.py",
-    "lydite.outputs": "output/registry.py",
-    "lydite.scopes": "scopes/strategies/registry.py",
+    "heldtospec.hooks": "hooks/manager.py",
+    "heldtospec.ingest": "ingest/registry.py",
+    "heldtospec.loaders": "ingest/loaders.py",
+    "heldtospec.metrics": "metric_loader.py",
+    "heldtospec.outputs": "output/registry.py",
+    "heldtospec.scopes": "scopes/strategies/registry.py",
 }
 
 
 def _groups_in_source() -> set[str]:
     found = set()
     for path in SRC.rglob("*.py"):
-        found.update(re.findall(r'"(lydite\.[a-z_]+)"', path.read_text()))
+        found.update(re.findall(r'"(heldtospec\.[a-z_]+)"', path.read_text()))
     return found
 
 
 def test_every_documented_group_is_a_real_one():
-    documented = set(re.findall(r"`(lydite\.[a-z_]+)`", SECURITY.read_text()))
+    documented = set(re.findall(r"`(heldtospec\.[a-z_]+)`", SECURITY.read_text()))
     assert documented <= _groups_in_source(), (
         f"SECURITY.md names entry-point groups the source does not use: "
         f"{sorted(documented - _groups_in_source())}"
@@ -45,7 +45,7 @@ def test_every_documented_group_is_a_real_one():
 
 
 def test_every_discovery_group_is_documented():
-    documented = set(re.findall(r"`(lydite\.[a-z_]+)`", SECURITY.read_text()))
+    documented = set(re.findall(r"`(heldtospec\.[a-z_]+)`", SECURITY.read_text()))
     missing = sorted(set(GROUP_SITES) - documented)
     assert missing == [], (
         f"a config can get code imported through these groups, and SECURITY.md "
@@ -62,5 +62,5 @@ def test_each_group_is_still_named_where_expected():
 
 def test_the_policy_states_that_a_config_is_executable():
     text = SECURITY.read_text()
-    assert "## What Lydite trusts" in text
+    assert "## What HeldToSpec trusts" in text
     assert "### In scope" in text and "### Out of scope" in text

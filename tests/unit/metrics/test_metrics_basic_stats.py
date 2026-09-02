@@ -10,7 +10,7 @@ sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
 )
 
-from lydite.metrics.basic_stats import (
+from heldtospec.metrics.basic_stats import (
     ColumnLengthStats,
     ColumnMax,
     ColumnMean,

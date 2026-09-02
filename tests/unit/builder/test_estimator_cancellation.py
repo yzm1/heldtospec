@@ -15,8 +15,8 @@ Ctrl-C produced an estimator with no metrics at all rather than aborting.
 
 import pytest
 
-from lydite.builder.steps import analysistask
-from lydite.config import RootConfig
+from heldtospec.builder.steps import analysistask
+from heldtospec.config import RootConfig
 
 
 class _Script:
@@ -54,7 +54,7 @@ def config():
 @pytest.fixture
 def script(monkeypatch):
     def _install(answers):
-        from lydite.builder.steps import metrics as metrics_step
+        from heldtospec.builder.steps import metrics as metrics_step
 
         fake = _Script(answers)
         monkeypatch.setattr(analysistask, "questionary", fake)

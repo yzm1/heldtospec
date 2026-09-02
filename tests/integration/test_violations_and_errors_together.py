@@ -25,9 +25,9 @@ import textwrap
 
 import pytest
 
-import lydite
-from lydite import register
-from lydite.errors import ExitCode
+import heldtospec
+from heldtospec import register
+from heldtospec.errors import ExitCode
 
 VIOLATING = (
     "  - {name: v, dataset: s, scope: table, checks: [row_count], "
@@ -51,7 +51,7 @@ def run(tmp_path, monkeypatch):
     A metric that exists to raise fails that sweep, in whichever unrelated test
     file happens to share the worker.
     """
-    from lydite.registry import _REGISTRY
+    from heldtospec.registry import _REGISTRY
 
     @register
     def a_metric_that_breaks_on_purpose(lf):
@@ -67,7 +67,7 @@ def run(tmp_path, monkeypatch):
             )
             + tasks
         )
-        return lydite.validate("m.yaml")
+        return heldtospec.validate("m.yaml")
 
     try:
         yield _run

@@ -17,8 +17,8 @@ import subprocess
 
 import pytest
 
-from lydite.cli import completion
-from lydite.cli.parser import create_parser
+from heldtospec.cli import completion
+from heldtospec.cli.parser import create_parser
 
 SHELLS = ["bash", "zsh", "fish"]
 
@@ -105,8 +105,8 @@ class TestCommandsMatchTheParser:
         path = tmp_path / "q.bash"
         path.write_text(completion.get_completion_script("bash"), encoding="utf-8")
         command = (
-            f'source "{path}"; COMP_WORDS=(lydite contract ""); COMP_CWORD=2; '
-            '_lydite_completion; printf "%s\\n" "${COMPREPLY[@]}"'
+            f'source "{path}"; COMP_WORDS=(heldtospec contract ""); COMP_CWORD=2; '
+            '_heldtospec_completion; printf "%s\\n" "${COMPREPLY[@]}"'
         )
         result = subprocess.run(
             ["bash", "-c", command], capture_output=True, text=True, timeout=60
@@ -172,7 +172,7 @@ class TestInstallDoesNotDestroyUserFiles:
 
         after = target.read_text(encoding="utf-8")
         assert "_mytool" in after, "the user's own completions were destroyed"
-        assert "_lydite_completion" in after
+        assert "_heldtospec_completion" in after
 
     def test_reinstalling_replaces_rather_than_appends(self, fake_home):
         target = fake_home / ".bash_completion"
@@ -183,7 +183,7 @@ class TestInstallDoesNotDestroyUserFiles:
         completion.install_completion("bash")
 
         after = target.read_text(encoding="utf-8")
-        assert after.count("_lydite_completion()") == 1, (
+        assert after.count("_heldtospec_completion()") == 1, (
             "block duplicated on re-install"
         )
         assert "# mine" in after
@@ -192,11 +192,11 @@ class TestInstallDoesNotDestroyUserFiles:
         target = fake_home / ".bash_completion"
         assert not target.exists()
         assert completion.install_completion("bash") == 0
-        assert "_lydite_completion" in target.read_text(encoding="utf-8")
+        assert "_heldtospec_completion" in target.read_text(encoding="utf-8")
 
-    def test_a_lydite_owned_file_is_written_whole(self, tmp_path):
-        """No markers when the file belongs to lydite alone."""
-        target = tmp_path / "completions" / "lydite.fish"
+    def test_a_heldtospec_owned_file_is_written_whole(self, tmp_path):
+        """No markers when the file belongs to heldtospec alone."""
+        target = tmp_path / "completions" / "heldtospec.fish"
         completion._write_completion(target, "SCRIPT")
         assert target.read_text(encoding="utf-8") == "SCRIPT"
 
@@ -239,7 +239,7 @@ def test_the_shell_list_matches_what_the_generator_supports():
     import ast
     import inspect
 
-    from lydite.cli import completion
+    from heldtospec.cli import completion
 
     tree = ast.parse(inspect.getsource(completion))
     function = next(

@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from lydite.config import ThresholdRule
-from lydite.validation.builtin_validators import (
+from heldtospec.config import ThresholdRule
+from heldtospec.validation.builtin_validators import (
     EqualsValidator,
     MaxValidator,
     MinValidator,
     RangeValidator,
     ThresholdRuleValidator,
 )
-from lydite.validation.validators import (
+from heldtospec.validation.validators import (
     ValidationOutcome,
     ValidationStatus,
     Validator,

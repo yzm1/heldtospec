@@ -1,7 +1,7 @@
 import polars as pl
 
-from lydite.diff.schema import compare_schemas
-from lydite.diff.stats import compare_stats
+from heldtospec.diff.schema import compare_schemas
+from heldtospec.diff.stats import compare_stats
 
 
 def test_schema_diff_identical():

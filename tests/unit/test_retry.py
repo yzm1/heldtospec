@@ -3,7 +3,7 @@ from unittest.mock import Mock, call
 
 import pytest
 
-from lydite.retry import RetryPolicy, execute_with_retry, retry_with_policy
+from heldtospec.retry import RetryPolicy, execute_with_retry, retry_with_policy
 
 
 def test_retry_policy_defaults():
@@ -96,7 +96,7 @@ def test_exponential_backoff(monkeypatch):
 
 
 def test_jitter_never_exceeds_the_configured_maximum(monkeypatch):
-    monkeypatch.setattr("lydite.retry.random.random", lambda: 0.999)
+    monkeypatch.setattr("heldtospec.retry.random.random", lambda: 0.999)
     policy = RetryPolicy(
         initial_delay=60.0,
         max_delay=60.0,
@@ -116,8 +116,8 @@ def test_cancellation_is_not_retried():
     A cancelled operation slept through the backoff and tried again - the
     opposite of what cancelling means.
     """
-    from lydite.errors import OperationCancelledError
-    from lydite.retry import RetryPolicy, execute_with_retry
+    from heldtospec.errors import OperationCancelledError
+    from heldtospec.retry import RetryPolicy, execute_with_retry
 
     calls = []
 
@@ -134,8 +134,8 @@ def test_cancellation_is_not_retried():
 
 def test_timeout_is_not_retried():
     """An expired deadline must not be answered by waiting longer."""
-    from lydite.errors import TimeoutExpiredError
-    from lydite.retry import RetryPolicy, execute_with_retry
+    from heldtospec.errors import TimeoutExpiredError
+    from heldtospec.retry import RetryPolicy, execute_with_retry
 
     calls = []
 
@@ -152,7 +152,7 @@ def test_timeout_is_not_retried():
 
 def test_ordinary_errors_are_still_retried():
     """The guard must not disable retrying, which is the point of the module."""
-    from lydite.retry import RetryPolicy, execute_with_retry
+    from heldtospec.retry import RetryPolicy, execute_with_retry
 
     calls = []
 
@@ -169,8 +169,8 @@ def test_ordinary_errors_are_still_retried():
 
 def test_explicit_retryable_exceptions_cannot_re_enable_cancellation():
     """Even naming it explicitly must not make a cancel retryable."""
-    from lydite.errors import OperationCancelledError
-    from lydite.retry import RetryPolicy, execute_with_retry
+    from heldtospec.errors import OperationCancelledError
+    from heldtospec.retry import RetryPolicy, execute_with_retry
 
     calls = []
 

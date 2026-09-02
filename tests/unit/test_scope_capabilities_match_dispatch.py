@@ -25,9 +25,9 @@ not have caught 415, because it never looks at a real scope.
 
 import pytest
 
-from lydite.capabilities import ScopeCapability
-from lydite.evaluator import EVALUATION_HANDLERS
-from lydite.scopes.strategies import _SCOPE_REGISTRY, get_scope
+from heldtospec.capabilities import ScopeCapability
+from heldtospec.evaluator import EVALUATION_HANDLERS
+from heldtospec.scopes.strategies import _SCOPE_REGISTRY, get_scope
 
 # What each evaluator requires of the scope feeding it. Keyed by function name
 # so that renaming an evaluator without revisiting this fails loudly rather than

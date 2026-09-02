@@ -1,6 +1,6 @@
 """Regex expectations must migrate, not be reported unsupported.
 
-`lydite migrate gx` listed `expect_column_values_to_match_regex` among the
+`heldtospec migrate gx` listed `expect_column_values_to_match_regex` among the
 expectations it could not translate, while `regex_match` sat in the registry
 doing exactly that -- "Check percentage of values matching regex pattern",
 taking a `pattern` and reporting a percentage.
@@ -22,7 +22,7 @@ import json
 import subprocess
 import sys
 
-from lydite.errors import ExitCode
+from heldtospec.errors import ExitCode
 
 VALID = "id,email\n1,x@y.z\n2,p@q.r\n"
 HALF_VALID = "id,email\n1,x@y.z\n2,not-an-email\n"
@@ -45,11 +45,11 @@ def _suite(tmp_path, expectation_type: str, kwargs: dict) -> str:
 
 def _migrate(tmp_path, suite: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "migrate", "gx", suite, "-o", "out.yaml"],
+        [sys.executable, "-m", "heldtospec", "migrate", "gx", suite, "-o", "out.yaml"],
         capture_output=True,
         text=True,
         cwd=tmp_path,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
         timeout=300,
     )
 
@@ -61,11 +61,11 @@ def _run_migrated(tmp_path, csv: str) -> int:
         generated.replace("REPLACE_WITH_DATA_PATH", "d.csv")
     )
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", "run.yaml"],
+        [sys.executable, "-m", "heldtospec", "-c", "run.yaml"],
         capture_output=True,
         text=True,
         cwd=tmp_path,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
         timeout=300,
     ).returncode
 

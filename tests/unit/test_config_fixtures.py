@@ -42,7 +42,7 @@ def test_valid_fixtures_load_and_validate(name):
 
       * `valid_full_featured.yaml` declared `metric_packages:
         [metrics.basic_stats, metrics.completeness]`, neither importable --
-        the modules are `lydite.metrics.*`. Passing the config to the loader
+        the modules are `heldtospec.metrics.*`. Passing the config to the loader
         is what attempts them, so the declaration was never tried here and
         the CLI exited 7, PLUGIN_ERROR.
       * `valid_column_metrics.yaml` used `row_count` in four column rules.
@@ -50,11 +50,11 @@ def test_valid_fixtures_load_and_validate(name):
         a column-specific rule".
 
     `collect_config_issues` is the function behind both `--validate-config`
-    and `lydite doctor -c`, so a fixture that passes here now passes there.
+    and `heldtospec doctor -c`, so a fixture that passes here now passes there.
     """
-    from lydite.cli.config_loader import load_configs_from_paths
-    from lydite.metric_loader import discover_and_load_all_metrics
-    from lydite.validator import collect_config_issues
+    from heldtospec.cli.config_loader import load_configs_from_paths
+    from heldtospec.metric_loader import discover_and_load_all_metrics
+    from heldtospec.validator import collect_config_issues
 
     config = load_configs_from_paths([FIXTURES / name])
     discover_and_load_all_metrics(current_config=config)
@@ -69,10 +69,10 @@ def test_valid_fixtures_load_and_validate(name):
 def test_invalid_fixtures_are_rejected(name):
     """Rejection may happen at load time or at validation time - either counts,
     but silence does not."""
-    from lydite.cli.config_loader import load_configs_from_paths
-    from lydite.errors import ConfigError
-    from lydite.metric_loader import discover_and_load_all_metrics
-    from lydite.validator import validate_config
+    from heldtospec.cli.config_loader import load_configs_from_paths
+    from heldtospec.errors import ConfigError
+    from heldtospec.metric_loader import discover_and_load_all_metrics
+    from heldtospec.validator import validate_config
 
     discover_and_load_all_metrics()
     try:

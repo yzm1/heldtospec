@@ -1,6 +1,6 @@
 import pytest
 
-from lydite.resources import ManagedFsspecFile, cleanup_registry
+from heldtospec.resources import ManagedFsspecFile, cleanup_registry
 
 
 class TestManagedFsspecFile:

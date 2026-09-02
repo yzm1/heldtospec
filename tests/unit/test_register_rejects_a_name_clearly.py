@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import pytest
 
-from lydite import MetricResult, register
-from lydite.errors import ConfigError
+from heldtospec import MetricResult, register
+from heldtospec.errors import ConfigError
 
 
 def test_a_positional_name_is_diagnosed_as_such():
@@ -57,7 +57,7 @@ def test_the_advice_in_the_message_actually_works():
         def __call__(self, lf):
             return MetricResult(value=2.0)
 
-    from lydite.registry import get_all_metrics
+    from heldtospec.registry import get_all_metrics
 
     registered = get_all_metrics()
     assert "a_named_function" in registered, sorted(registered)[:5]
@@ -71,7 +71,7 @@ def test_keyword_arguments_are_still_accepted():
     def a_metric_with_a_description(lf):
         return MetricResult(value=3.0)
 
-    from lydite.registry import get_all_metrics
+    from heldtospec.registry import get_all_metrics
 
     assert "a_metric_with_a_description" in get_all_metrics()
 

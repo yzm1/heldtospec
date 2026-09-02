@@ -4,7 +4,7 @@
 ``param_info.get("type")`` and compared it against the strings ``"int"``,
 ``"float"``, ``"bool"``. Registration stores a Python *type object* there, so
 ``<class 'bool'> == "bool"`` is False, every branch fell through, and every
-answer was stored as a string. The wizard wrote configs that lydite's own
+answer was stored as a string. The wizard wrote configs that heldtospec's own
 validator then rejected::
 
     wizard produced: {'pattern': '^x$', 'case_sensitive': 'true'}
@@ -17,10 +17,10 @@ satisfy `validate_metric_parameters`.
 
 import pytest
 
-from lydite import registry
-from lydite.builder.steps import metrics as metrics_step
-from lydite.metric_result import MetricResult
-from lydite.validator import validate_metric_parameters
+from heldtospec import registry
+from heldtospec.builder.steps import metrics as metrics_step
+from heldtospec.metric_result import MetricResult
+from heldtospec.validator import validate_metric_parameters
 
 
 class _Answers:
@@ -95,7 +95,7 @@ def test_every_declared_type_is_coerced(ask, typed_metric):
     }
 
 
-def test_wizard_output_satisfies_lydites_own_validator(ask, typed_metric):
+def test_wizard_output_satisfies_heldtospecs_own_validator(ask, typed_metric):
     """The round trip - this is the property the defect broke."""
     ask(["hello", "42", "0.5", "false", "x,y"])
     params = metrics_step.prompt_metric_parameters(typed_metric)
@@ -104,7 +104,7 @@ def test_wizard_output_satisfies_lydites_own_validator(ask, typed_metric):
 
 def test_parameterized_metric_threshold_uses_the_metric_name(ask):
     """The prompt must not offer the model's `name` and `parameters` fields."""
-    from lydite.config import ParameterizedMetric
+    from heldtospec.config import ParameterizedMetric
 
     fake = ask([True, ["regex_match"], "1", "", ""])
     thresholds = metrics_step.prompt_thresholds(

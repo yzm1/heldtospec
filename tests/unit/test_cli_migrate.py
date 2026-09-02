@@ -1,7 +1,7 @@
 import pytest
 import yaml
 
-from lydite.cli.migrate import migrate_config
+from heldtospec.cli.migrate import migrate_config
 
 
 @pytest.fixture

@@ -72,7 +72,7 @@ def test_the_package_tests_are_parallel_too(tox_commands: str):
 
 
 def test_tox_runs_the_workspace_package_tests(tox_commands: str):
-    for package in ("lydite-llm", "lydite-ml", "lydite-stats"):
+    for package in ("heldtospec-llm", "heldtospec-ml", "heldtospec-stats"):
         assert f"packages/{package}/tests" in tox_commands, (
             f"tox does not run {package}'s tests; CI does. A green `tox` "
             "would say nothing about a package the contributor just changed."
@@ -85,7 +85,7 @@ def test_tox_installs_the_workspace_packages():
     parser.read(REPO_ROOT / "tox.ini")
     deps = parser["testenv"].get("deps", "")
 
-    for package in ("lydite-llm", "lydite-ml", "lydite-stats"):
+    for package in ("heldtospec-llm", "heldtospec-ml", "heldtospec-stats"):
         assert f"packages/{package}" in deps, (
             f"{package} is not installed by the tox test environment, so the "
             "three metrics it registers are absent and the registry sweeps "

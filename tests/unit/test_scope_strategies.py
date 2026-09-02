@@ -3,11 +3,11 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from lydite.capabilities import ScopeCapability
-from lydite.config import AnalysisTask
-from lydite.errors import ConfigError
-from lydite.scopes.helpers import impact, vertical_iter
-from lydite.scopes.strategies import (
+from heldtospec.capabilities import ScopeCapability
+from heldtospec.config import AnalysisTask
+from heldtospec.errors import ConfigError
+from heldtospec.scopes.helpers import impact, vertical_iter
+from heldtospec.scopes.strategies import (
     ALL_SCOPES,
     ColumnGlobalScope,
     ColumnGlobalScopeOptions,

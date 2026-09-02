@@ -2,10 +2,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from lydite.config import DataSourceDefinition, FileSource, JoinRule
-from lydite.config.models import DegradationPolicy
-from lydite.dag import build_dataset
-from lydite.errors import DataJoinError
+from heldtospec.config import DataSourceDefinition, FileSource, JoinRule
+from heldtospec.config.models import DegradationPolicy
+from heldtospec.dag import build_dataset
+from heldtospec.errors import DataJoinError
 
 
 def test_build_dataset_sequential_fail_strict(tmp_path):

@@ -18,8 +18,8 @@ import textwrap
 
 import pytest
 
-import lydite
-from lydite.errors import ExitCode
+import heldtospec
+from heldtospec.errors import ExitCode
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def _run(tmp_path, data, threshold_block: str):
         "    scope: each_column\n"
         "    checks: [column_mean, column_max]\n" + textwrap.indent(threshold_block, "")
     )
-    return lydite.validate(str(config))
+    return heldtospec.validate(str(config))
 
 
 TASK_LEVEL_ONLY = """    thresholds:

@@ -6,7 +6,7 @@ CRITICAL *and* rendered a Rich panel containing the same text:
 
     ERROR    Task 'Load source 'main'' failed: File not found: data/sample.csv
     ERROR    Dataset 'main' build aborted due to source load failures: File ...
-    CRITICAL Lydite Error: File not found: data/sample.csv
+    CRITICAL HeldToSpec Error: File not found: data/sample.csv
     ╭─── ❌ Data Source Error ───╮
     │ File not found: data/sample.csv                              │
 
@@ -29,7 +29,7 @@ import textwrap
 
 import pytest
 
-from lydite.errors import ExitCode
+from heldtospec.errors import ExitCode
 
 
 def _write(tmp_path, name, body):
@@ -40,7 +40,7 @@ def _write(tmp_path, name, body):
 
 def _run(config, *extra):
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config), *extra],
+        [sys.executable, "-m", "heldtospec", "-c", str(config), *extra],
         capture_output=True,
         text=True,
         cwd=config.parent,

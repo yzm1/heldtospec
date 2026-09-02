@@ -3,11 +3,11 @@
 
 import polars as pl
 
-from lydite.metrics.cross_table import (
+from heldtospec.metrics.cross_table import (
     composite_key_unique,
     referential_integrity_percentage,
 )
-from lydite.metrics.cross_table import (
+from heldtospec.metrics.cross_table import (
     referential_integrity_legacy as referential_integrity,
 )
 

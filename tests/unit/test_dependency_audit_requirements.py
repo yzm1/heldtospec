@@ -29,32 +29,34 @@ def test_repository_graphs_cover_every_distribution_and_runtime_extra():
     graphs = EXPORTER.build_graphs(projects)
 
     assert set(graphs) == {
-        "lydite--base",
-        "lydite--all",
-        "lydite-llm--base",
-        "lydite-llm--all",
-        "lydite-ml--base",
-        "lydite-stats--base",
+        "heldtospec--base",
+        "heldtospec--all",
+        "heldtospec-llm--base",
+        "heldtospec-llm--all",
+        "heldtospec-ml--base",
+        "heldtospec-stats--base",
     }
     local_names = set(projects)
     for graph in graphs.values():
         assert _requirement_names(graph["requirements"]).isdisjoint(local_names)
 
     assert "scikit-learn" in _requirement_names(
-        graphs["lydite-ml--base"]["requirements"]
+        graphs["heldtospec-ml--base"]["requirements"]
     )
-    assert "scipy" in _requirement_names(graphs["lydite-stats--base"]["requirements"])
+    assert "scipy" in _requirement_names(
+        graphs["heldtospec-stats--base"]["requirements"]
+    )
     assert {
         "connectorx",
         "deltalake",
         "pyiceberg",
         "s3fs",
-    } <= _requirement_names(graphs["lydite--all"]["requirements"])
+    } <= _requirement_names(graphs["heldtospec--all"]["requirements"])
     assert {
         "openai",
         "sentence-transformers",
         "tiktoken",
-    } <= _requirement_names(graphs["lydite-llm--all"]["requirements"])
+    } <= _requirement_names(graphs["heldtospec-llm--all"]["requirements"])
 
 
 def test_runtime_extras_require_an_audited_aggregate():

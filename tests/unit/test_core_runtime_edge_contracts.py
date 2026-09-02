@@ -5,12 +5,12 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from lydite.actions import ResultAction, configured_output_actions
-from lydite.api import ValidationResult, validate
-from lydite.config import RootConfig
-from lydite.errors import ConfigError, ExitCode
-from lydite.results import ExecutionStatus, TaskResult
-from lydite.validation.thresholds import ThresholdViolation
+from heldtospec.actions import ResultAction, configured_output_actions
+from heldtospec.api import ValidationResult, validate
+from heldtospec.config import RootConfig
+from heldtospec.errors import ConfigError, ExitCode
+from heldtospec.results import ExecutionStatus, TaskResult
+from heldtospec.validation.thresholds import ThresholdViolation
 
 
 def test_action_identity_cannot_be_blank():
@@ -96,9 +96,9 @@ def test_validate_adapts_legacy_runner_tuples_to_the_canonical_result():
     config = RootConfig()
 
     with (
-        patch("lydite.api.discover_and_load_all_metrics"),
+        patch("heldtospec.api.discover_and_load_all_metrics"),
         patch(
-            "lydite.cli.main.run_pipeline",
+            "heldtospec.cli.main.run_pipeline",
             return_value=(frame, ExitCode.SUCCESS, []),
         ),
     ):

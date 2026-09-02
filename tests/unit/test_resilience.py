@@ -3,8 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from lydite.config.models import DegradationPolicy
-from lydite.resilience import ResilientExecutor
+from heldtospec.config.models import DegradationPolicy
+from heldtospec.resilience import ResilientExecutor
 
 
 def test_sequential_execution_success():
@@ -127,8 +127,8 @@ def test_map_resets_counters_between_batches():
     failure ratio meaningless: 5 failures recorded against a later 2-item batch
     evaluated as 250% and aborted a batch in which nothing had failed.
     """
-    from lydite.config import DegradationPolicy
-    from lydite.resilience import ResilientExecutor
+    from heldtospec.config import DegradationPolicy
+    from heldtospec.resilience import ResilientExecutor
 
     ex = ResilientExecutor(
         DegradationPolicy(continue_on_error=True, max_failure_percentage=0.6)
@@ -144,8 +144,8 @@ def test_map_resets_counters_between_batches():
 
 def test_map_still_aborts_within_a_single_batch():
     """The reset must not disable the policy it is meant to keep honest."""
-    from lydite.config import DegradationPolicy
-    from lydite.resilience import ResilientExecutor
+    from heldtospec.config import DegradationPolicy
+    from heldtospec.resilience import ResilientExecutor
 
     ex = ResilientExecutor(
         DegradationPolicy(continue_on_error=True, max_failure_percentage=0.3)
@@ -160,8 +160,8 @@ def test_max_failures_tolerates_exactly_that_many():
     _check_abort uses a strict `>`, so the threshold is "how many are
     tolerated", not "abort once this many occur".
     """
-    from lydite.config import DegradationPolicy
-    from lydite.resilience import ResilientExecutor
+    from heldtospec.config import DegradationPolicy
+    from heldtospec.resilience import ResilientExecutor
 
     ex = ResilientExecutor(DegradationPolicy(continue_on_error=True, max_failures=2))
     assert list(ex.map(_maybe_fail, [1, 1, 0])) == [0]

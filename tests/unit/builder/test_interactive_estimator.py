@@ -1,13 +1,13 @@
 from unittest.mock import MagicMock, patch
 
-from lydite.builder.steps.analysistask import prompt_estimator
-from lydite.config import AnalysisTask, DataSourceDefinition, RootConfig
+from heldtospec.builder.steps.analysistask import prompt_estimator
+from heldtospec.config import AnalysisTask, DataSourceDefinition, RootConfig
 
 
-@patch("lydite.builder.steps.metrics.questionary")
-@patch("lydite.builder.steps.analysistask.questionary")
-@patch("lydite.builder.steps.analysistask.get_all_metrics")
-@patch("lydite.builder.steps.metrics.get_metric_metadata")
+@patch("heldtospec.builder.steps.metrics.questionary")
+@patch("heldtospec.builder.steps.analysistask.questionary")
+@patch("heldtospec.builder.steps.analysistask.get_all_metrics")
+@patch("heldtospec.builder.steps.metrics.get_metric_metadata")
 def test_prompt_estimator_success(
     mock_get_metadata, mock_get_all_metrics, mock_q_task, mock_q_metrics
 ):
@@ -56,7 +56,7 @@ def test_prompt_estimator_success(
 
     # Mock _get_available_columns_for_estimator to return empty list
     with patch(
-        "lydite.builder.steps.analysistask._get_available_columns_for_estimator",
+        "heldtospec.builder.steps.analysistask._get_available_columns_for_estimator",
         return_value=[],
     ):
         result = prompt_estimator(config)

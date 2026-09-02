@@ -6,10 +6,10 @@ import time
 
 import pytest
 
-import lydite
-from lydite.cancellation import CancellationToken, OperationCancelledError
-from lydite.errors import LyditeError
-from lydite.retry import RetryPolicy, execute_with_retry
+import heldtospec
+from heldtospec.cancellation import CancellationToken, OperationCancelledError
+from heldtospec.errors import HeldToSpecError
+from heldtospec.retry import RetryPolicy, execute_with_retry
 
 
 class TestCancellationToken:
@@ -214,32 +214,32 @@ class TestOperationCancelledError:
 # `cancellation/token.py` also declared a second OperationCancelledError
 # alongside the one in errors.py, so the exported class users are told to
 # catch was not the class raise_if_cancelled() raised - and the duplicate sat
-# outside the LyditeError hierarchy, slipping past retry._NEVER_RETRY too.
+# outside the HeldToSpecError hierarchy, slipping past retry._NEVER_RETRY too.
 #
 # `on_cancel` invoked its callback while holding a non-reentrant Lock.
 
 
 class TestOneExceptionClass:
     def test_the_package_and_errors_module_agree(self):
-        import lydite.errors
+        import heldtospec.errors
 
-        assert OperationCancelledError is lydite.errors.OperationCancelledError
-        assert OperationCancelledError is lydite.OperationCancelledError
+        assert OperationCancelledError is heldtospec.errors.OperationCancelledError
+        assert OperationCancelledError is heldtospec.OperationCancelledError
 
-    def test_a_cancellation_is_a_lydite_error(self):
-        assert issubclass(OperationCancelledError, LyditeError)
+    def test_a_cancellation_is_a_heldtospec_error(self):
+        assert issubclass(OperationCancelledError, HeldToSpecError)
 
     def test_raise_if_cancelled_raises_the_exported_class(self):
         token = CancellationToken()
         token.cancel()
-        with pytest.raises(lydite.OperationCancelledError):
+        with pytest.raises(heldtospec.OperationCancelledError):
             token.raise_if_cancelled()
 
-    def test_a_cancellation_is_catchable_as_lydite_error(self):
-        """What `lydite.stable`'s `except LyditeError:` promises."""
+    def test_a_cancellation_is_catchable_as_heldtospec_error(self):
+        """What `heldtospec.stable`'s `except HeldToSpecError:` promises."""
         token = CancellationToken()
         token.cancel()
-        with pytest.raises(LyditeError):
+        with pytest.raises(HeldToSpecError):
             token.raise_if_cancelled()
 
 
@@ -325,9 +325,9 @@ class TestEndToEnd:
         """The headline defect: this ran all five tasks to completion."""
         import polars as pl
 
-        from lydite.config import RootConfig
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.pipeline_executor import PipelineExecutor
+        from heldtospec.config import RootConfig
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.pipeline_executor import PipelineExecutor
 
         discover_and_load_all_metrics()
         monkeypatch.chdir(tmp_path)
@@ -359,9 +359,9 @@ class TestEndToEnd:
         """The risk of this fix is cancelling runs that were never cancelled."""
         import polars as pl
 
-        from lydite.config import RootConfig
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.pipeline_executor import PipelineExecutor
+        from heldtospec.config import RootConfig
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.pipeline_executor import PipelineExecutor
 
         discover_and_load_all_metrics()
         monkeypatch.chdir(tmp_path)

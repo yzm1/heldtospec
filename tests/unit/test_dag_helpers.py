@@ -1,7 +1,7 @@
 import pytest
 
-from lydite.dag import _split_join_key  # Use lydite path
-from lydite.errors import ConfigError
+from heldtospec.dag import _split_join_key  # Use heldtospec path
+from heldtospec.errors import ConfigError
 
 
 def test_split_join_key_valid():

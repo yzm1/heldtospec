@@ -1,9 +1,9 @@
 import polars as pl
 
-from lydite.infer.completeness import analyze_completeness
-from lydite.infer.dtype_mapper import map_polars_dtype
-from lydite.infer.enums import analyze_categorical
-from lydite.infer.ranges import analyze_numeric_range
+from heldtospec.infer.completeness import analyze_completeness
+from heldtospec.infer.dtype_mapper import map_polars_dtype
+from heldtospec.infer.enums import analyze_categorical
+from heldtospec.infer.ranges import analyze_numeric_range
 
 
 def test_analyze_completeness():
@@ -72,14 +72,14 @@ class TestEnumDetection:
     def test_a_unique_key_in_a_small_sample_is_not_an_enum(self):
         import polars as pl
 
-        from lydite.infer.enums import analyze_categorical
+        from heldtospec.infer.enums import analyze_categorical
 
         assert analyze_categorical(pl.Series("id", list(range(1, 7)))) is None
 
     def test_a_unique_key_in_a_large_sample_is_not_an_enum(self):
         import polars as pl
 
-        from lydite.infer.enums import analyze_categorical
+        from heldtospec.infer.enums import analyze_categorical
 
         assert analyze_categorical(pl.Series("id", list(range(200)))) is None
 
@@ -87,7 +87,7 @@ class TestEnumDetection:
         """The risk of the fix is losing enums on small samples."""
         import polars as pl
 
-        from lydite.infer.enums import analyze_categorical
+        from heldtospec.infer.enums import analyze_categorical
 
         values = analyze_categorical(pl.Series("g", ["a", "a", "a", "b", "b", "b"]))
         assert sorted(values) == ["a", "b"]
@@ -95,7 +95,7 @@ class TestEnumDetection:
     def test_a_genuine_enum_in_a_large_sample_is_still_detected(self):
         import polars as pl
 
-        from lydite.infer.enums import analyze_categorical
+        from heldtospec.infer.enums import analyze_categorical
 
         assert sorted(analyze_categorical(pl.Series("g", ["a", "b"] * 100))) == [
             "a",
@@ -105,7 +105,7 @@ class TestEnumDetection:
     def test_mostly_distinct_values_are_not_an_enum(self):
         import polars as pl
 
-        from lydite.infer.enums import analyze_categorical
+        from heldtospec.infer.enums import analyze_categorical
 
         assert (
             analyze_categorical(pl.Series("x", ["a", "b", "c", "d", "e", "e"])) is None
@@ -114,7 +114,7 @@ class TestEnumDetection:
     def test_booleans_are_still_an_enum(self):
         import polars as pl
 
-        from lydite.infer.enums import analyze_categorical
+        from heldtospec.infer.enums import analyze_categorical
 
         assert sorted(
             analyze_categorical(pl.Series("b", [True, False, True])), key=str
@@ -126,7 +126,7 @@ class TestEnumDetection:
     def test_null_is_never_an_allowed_value(self):
         import polars as pl
 
-        from lydite.infer.enums import analyze_categorical
+        from heldtospec.infer.enums import analyze_categorical
 
         values = analyze_categorical(pl.Series("g", ["a", "a", None, "b", "b", None]))
         assert values is not None
@@ -139,7 +139,7 @@ class TestUnimplementedStrategiesAreNotSilent:
         behaved identically to STRICT with nothing said."""
         import polars as pl
 
-        from lydite.infer import InferenceStrategy, SchemaInferer
+        from heldtospec.infer import InferenceStrategy, SchemaInferer
 
         with caplog.at_level("WARNING"):
             profile = (
@@ -153,7 +153,7 @@ class TestUnimplementedStrategiesAreNotSilent:
     def test_the_implemented_strategies_are_silent(self, caplog):
         import polars as pl
 
-        from lydite.infer import InferenceStrategy, SchemaInferer
+        from heldtospec.infer import InferenceStrategy, SchemaInferer
 
         with caplog.at_level("WARNING"):
             for strategy in (InferenceStrategy.STRICT, InferenceStrategy.RELAXED):
@@ -163,7 +163,7 @@ class TestUnimplementedStrategiesAreNotSilent:
     def test_relaxed_still_differs_from_strict(self):
         import polars as pl
 
-        from lydite.infer import InferenceStrategy, SchemaInferer
+        from heldtospec.infer import InferenceStrategy, SchemaInferer
 
         df = pl.DataFrame({"v": [1, 2, 3]})
         strict = SchemaInferer(strategy=InferenceStrategy.STRICT).infer(df).columns[0]

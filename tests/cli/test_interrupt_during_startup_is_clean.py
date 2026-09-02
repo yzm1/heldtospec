@@ -1,10 +1,10 @@
 """Ctrl-C while the CLI is still importing must not print a traceback.
 
-Importing `lydite.cli.main` takes over two seconds, and no signal handler
+Importing `heldtospec.cli.main` takes over two seconds, and no signal handler
 exists until it finishes. An interrupt in that window hit Python's default
 disposition and printed a KeyboardInterrupt traceback of roughly seventeen
 frames, most of them inside `importlib._bootstrap_external`. To a user that
-reads as Lydite crashing rather than as their own keystroke -- and it is the
+reads as HeldToSpec crashing rather than as their own keystroke -- and it is the
 likeliest moment to interrupt, because nothing has been printed yet so the run
 looks stalled.
 
@@ -13,9 +13,9 @@ Cancelling a *run* was already correct and stays so: it exits
 before a run exists.
 
 The guard cannot cover every moment, and the last test here pins the part it
-misses rather than leaving it implied: the console script imports the `lydite`
-package before `lydite.__main__` exists to guard anything, so roughly the
-first 0.7s of startup is still bare. Closing that needs `lydite/__init__.py`
+misses rather than leaving it implied: the console script imports the `heldtospec`
+package before `heldtospec.__main__` exists to guard anything, so roughly the
+first 0.7s of startup is still bare. Closing that needs `heldtospec/__init__.py`
 to stop importing its world eagerly, which is a separate change.
 """
 
@@ -28,8 +28,8 @@ import sys
 
 import pytest
 
-import lydite.__main__ as entry
-from lydite.__main__ import INTERRUPTED_EXIT_CODE
+import heldtospec.__main__ as entry
+from heldtospec.__main__ import INTERRUPTED_EXIT_CODE
 
 
 def test_the_conventional_code_is_used():
@@ -44,22 +44,24 @@ def _run_with_interrupt_raised_by(monkeypatch, where: str, capsys):
         real_import = builtins.__import__
 
         def interrupting_import(name, *args, **kwargs):
-            if name.endswith("cli.main") or name == "lydite.cli.main":
+            if name.endswith("cli.main") or name == "heldtospec.cli.main":
                 raise KeyboardInterrupt
             return real_import(name, *args, **kwargs)
 
-        monkeypatch.delitem(sys.modules, "lydite.cli.main", raising=False)
+        monkeypatch.delitem(sys.modules, "heldtospec.cli.main", raising=False)
         monkeypatch.setattr(builtins, "__import__", interrupting_import)
     else:
-        # `sys.modules`, not `import lydite.cli.main`: `lydite/cli/__init__.py`
+        # `sys.modules`, not `import heldtospec.cli.main`: `heldtospec/cli/__init__.py`
         # does `from .main import main`, which binds the *function* to the name
-        # `lydite.cli.main`, shadowing the submodule of the same name.
-        import lydite.cli.main  # noqa: F401  (ensure it is in sys.modules)
+        # `heldtospec.cli.main`, shadowing the submodule of the same name.
+        import heldtospec.cli.main  # noqa: F401  (ensure it is in sys.modules)
 
         def interrupting_run():
             raise KeyboardInterrupt
 
-        monkeypatch.setattr(sys.modules["lydite.cli.main"], "main", interrupting_run)
+        monkeypatch.setattr(
+            sys.modules["heldtospec.cli.main"], "main", interrupting_run
+        )
 
     with pytest.raises(SystemExit) as exited:
         entry.main()
@@ -78,9 +80,9 @@ def test_an_interrupt_exits_cleanly_wherever_it_lands(monkeypatch, capsys, where
 def test_a_normal_exit_passes_straight_through(monkeypatch, capsys):
     """`sys.exit` raises SystemExit, which is not an Exception and must not be
     mistaken for an interrupt -- otherwise every run would report 130."""
-    import lydite.cli.main  # noqa: F401
+    import heldtospec.cli.main  # noqa: F401
 
-    monkeypatch.setattr(sys.modules["lydite.cli.main"], "main", lambda: sys.exit(3))
+    monkeypatch.setattr(sys.modules["heldtospec.cli.main"], "main", lambda: sys.exit(3))
 
     with pytest.raises(SystemExit) as exited:
         entry.main()
@@ -94,8 +96,8 @@ def test_the_entry_point_still_resolves_to_something_callable():
     from importlib.metadata import entry_points
 
     scripts = {e.name: e for e in entry_points(group="console_scripts")}
-    assert "lydite" in scripts, sorted(scripts)
-    assert scripts["lydite"].load() is entry.main
+    assert "heldtospec" in scripts, sorted(scripts)
+    assert scripts["heldtospec"].load() is entry.main
 
 
 @pytest.fixture
@@ -118,17 +120,17 @@ def test_a_real_process_interrupted_mid_import_prints_no_traceback(config):
     landed in the first one instead and failed, because a fixed delay against
     a variable-speed import is not a measurement.
 
-    Instead the helper imports `lydite` itself first -- the part this guard
+    Instead the helper imports `heldtospec` itself first -- the part this guard
     cannot cover -- and only then arms a timer and calls `main()`, so the
-    signal is guaranteed to arrive while `lydite.cli.main` is importing,
+    signal is guaranteed to arrive while `heldtospec.cli.main` is importing,
     however slow or fast the machine is.
     """
     helper = """
 import os, signal, sys, threading
-import lydite                       # the unguarded window, paid up front
-import lydite.__main__ as entry
+import heldtospec                       # the unguarded window, paid up front
+import heldtospec.__main__ as entry
 threading.Timer(0.05, lambda: os.kill(os.getpid(), signal.SIGINT)).start()
-sys.argv = ["lydite", "-c", %r]
+sys.argv = ["heldtospec", "-c", %r]
 entry.main()
 """
     completed = subprocess.run(
@@ -150,16 +152,16 @@ entry.main()
 def test_the_window_this_guard_does_not_cover_is_known():
     """Documents the residual gap rather than leaving it to be rediscovered.
 
-    The console script imports the `lydite` package before `lydite.__main__`
+    The console script imports the `heldtospec` package before `heldtospec.__main__`
     exists to guard anything, so an interrupt arriving in that window is still
-    bare. This asserts the shape of the gap -- that `lydite` is imported as a
+    bare. This asserts the shape of the gap -- that `heldtospec` is imported as a
     side effect of reaching the entry point -- rather than racing a signal
     against it.
 
-    Closing it needs `lydite/__init__.py` to stop importing its world eagerly,
+    Closing it needs `heldtospec/__init__.py` to stop importing its world eagerly,
     which is a separate change.
     """
     from importlib.metadata import entry_points
 
-    script = {e.name: e for e in entry_points(group="console_scripts")}["lydite"]
-    assert script.module.startswith("lydite."), script.module
+    script = {e.name: e for e in entry_points(group="console_scripts")}["heldtospec"]
+    assert script.module.startswith("heldtospec."), script.module

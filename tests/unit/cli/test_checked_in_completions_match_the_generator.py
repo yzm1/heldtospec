@@ -22,10 +22,10 @@ from pathlib import Path
 
 import pytest
 
-from lydite.cli.completion import get_completion_script
+from heldtospec.cli.completion import get_completion_script
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPTS = {"bash": "lydite.bash", "zsh": "_lydite", "fish": "lydite.fish"}
+SCRIPTS = {"bash": "heldtospec.bash", "zsh": "_heldtospec", "fish": "heldtospec.fish"}
 
 
 @pytest.mark.parametrize("shell,filename", sorted(SCRIPTS.items()))
@@ -35,7 +35,7 @@ def test_the_checked_in_script_is_what_the_generator_produces(
     committed = (REPO_ROOT / "completions" / filename).read_text(encoding="utf-8")
 
     assert committed == get_completion_script(shell), (
-        f"completions/{filename} is not what `lydite --show-completion "
+        f"completions/{filename} is not what `heldtospec --show-completion "
         f"--completion-shell {shell}` produces. Regenerate it: that command, "
         "redirected over the file, is exactly how `completions/README.md` says "
         "to make it."

@@ -1,6 +1,6 @@
 import polars as pl
 
-from lydite.profile.core import profile_table
+from heldtospec.profile.core import profile_table
 
 
 def test_profile_table_basic():

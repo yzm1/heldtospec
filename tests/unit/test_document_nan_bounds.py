@@ -19,9 +19,9 @@ import math
 
 import pytest
 
-from lydite.config.models import DocumentCheck, DocumentValidation
-from lydite.document import _evaluate_check, load_document, validate_document
-from lydite.results import ExecutionStatus
+from heldtospec.config.models import DocumentCheck, DocumentValidation
+from heldtospec.document import _evaluate_check, load_document, validate_document
+from heldtospec.results import ExecutionStatus
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 """The plugin scaffold exists twice and nothing kept the copies together.
 
-`lydite create-plugin` copies `src/lydite/cli/templates/plugin/`;
+`heldtospec create-plugin` copies `src/heldtospec/cli/templates/plugin/`;
 `examples/plugin-template/` is the same project shown in the repository. Eight
 files each, currently identical but for one line, and no test referenced the
 examples copy at all - so editing one and forgetting the other would go
@@ -19,7 +19,7 @@ import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHOWN = REPO_ROOT / "examples" / "plugin-template"
-SCAFFOLD = REPO_ROOT / "src" / "lydite" / "cli" / "templates" / "plugin"
+SCAFFOLD = REPO_ROOT / "src" / "heldtospec" / "cli" / "templates" / "plugin"
 
 #: Files allowed to differ, with the reason. Anything else must match.
 MAY_DIFFER = {

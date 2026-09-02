@@ -3,8 +3,8 @@
 
 import pytest
 
-from lydite.config.loader import ConfigLoader
-from lydite.errors import ConfigError
+from heldtospec.config.loader import ConfigLoader
+from heldtospec.errors import ConfigError
 
 
 def test_load_single_config(tmp_path):

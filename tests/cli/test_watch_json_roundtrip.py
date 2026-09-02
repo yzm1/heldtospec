@@ -1,4 +1,4 @@
-"""Lydite's JSON output must feed its anomaly-baseline learner directly."""
+"""HeldToSpec's JSON output must feed its anomaly-baseline learner directly."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ import os
 import subprocess
 import sys
 
-from lydite.anomaly.baseline import BaselineStore
-from lydite.cli.watch import learn_baselines
-from lydite.errors import ExitCode
+from heldtospec.anomaly.baseline import BaselineStore
+from heldtospec.cli.watch import learn_baselines
+from heldtospec.errors import ExitCode
 
 
 def test_cli_json_round_trips_into_watch_learn(tmp_path, monkeypatch):
@@ -42,7 +42,7 @@ validate:
             [
                 sys.executable,
                 "-m",
-                "lydite",
+                "heldtospec",
                 "-c",
                 str(config_path),
                 "--format",
@@ -62,7 +62,7 @@ validate:
     assert rows[0]["dataset"] == "observations"
 
     store = BaselineStore(storage_path=str(tmp_path / "baselines"))
-    import lydite.cli.watch as watch_module
+    import heldtospec.cli.watch as watch_module
 
     monkeypatch.setattr(watch_module, "BaselineStore", lambda: store)
     result = learn_baselines(

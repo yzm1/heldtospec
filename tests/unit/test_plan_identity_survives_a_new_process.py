@@ -28,10 +28,10 @@ from pathlib import Path
 PLAN_SCRIPT = """
 from pathlib import Path
 
-import lydite.metrics  # registers the built-ins the config names
+import heldtospec.metrics  # registers the built-ins the config names
 
-from lydite.config.loader import ConfigLoader
-from lydite.planning import build_execution_plan
+from heldtospec.config.loader import ConfigLoader
+from heldtospec.planning import build_execution_plan
 
 config = ConfigLoader().load_configs([Path({path!r})])
 print(build_execution_plan(config, degradation_mode="fail_fast").plan_id)

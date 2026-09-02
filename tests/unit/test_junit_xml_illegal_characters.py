@@ -25,15 +25,15 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-import lydite.output  # noqa: F401 - registers the built-in outputs
-from lydite.api import ValidationResult
-from lydite.output.junit import (
+import heldtospec.output  # noqa: F401 - registers the built-in outputs
+from heldtospec.api import ValidationResult
+from heldtospec.output.junit import (
     _append_sampling_properties,
     _result_testcase,
     _success_prefix,
     _violation_message,
 )
-from lydite.output.registry import output_registry
+from heldtospec.output.registry import output_registry
 
 # XML-illegal, and the two from the same range that are legal.
 ILLEGAL = [0x00, 0x01, 0x08, 0x0B, 0x0C, 0x1F, 0x7F]
@@ -88,7 +88,7 @@ def test_legal_control_characters_are_left_alone(tmp_path, codepoint):
     the report still parses and the character is not silently dropped by our own
     sanitiser, and that holds on every supported version.
     """
-    from lydite.output.junit import _xml_safe
+    from heldtospec.output.junit import _xml_safe
 
     assert _xml_safe(f"x{chr(codepoint)}y") == f"x{chr(codepoint)}y"
 
@@ -127,9 +127,9 @@ def test_sampling_metadata_is_expressed_as_junit_properties():
         item.get("name"): item.get("value") for item in suite.iter("property")
     }
     assert properties == {
-        "lydite.sampled": "true",
-        "lydite.sampling.run": "random, 10 rows, seed 7",
-        "lydite.sampling.source.orders": "head, 5 rows",
+        "heldtospec.sampled": "true",
+        "heldtospec.sampling.run": "random, 10 rows, seed 7",
+        "heldtospec.sampling.source.orders": "head, 5 rows",
     }
 
 
@@ -148,7 +148,7 @@ def test_violation_messages_keep_custom_context_and_missing_metrics_are_skipped(
 
 def test_success_prefix_falls_back_for_ascii_only_terminals():
     with patch(
-        "lydite.output.junit.console",
+        "heldtospec.output.junit.console",
         SimpleNamespace(file=SimpleNamespace(encoding="ascii")),
     ):
         assert _success_prefix() == ""

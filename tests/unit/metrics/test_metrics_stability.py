@@ -13,7 +13,7 @@ sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
 )
 
-from lydite.metrics.stability_checks import (
+from heldtospec.metrics.stability_checks import (
     CrossRunOutputStability,
     ValueAnomalyZScore,
     _distance,
@@ -186,7 +186,7 @@ def test_cross_run_stability_contains_unexpected_calculation_errors():
     frame = pl.LazyFrame({"value": [1.0, 2.0]})
 
     with patch(
-        "lydite.metrics.stability_checks._numeric_series",
+        "heldtospec.metrics.stability_checks._numeric_series",
         side_effect=RuntimeError("calculation failed"),
     ):
         result = CrossRunOutputStability()(frame)
@@ -420,8 +420,8 @@ class TestEveryMetricInThisFileCanBeThresholded:
     STABLE = pl.LazyFrame({"v": [10.0, 10.0, 10.0, 10.0]})
 
     def _violations(self, metric, value, rule_max=0):
-        from lydite.config import ThresholdRule
-        from lydite.validation.thresholds import check_thresholds
+        from heldtospec.config import ThresholdRule
+        from heldtospec.validation.thresholds import check_thresholds
 
         return check_thresholds(
             [{"metric": metric, "value": value}],
@@ -430,49 +430,49 @@ class TestEveryMetricInThisFileCanBeThresholded:
         )
 
     def test_cross_run_output_stability_reports_the_range(self):
-        from lydite.metrics.stability_checks import CrossRunOutputStability
+        from heldtospec.metrics.stability_checks import CrossRunOutputStability
 
         result = CrossRunOutputStability()(self.DRIFTING)
         assert result.value == pytest.approx(89.0)
         assert result.value == result.details["range"]
 
     def test_a_drifting_column_trips_a_max_rule(self):
-        from lydite.metrics.stability_checks import CrossRunOutputStability
+        from heldtospec.metrics.stability_checks import CrossRunOutputStability
 
         value = CrossRunOutputStability()(self.DRIFTING).value
         assert self._violations("cross_run_output_stability", value, rule_max=1.0)
 
     def test_a_stable_column_does_not(self):
         """The case that must stay quiet."""
-        from lydite.metrics.stability_checks import CrossRunOutputStability
+        from heldtospec.metrics.stability_checks import CrossRunOutputStability
 
         result = CrossRunOutputStability()(self.STABLE)
         assert result.value == 0.0
         assert not self._violations("cross_run_output_stability", result.value, 1.0)
 
     def test_volume_anomaly_trips_a_max_rule(self):
-        from lydite.metrics.stability_checks import volume_anomaly
+        from heldtospec.metrics.stability_checks import volume_anomaly
 
         result = volume_anomaly(self.DRIFTING, expected_count=100)
         assert result.value is True
         assert self._violations("volume_anomaly", result.value)
 
     def test_a_healthy_volume_does_not(self):
-        from lydite.metrics.stability_checks import volume_anomaly
+        from heldtospec.metrics.stability_checks import volume_anomaly
 
         result = volume_anomaly(self.DRIFTING, expected_count=4)
         assert result.value is False
         assert not self._violations("volume_anomaly", result.value)
 
     def test_value_anomaly_zscore_trips_a_max_rule(self):
-        from lydite.metrics.stability_checks import ValueAnomalyZScore
+        from heldtospec.metrics.stability_checks import ValueAnomalyZScore
 
         result = ValueAnomalyZScore()(self.DRIFTING, threshold=0.5)
         assert result.value is True
         assert self._violations("value_anomaly_zscore", result.value)
 
     def test_a_value_within_the_cutoff_does_not(self):
-        from lydite.metrics.stability_checks import ValueAnomalyZScore
+        from heldtospec.metrics.stability_checks import ValueAnomalyZScore
 
         result = ValueAnomalyZScore()(self.DRIFTING, threshold=10.0)
         assert result.value is False
@@ -485,7 +485,7 @@ class TestABooleanMetricValueIsThresholdable:
     gave that a warning; it should not have needed one."""
 
     def _coerce(self, value):
-        from lydite.validation.thresholds import _coerce_numeric_value
+        from heldtospec.validation.thresholds import _coerce_numeric_value
 
         return _coerce_numeric_value(value)
 
@@ -514,8 +514,8 @@ class TestTheZScoreCutoffIsAParameter:
     DRIFTING = pl.LazyFrame({"v": [10.0, 11.0, 10.5, 99.0]})
 
     def test_the_parameter_is_registered(self):
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import get_metric_metadata
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         parameters = get_metric_metadata("value_anomaly_zscore").parameters
@@ -527,7 +527,7 @@ class TestTheZScoreCutoffIsAParameter:
         [(0.5, True), (1.0, True), (2.0, False), (10.0, False)],
     )
     def test_the_parameter_decides_the_verdict(self, threshold, expected):
-        from lydite.metrics.stability_checks import ValueAnomalyZScore
+        from heldtospec.metrics.stability_checks import ValueAnomalyZScore
 
         result = ValueAnomalyZScore()(self.DRIFTING, threshold=threshold)
         assert result.value is expected
@@ -535,7 +535,7 @@ class TestTheZScoreCutoffIsAParameter:
 
     def test_omitting_it_keeps_the_old_default(self):
         """Existing configs must not change behaviour."""
-        from lydite.metrics.stability_checks import (
+        from heldtospec.metrics.stability_checks import (
             DEFAULT_ZSCORE_THRESHOLD,
             ValueAnomalyZScore,
         )
@@ -545,14 +545,14 @@ class TestTheZScoreCutoffIsAParameter:
 
     def test_the_name_encoded_form_still_works(self):
         """Anyone who registered a `..._threshold_Np0` subclass keeps working."""
-        from lydite.metrics.stability_checks import ValueAnomalyZScore
+        from heldtospec.metrics.stability_checks import ValueAnomalyZScore
 
         metric = ValueAnomalyZScore()
         metric.name = "value_anomaly_zscore_threshold_3p5"
         assert metric(self.DRIFTING).details["threshold"] == 3.5
 
     def test_the_parameter_wins_over_the_name(self):
-        from lydite.metrics.stability_checks import ValueAnomalyZScore
+        from heldtospec.metrics.stability_checks import ValueAnomalyZScore
 
         metric = ValueAnomalyZScore()
         metric.name = "value_anomaly_zscore_threshold_3p5"

@@ -1,4 +1,4 @@
-"""`lydite lineage` must report failures through its exit code.
+"""`heldtospec lineage` must report failures through its exit code.
 
 All four handlers returned None while `main.py` called `sys.exit(0)`, so every
 path reported success: a config that failed to load, a malformed `--column`,
@@ -15,8 +15,8 @@ import argparse
 import polars as pl
 import pytest
 
-from lydite.cli.lineage import handle_lineage_command
-from lydite.errors import ExitCode
+from heldtospec.cli.lineage import handle_lineage_command
+from heldtospec.errors import ExitCode
 
 
 @pytest.fixture
@@ -189,9 +189,9 @@ class TestValidateCatchesWhatTheRunWouldReject:
         """The false-positive that would make this check unusable."""
         monkeypatch.chdir(configs)
         monkeypatch.syspath_prepend(str(configs))
-        (configs / "lydite_custom_metrics_probe").mkdir()
-        (configs / "lydite_custom_metrics_probe" / "__init__.py").write_text(
-            "from lydite.registry import register\n"
+        (configs / "heldtospec_custom_metrics_probe").mkdir()
+        (configs / "heldtospec_custom_metrics_probe" / "__init__.py").write_text(
+            "from heldtospec.registry import register\n"
             "\n"
             "\n"
             '@register(description="probe")\n'
@@ -202,7 +202,7 @@ class TestValidateCatchesWhatTheRunWouldReject:
         name = self._write(
             configs,
             "custom.yaml",
-            "metric_packages: [lydite_custom_metrics_probe]\n"
+            "metric_packages: [heldtospec_custom_metrics_probe]\n"
             "sources:\n"
             "  - name: d\n"
             "    files: [{alias: main, path: d.csv}]\n"

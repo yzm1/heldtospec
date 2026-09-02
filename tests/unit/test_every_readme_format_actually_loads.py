@@ -6,7 +6,7 @@ passes whether or not the loader behind an extension does anything. A format
 can be registered, named on the front page, and fail on the first real file.
 
 This writes a file in each claimed format and loads it through the ingest
-layer. It is the same distinction that let `LYDITE_LOG_LEVEL` sit broken
+layer. It is the same distinction that let `HELDTOSPEC_LOG_LEVEL` sit broken
 behind twelve passing assertions -- the helper was tested, the wiring was not.
 
 Formats needing an extra that is not installed are skipped individually, and
@@ -24,8 +24,8 @@ import sqlite3
 import polars as pl
 import pytest
 
-from lydite.config.models import FileSource
-from lydite.ingest import load_source
+from heldtospec.config.models import FileSource
+from heldtospec.ingest import load_source
 
 FRAME = pl.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"]})
 
@@ -124,7 +124,7 @@ def test_enough_formats_are_installed_to_be_worth_running():
     The formats needing no optional dependency are the floor. If this drops,
     something has broken in a way that individual skips would hide.
     """
-    from lydite.ingest import list_supported_extensions
+    from heldtospec.ingest import list_supported_extensions
 
     always_available = {".csv", ".tsv", ".json", ".jsonl", ".parquet", ".avro"}
     supported = set(list_supported_extensions())

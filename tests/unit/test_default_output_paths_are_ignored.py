@@ -1,6 +1,6 @@
-"""Running Lydite's own documented commands in a checkout must leave git clean.
+"""Running HeldToSpec's own documented commands in a checkout must leave git clean.
 
-`lydite init` writes `lydite.yaml` and `lydite generate` writes
+`heldtospec init` writes `heldtospec.yaml` and `heldtospec generate` writes
 `generated_data/` - both are the documented defaults, and neither was in
 `.gitignore`. A contributor following the quickstart or `docs/TEST_DATA.md`
 inside the repository ended up with untracked files that git offered to commit.
@@ -35,42 +35,42 @@ def _is_ignored(relative_path: str) -> bool:
 
 
 def test_the_generate_default_is_ignored():
-    source = (REPO_ROOT / "src/lydite/cli/generate.py").read_text()
+    source = (REPO_ROOT / "src/heldtospec/cli/generate.py").read_text()
     match = re.search(r'Path\("([a-z_]+)"\)', source)
-    assert match, "could not find `lydite generate`'s default output directory"
+    assert match, "could not find `heldtospec generate`'s default output directory"
     default = match.group(1)
 
     assert _is_ignored(f"{default}/anything.parquet"), (
-        f"`lydite generate` writes {default}/ by default and .gitignore does "
+        f"`heldtospec generate` writes {default}/ by default and .gitignore does "
         f"not cover it"
     )
 
 
 def test_the_init_default_is_ignored():
-    source = (REPO_ROOT / "src/lydite/cli/init.py").read_text()
+    source = (REPO_ROOT / "src/heldtospec/cli/init.py").read_text()
     match = re.search(r'default="([a-z_]+\.yaml)"', source)
-    assert match, "could not find `lydite init`'s default output file"
+    assert match, "could not find `heldtospec init`'s default output file"
 
     assert _is_ignored(match.group(1)), (
-        f"`lydite init` writes {match.group(1)} by default and .gitignore does "
+        f"`heldtospec init` writes {match.group(1)} by default and .gitignore does "
         f"not cover it"
     )
 
 
 def test_the_scaffolded_output_path_is_ignored():
-    """`lydite init` scaffolds an `outputs:` block, and running it writes there.
+    """`heldtospec init` scaffolds an `outputs:` block, and running it writes there.
 
-    The comprehensive template configures `results.json`. `lydite.yaml` --
+    The comprehensive template configures `results.json`. `heldtospec.yaml` --
     what init itself writes -- was already covered; the file the generated
     config goes on to produce was not, so a user who followed the scaffold's
     own instructions ended up with an untracked file.
     """
-    source = (REPO_ROOT / "src/lydite/cli/init.py").read_text()
+    source = (REPO_ROOT / "src/heldtospec/cli/init.py").read_text()
     match = re.search(r'"outputs": \[\{"type": "json", "path": "([^"]+)"\}\]', source)
     assert match, "could not find the scaffolded output path"
 
     assert _is_ignored(match.group(1)), (
-        f"`lydite init` scaffolds an output at {match.group(1)} and .gitignore "
+        f"`heldtospec init` scaffolds an output at {match.group(1)} and .gitignore "
         f"does not cover it"
     )
 
@@ -81,8 +81,8 @@ def test_the_profile_dump_is_ignored():
     Profiling from a checkout left a binary in the working tree that git
     offered to commit, which is the same fault as the two cases above.
     """
-    source = (REPO_ROOT / "src/lydite/cli/main.py").read_text()
-    match = re.search(r'f"(lydite_profile_)\{[^}]+\}(\.prof)"', source)
+    source = (REPO_ROOT / "src/heldtospec/cli/main.py").read_text()
+    match = re.search(r'f"(heldtospec_profile_)\{[^}]+\}(\.prof)"', source)
     assert match, "could not find the --profile-execution dump filename"
     written = f"{match.group(1)}1700000000{match.group(2)}"
 
@@ -99,4 +99,4 @@ def test_documented_build_artifacts_are_ignored(artifact):
 
 def test_check_ignore_reports_negatively_too():
     """Guard: if `git check-ignore` always said yes, every case above passes."""
-    assert not _is_ignored("src/lydite/__init__.py")
+    assert not _is_ignored("src/heldtospec/__init__.py")

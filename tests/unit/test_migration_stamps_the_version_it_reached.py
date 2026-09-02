@@ -56,7 +56,7 @@ def _migrate(config, destination):
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "migrate",
             "config",
             str(config),
@@ -101,7 +101,7 @@ def test_migration_preserves_what_the_config_computes(legacy_config, tmp_path):
             [
                 sys.executable,
                 "-m",
-                "lydite",
+                "heldtospec",
                 "--config",
                 str(config),
                 "--format",

@@ -1,9 +1,9 @@
 """Every GitHub link we ship must lead to this project.
 
-The rename from the old name to Lydite rewrote URLs mechanically, and one
-became `https://github.com/lydite/lydite` - correct-looking, wrong owner. It
-was the header of every config `lydite init` scaffolds, so each new user was
-sent to a repository that is not this one. `github.com/lydite` is a real
+The rename from the old name to HeldToSpec rewrote URLs mechanically, and one
+became `https://github.com/heldtospec/heldtospec` - correct-looking, wrong owner. It
+was the header of every config `heldtospec init` scaffolds, so each new user was
+sent to a repository that is not this one. `github.com/heldtospec` is a real
 organisation holding a different tool, which makes a wrong link worse than a
 dead one: it resolves, and to someone else's product.
 
@@ -38,7 +38,7 @@ EXTERNAL = {
 
 #: The plugin scaffold ships a pyproject for the *user* to fill in; `yourorg`
 #: is the placeholder they replace, not a link we are claiming.
-PLACEHOLDERS = {"github.com/yourorg/lydite-example-plugin"}
+PLACEHOLDERS = {"github.com/yourorg/heldtospec-example-plugin"}
 
 URL = re.compile(r"github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
@@ -116,7 +116,7 @@ def test_every_allowance_is_still_used():
 
 
 def test_the_scaffolded_config_header_names_this_repository():
-    """The instance that started this: `lydite init` writes a header comment."""
-    source = (REPO_ROOT / "src" / "lydite" / "cli" / "init.py").read_text()
+    """The instance that started this: `heldtospec init` writes a header comment."""
+    source = (REPO_ROOT / "src" / "heldtospec" / "cli" / "init.py").read_text()
     header_urls = {url for url in URL.findall(source)}
     assert header_urls <= {_canonical()}, header_urls

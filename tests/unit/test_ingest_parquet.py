@@ -1,8 +1,8 @@
 import polars as pl
 import pytest
 
-from lydite.ingest.loaders import get_loader
-from lydite.ingest.parquet import read_parquet
+from heldtospec.ingest.loaders import get_loader
+from heldtospec.ingest.parquet import read_parquet
 
 
 def test_read_parquet_simple(tmp_path):

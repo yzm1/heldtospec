@@ -19,17 +19,17 @@ interrupted.
 import polars as pl
 import pytest
 
-from lydite.cancellation import CancellationToken
-from lydite.config import AnalysisTask
-from lydite.errors import OperationCancelledError, TimeoutExpiredError
-from lydite.evaluator import (
+from heldtospec.cancellation import CancellationToken
+from heldtospec.config import AnalysisTask
+from heldtospec.errors import OperationCancelledError, TimeoutExpiredError
+from heldtospec.evaluator import (
     EVALUATION_HANDLERS,
     _evaluate_iterative_column_metrics,
     _evaluate_predictor_target,
     _evaluate_slice_aggregate,
 )
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.timeout import TimeoutContext
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.timeout import TimeoutContext
 
 discover_and_load_all_metrics()
 

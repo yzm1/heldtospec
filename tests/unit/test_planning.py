@@ -4,18 +4,18 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from lydite.actions import ResultAction
-from lydite.cancellation import CancellationToken, OperationCancelledError
-from lydite.capabilities import MetricInputMode
-from lydite.cli.runner import run_pipeline
-from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from lydite.errors import ConfigError, DataIngestError, ExitCode
-from lydite.hooks.base import PipelineHook
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.pipeline_executor import PipelineExecutor
-from lydite.planning import build_execution_plan
-from lydite.plugin_contract import DiscoveredPlugin
-from lydite.registry import MetricMetadata
+from heldtospec.actions import ResultAction
+from heldtospec.cancellation import CancellationToken, OperationCancelledError
+from heldtospec.capabilities import MetricInputMode
+from heldtospec.cli.runner import run_pipeline
+from heldtospec.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from heldtospec.errors import ConfigError, DataIngestError, ExitCode
+from heldtospec.hooks.base import PipelineHook
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.pipeline_executor import PipelineExecutor
+from heldtospec.planning import build_execution_plan
+from heldtospec.plugin_contract import DiscoveredPlugin
+from heldtospec.registry import MetricMetadata
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -85,12 +85,12 @@ def test_plan_resolves_schema_columns_metrics_scope_and_plugins():
         ("region", "String"),
     )
     assert [plugin.group for plugin in plan.sources[0].plugins] == [
-        "lydite.ingest",
-        "lydite.loaders",
+        "heldtospec.ingest",
+        "heldtospec.loaders",
     ]
     task = plan.tasks[0]
     assert task.columns == ("id", "amount", "region")
-    assert task.scope.group == "lydite.scopes"
+    assert task.scope.group == "heldtospec.scopes"
     assert task.metrics[0].name == "column_null_percentage"
     assert task.metrics[0].columns == ("amount",)
     assert task.metrics[0].plugin.version != "unknown"
@@ -210,9 +210,11 @@ def test_runtime_consumes_the_planned_source_graph_without_reloading():
         )
     )
     with (
-        patch("lydite.planning.build_dataset", side_effect=_source_builder) as planned,
         patch(
-            "lydite.pipeline_executor.build_dataset",
+            "heldtospec.planning.build_dataset", side_effect=_source_builder
+        ) as planned,
+        patch(
+            "heldtospec.pipeline_executor.build_dataset",
             side_effect=AssertionError("executor reloaded a planned source"),
         ),
     ):
@@ -266,7 +268,7 @@ def test_allow_partial_plan_records_failed_source_and_runs_independent_work():
     )
     assert repeated.plan_id == plan.plan_id
 
-    with patch("lydite.planning.build_dataset", side_effect=source_builder):
+    with patch("heldtospec.planning.build_dataset", side_effect=source_builder):
         result = run_pipeline(config)
 
     assert result.exit_code == ExitCode.PARTIAL_SUCCESS
@@ -315,7 +317,7 @@ def test_plan_rejects_a_metric_registry_change_before_execution():
         callable=replacement,
         name=original.name,
     )
-    with patch("lydite.planning.get_metric_metadata", return_value=changed):
+    with patch("heldtospec.planning.get_metric_metadata", return_value=changed):
         with pytest.raises(ConfigError, match="implementation changed after planning"):
             plan.verify_implementations()
 
@@ -329,7 +331,7 @@ def test_plan_rejects_a_metric_input_mode_change_before_execution():
         input_mode=MetricInputMode.SLICE,
     )
 
-    with patch("lydite.planning.get_metric_metadata", return_value=changed):
+    with patch("heldtospec.planning.get_metric_metadata", return_value=changed):
         with pytest.raises(ConfigError, match="input mode changed after planning"):
             plan.verify_implementations()
 
@@ -341,19 +343,19 @@ def test_planned_hook_class_is_instantiated_without_rediscovery():
     entry_point = MagicMock()
     entry_point.load.return_value = PlannedHook
     plugin = DiscoveredPlugin(
-        group="lydite.hooks",
+        group="heldtospec.hooks",
         name="planned",
         value="test:PlannedHook",
         distribution="test-hooks",
         distribution_version="2.4",
-        lydite_requirement="lydite>=0.3,<0.4",
+        heldtospec_requirement="heldtospec>=0.3,<0.4",
         entry_point=entry_point,
     )
 
-    with patch("lydite.planning.discover_entry_points", return_value=(plugin,)):
+    with patch("heldtospec.planning.discover_entry_points", return_value=(plugin,)):
         plan = _plan(_config())
     with patch(
-        "lydite.hooks.manager.discover_entry_points",
+        "heldtospec.hooks.manager.discover_entry_points",
         side_effect=AssertionError("planned hooks must not be rediscovered"),
     ):
         executor = PipelineExecutor(planned_hooks=plan.hook_implementations())

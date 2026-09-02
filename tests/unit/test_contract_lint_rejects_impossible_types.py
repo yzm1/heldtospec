@@ -21,7 +21,7 @@ import sys
 import pytest
 import yaml
 
-from lydite.contracts.models import ContractDefinition, unresolvable_column_types
+from heldtospec.contracts.models import ContractDefinition, unresolvable_column_types
 
 CONTRACT = {
     "contract": {
@@ -49,7 +49,7 @@ def _write(tmp_path, column_type):
 
 def _lint(path):
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "contract", "lint", str(path)],
+        [sys.executable, "-m", "heldtospec", "contract", "lint", str(path)],
         capture_output=True,
         text=True,
         timeout=300,

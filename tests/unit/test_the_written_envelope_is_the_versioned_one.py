@@ -25,8 +25,8 @@ from pathlib import Path
 import polars as pl
 import yaml
 
-from lydite.api import ValidationResult
-from lydite.output import output_registry
+from heldtospec.api import ValidationResult
+from heldtospec.output import output_registry
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -60,7 +60,7 @@ def test_the_configured_json_output_stamps_the_class_version(tmp_path):
 def _run_format(fmt: str, tmp_path: Path) -> Path:
     data = tmp_path / "data.csv"
     data.write_text("id,email\n1,a@b.c\n2,\n", encoding="utf-8")
-    config = tmp_path / "lydite.yaml"
+    config = tmp_path / "heldtospec.yaml"
     config.write_text(
         "sources:\n"
         "  - name: users\n"
@@ -77,7 +77,7 @@ def _run_format(fmt: str, tmp_path: Path) -> Path:
         [
             sys.executable,
             "-m",
-            "lydite.cli.main",
+            "heldtospec.cli.main",
             "-c",
             str(config),
             "--format",

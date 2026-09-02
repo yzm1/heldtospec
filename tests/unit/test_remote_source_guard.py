@@ -28,10 +28,10 @@ from pathlib import Path
 
 import pytest
 
-from lydite.config.models import FileSource
-from lydite.errors import RemoteSourceError
-from lydite.ingest.plugins import GenericFilePlugin
-from lydite.ingest.remote_guard import check_remote_source
+from heldtospec.config.models import FileSource
+from heldtospec.errors import RemoteSourceError
+from heldtospec.ingest.plugins import GenericFilePlugin
+from heldtospec.ingest.remote_guard import check_remote_source
 
 HTML_PAGE = "<html><head><title>Sign in</title></head><body>login</body></html>"
 
@@ -89,7 +89,7 @@ def test_an_html_source_is_allowed_when_that_is_what_was_asked_for(server):
 
 def test_the_escape_hatch_permits_html(server, monkeypatch):
     """A guard with no way past it gets deleted rather than configured."""
-    monkeypatch.setenv("LYDITE_ALLOW_HTML_SOURCE", "1")
+    monkeypatch.setenv("HELDTOSPEC_ALLOW_HTML_SOURCE", "1")
     check_remote_source(f"{server}/page.csv", ".csv")
 
 
@@ -98,20 +98,20 @@ def test_a_valid_csv_passes(server):
 
 
 def test_a_source_over_the_limit_is_refused(server, monkeypatch):
-    monkeypatch.setenv("LYDITE_MAX_REMOTE_BYTES", "10")
+    monkeypatch.setenv("HELDTOSPEC_MAX_REMOTE_BYTES", "10")
 
     with pytest.raises(RemoteSourceError, match="over the"):
         check_remote_source(f"{server}/good.csv", ".csv")
 
 
 def test_a_source_under_the_limit_passes(server, monkeypatch):
-    monkeypatch.setenv("LYDITE_MAX_REMOTE_BYTES", "1000000")
+    monkeypatch.setenv("HELDTOSPEC_MAX_REMOTE_BYTES", "1000000")
     check_remote_source(f"{server}/good.csv", ".csv")
 
 
 def test_no_limit_is_the_default(server, monkeypatch):
     """Unset must mean unlimited, not a default that surprises people."""
-    monkeypatch.delenv("LYDITE_MAX_REMOTE_BYTES", raising=False)
+    monkeypatch.delenv("HELDTOSPEC_MAX_REMOTE_BYTES", raising=False)
     check_remote_source(f"{server}/good.csv", ".csv")
 
 
@@ -127,7 +127,7 @@ def test_an_unusable_limit_disables_the_check_rather_than_failing(
     at all would turn a typo in an environment variable into a broken
     pipeline, and there is nothing unsafe to fall back to.
     """
-    monkeypatch.setenv("LYDITE_MAX_REMOTE_BYTES", value)
+    monkeypatch.setenv("HELDTOSPEC_MAX_REMOTE_BYTES", value)
     check_remote_source(f"{server}/good.csv", ".csv")
 
 
@@ -188,7 +188,7 @@ def test_a_server_that_never_answers_does_not_stall_the_pre_flight(monkeypatch):
     import time
 
     listener, port = _stalled_server()
-    monkeypatch.setenv("LYDITE_REMOTE_TIMEOUT", "2")
+    monkeypatch.setenv("HELDTOSPEC_REMOTE_TIMEOUT", "2")
     finished: list[float] = []
     started = time.monotonic()
 
@@ -218,9 +218,12 @@ def test_an_unusable_deadline_falls_back_to_the_default(value, monkeypatch):
     the check -- doing that restores the hang, silently, on the setting whose
     whole purpose is preventing it.
     """
-    from lydite.ingest.remote_guard import _DEFAULT_TIMEOUT_SECONDS, _configured_timeout
+    from heldtospec.ingest.remote_guard import (
+        _DEFAULT_TIMEOUT_SECONDS,
+        _configured_timeout,
+    )
 
-    monkeypatch.setenv("LYDITE_REMOTE_TIMEOUT", value)
+    monkeypatch.setenv("HELDTOSPEC_REMOTE_TIMEOUT", value)
 
     assert _configured_timeout() == _DEFAULT_TIMEOUT_SECONDS
 
@@ -230,7 +233,7 @@ def test_a_deadline_is_only_applied_to_http():
 
     Overriding those from here would replace a tuned default with a guess.
     """
-    from lydite.ingest.remote_guard import _filesystem_options
+    from heldtospec.ingest.remote_guard import _filesystem_options
 
     assert _filesystem_options("https://host/f.csv", 5.0)
     assert _filesystem_options("http://host/f.csv", 5.0)
@@ -252,7 +255,7 @@ def test_a_stalled_server_fails_rather_than_falling_through_to_the_read():
     import time
 
     listener, port = _stalled_server()
-    os.environ["LYDITE_REMOTE_TIMEOUT"] = "2"
+    os.environ["HELDTOSPEC_REMOTE_TIMEOUT"] = "2"
     outcome: list[BaseException | None] = []
 
     def call():
@@ -268,7 +271,7 @@ def test_a_stalled_server_fails_rather_than_falling_through_to_the_read():
     worker.start()
     worker.join(timeout=40)
     listener.close()
-    os.environ.pop("LYDITE_REMOTE_TIMEOUT", None)
+    os.environ.pop("HELDTOSPEC_REMOTE_TIMEOUT", None)
 
     assert outcome, "the guard never returned"
     assert isinstance(outcome[0], RemoteSourceError), (
@@ -305,7 +308,7 @@ def test_a_slow_failure_on_a_protocol_with_no_deadline_is_not_a_stall(monkeypatc
     Every unit test here passed while that was broken; only the full suite
     caught it.
     """
-    monkeypatch.setenv("LYDITE_REMOTE_TIMEOUT", "0.001")
+    monkeypatch.setenv("HELDTOSPEC_REMOTE_TIMEOUT", "0.001")
 
     # Any non-HTTP protocol: no deadline is set, so however long this takes,
     # it must fall through to let the real read report the real problem.
@@ -315,7 +318,7 @@ def test_a_slow_failure_on_a_protocol_with_no_deadline_is_not_a_stall(monkeypatc
 
 def test_the_deadline_is_recorded_as_applied_only_for_http():
     """The gate above is only correct if this stays true."""
-    from lydite.ingest.remote_guard import _filesystem_options
+    from heldtospec.ingest.remote_guard import _filesystem_options
 
     assert _filesystem_options("http://host/f.csv", 1.0) != {}
     assert _filesystem_options("https://host/f.csv", 1.0) != {}
@@ -345,7 +348,7 @@ def test_the_deadline_is_recorded_as_applied_only_for_http():
 
 def test_cloud_protocols_are_not_consulted_without_a_ceiling(monkeypatch):
     """No metadata call at all, so no credential chain to walk."""
-    monkeypatch.delenv("LYDITE_MAX_REMOTE_BYTES", raising=False)
+    monkeypatch.delenv("HELDTOSPEC_MAX_REMOTE_BYTES", raising=False)
     calls = []
 
     import fsspec
@@ -369,11 +372,11 @@ def test_cloud_protocols_are_not_consulted_without_a_ceiling(monkeypatch):
 def test_a_configured_ceiling_brings_the_check_back(monkeypatch):
     """The size cap is the one question that applies to every protocol.
 
-    Skipping unconditionally would silently disable `LYDITE_MAX_REMOTE_BYTES`
+    Skipping unconditionally would silently disable `HELDTOSPEC_MAX_REMOTE_BYTES`
     everywhere except HTTP, which is a quieter defect than the slowness it
     was meant to fix.
     """
-    monkeypatch.setenv("LYDITE_MAX_REMOTE_BYTES", "1000000")
+    monkeypatch.setenv("HELDTOSPEC_MAX_REMOTE_BYTES", "1000000")
     consulted = []
 
     import fsspec
@@ -393,7 +396,7 @@ def test_a_configured_ceiling_brings_the_check_back(monkeypatch):
 
 def test_http_is_always_consulted(monkeypatch, server):
     """HTML-instead-of-data is HTTP's problem and does not need a ceiling."""
-    monkeypatch.delenv("LYDITE_MAX_REMOTE_BYTES", raising=False)
+    monkeypatch.delenv("HELDTOSPEC_MAX_REMOTE_BYTES", raising=False)
 
     with pytest.raises(RemoteSourceError):
         check_remote_source(f"{server}/page.csv", ".csv")

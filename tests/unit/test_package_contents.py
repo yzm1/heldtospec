@@ -2,7 +2,7 @@
 
 The four tests below used to build into the repository's own `dist/`. Two of
 them ran `python -m build` there and the other two read whatever
-`lydite-*.tar.gz` they found, so they depended on an earlier test in the file
+`heldtospec-*.tar.gz` they found, so they depended on an earlier test in the file
 having produced one -- and `test_examples_in_sdist` took `sdists[0]`, an
 arbitrary glob order, which could assert against an artifact left by any
 previous build, including one a developer made by hand.
@@ -50,7 +50,7 @@ def built_distributions(tmp_path_factory):
 
     The build runs against a copy holding only git-tracked files, never the
     working tree itself, because `sdist` merges any existing
-    `src/lydite.egg-info/SOURCES.txt` into the manifest it is about to write.
+    `src/heldtospec.egg-info/SOURCES.txt` into the manifest it is about to write.
     `pip install -e .` creates that file, CONTRIBUTING tells every contributor
     to run it, and `ci.yml` runs it before pytest -- so in the working tree the
     file list is always pre-seeded, and a `MANIFEST.in` line can be deleted
@@ -88,8 +88,8 @@ def built_distributions(tmp_path_factory):
     )
     assert completed.returncode == 0, f"Build failed: {completed.stderr[-2000:]}"
 
-    wheels = sorted(outdir.glob("lydite-*.whl"))
-    sdists = sorted(outdir.glob("lydite-*.tar.gz"))
+    wheels = sorted(outdir.glob("heldtospec-*.whl"))
+    sdists = sorted(outdir.glob("heldtospec-*.tar.gz"))
     assert len(wheels) == 1, wheels
     assert len(sdists) == 1, sdists
     return wheels[0], sdists[0]
@@ -132,7 +132,7 @@ def test_documentation_files_in_sdist(built_distributions):
     # Check sdist contents
     with tarfile.open(sdist_path, "r:gz") as tf:
         names = tf.getnames()
-        # Extract just the filenames (remove lydite-x.y.z/ prefix)
+        # Extract just the filenames (remove heldtospec-x.y.z/ prefix)
         files_in_root = [
             name.split("/", 1)[1]
             for name in names
@@ -240,7 +240,7 @@ if __name__ == "__main__":
 
 
 class TestTheAllExtraIsComplete:
-    """`lydite[all]` must name every implemented optional extra.
+    """`heldtospec[all]` must name every implemented optional extra.
 
     The assertion is derived from the metadata so adding a new extra without
     updating the aggregate is caught automatically.
@@ -260,7 +260,7 @@ class TestTheAllExtraIsComplete:
     def _named_in_all(self, extras):
         import re
 
-        return set(re.findall(r"lydite\[(\w+)\]", " ".join(extras["all"])))
+        return set(re.findall(r"heldtospec\[(\w+)\]", " ".join(extras["all"])))
 
     def test_there_are_extras_to_check(self):
         """Guards the two below against passing because nothing was found."""
@@ -282,8 +282,8 @@ class TestTheAllExtraIsComplete:
         declared = " ".join(
             requirement for group in extras.values() for requirement in group
         )
-        assert "lydite-ml" not in declared
-        assert "lydite-llm" not in declared
+        assert "heldtospec-ml" not in declared
+        assert "heldtospec-llm" not in declared
 
     def test_extras_do_not_advertise_unimplemented_warehouse_connectors(self):
         extras = self._extras()
@@ -301,7 +301,7 @@ class TestTheAllExtraIsComplete:
         assert "scipy" in " ".join(extras["stats"])
 
 
-#: Copyleft families that would place obligations on anyone shipping Lydite.
+#: Copyleft families that would place obligations on anyone shipping HeldToSpec.
 #: LGPL is checked first and permitted: it is standard for a Python package,
 #: which imports rather than links its dependencies. The order matters because
 #: the two spellings behave differently -- "LGPL-3.0-only" matches `GPL-[23]`,

@@ -13,11 +13,11 @@ count an evaluator failure as a successful metric.
 import polars as pl
 import pytest
 
-from lydite.cli import run_pipeline
-from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from lydite.errors import ExitCode
-from lydite.evaluator import ERROR_METRIC_NAMES, is_error_record
-from lydite.metric_loader import discover_and_load_all_metrics
+from heldtospec.cli import run_pipeline
+from heldtospec.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from heldtospec.errors import ExitCode
+from heldtospec.evaluator import ERROR_METRIC_NAMES, is_error_record
+from heldtospec.metric_loader import discover_and_load_all_metrics
 
 
 class TestIsErrorRecord:
@@ -103,7 +103,7 @@ class TestEveryRecordErrorCheckUsesTheSharedPredicate:
 
         offenders = []
         for rel in ("evaluator.py", "pipeline_executor.py", "cli/runner.py"):
-            path = pathlib.Path("src/lydite") / rel
+            path = pathlib.Path("src/heldtospec") / rel
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for func in ast.walk(tree):
                 if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -130,8 +130,8 @@ class TestEveryRegisteredScopeCanResolveAnEvaluator:
 
     def _gap(self):
         discover_and_load_all_metrics()
-        from lydite.evaluator import _resolve_evaluation_handler
-        from lydite.scopes.strategies.registry import _SCOPE_REGISTRY
+        from heldtospec.evaluator import _resolve_evaluation_handler
+        from heldtospec.scopes.strategies.registry import _SCOPE_REGISTRY
 
         return {
             name
@@ -143,8 +143,8 @@ class TestEveryRegisteredScopeCanResolveAnEvaluator:
         assert not self._gap(), f"unrunnable scopes: {sorted(self._gap())}"
 
     def test_every_handler_has_a_registered_scope(self):
-        from lydite.evaluator import EVALUATION_HANDLERS
-        from lydite.scopes.strategies.registry import _SCOPE_REGISTRY
+        from heldtospec.evaluator import EVALUATION_HANDLERS
+        from heldtospec.scopes.strategies.registry import _SCOPE_REGISTRY
 
         discover_and_load_all_metrics()
         orphans = set(EVALUATION_HANDLERS) - set(_SCOPE_REGISTRY)
@@ -153,8 +153,8 @@ class TestEveryRegisteredScopeCanResolveAnEvaluator:
     def test_a_full_frame_plugin_uses_the_capability_fallback(
         self, tmp_path, monkeypatch
     ):
-        from lydite.scopes.strategies import EachRowScope
-        from lydite.scopes.strategies.registry import _SCOPE_REGISTRY
+        from heldtospec.scopes.strategies import EachRowScope
+        from heldtospec.scopes.strategies.registry import _SCOPE_REGISTRY
 
         monkeypatch.setitem(_SCOPE_REGISTRY, "plugin_full_frame", EachRowScope)
         csv = tmp_path / "plugin.csv"

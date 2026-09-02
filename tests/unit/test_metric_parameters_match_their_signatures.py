@@ -31,9 +31,9 @@ import inspect
 
 import pytest
 
-from lydite.capabilities import MetricInputMode
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.registry import _REGISTRY
+from heldtospec.capabilities import MetricInputMode
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.registry import _REGISTRY
 
 #: Injected by `execute_metric` when the signature accepts them, so they are
 #: never the user's to supply.

@@ -18,10 +18,10 @@ not switch off the statement that the metrics covered a subset.
 import polars as pl
 import pytest
 
-from lydite.api import ValidationResult
-from lydite.errors import ExitCode
-from lydite.output.processing import sampling_notice
-from lydite.output.registry import output_registry
+from heldtospec.api import ValidationResult
+from heldtospec.errors import ExitCode
+from heldtospec.output.processing import sampling_notice
+from heldtospec.output.registry import output_registry
 
 CLAIM = "did not read the whole dataset"
 SAMPLING = {

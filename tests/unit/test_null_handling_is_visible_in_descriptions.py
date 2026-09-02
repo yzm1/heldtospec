@@ -8,7 +8,7 @@ and both are right by their own definitions.
 The registry description is the docstring's first line, and a listing shows
 nothing else. `column_uniqueness_percentage` stated its denominator there;
 `column_cardinality` left "Includes NULL as a distinct value if present" on
-the third line, invisible to anyone comparing the two in `lydite plugins
+the third line, invisible to anyone comparing the two in `heldtospec plugins
 list`. Verified against independent computation rather than against the
 docstring, so this pins behaviour and not a claim about it.
 """
@@ -18,8 +18,8 @@ import logging
 import polars as pl
 import pytest
 
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.registry import get_metric_metadata
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.registry import get_metric_metadata
 
 logging.disable(logging.INFO)
 

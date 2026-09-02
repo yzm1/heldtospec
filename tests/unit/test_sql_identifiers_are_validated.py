@@ -5,7 +5,7 @@ Its own docstring records what it was written for -- `table` and `cols` were
 pasted in unquoted, producing:
 
     SELECT * FROM t"; DROP TABLE users; --
-    SELECT id, x"; DROP TABLE users; -- FROM (SELECT * FROM t) AS _lydite_sub
+    SELECT id, x"; DROP TABLE users; -- FROM (SELECT * FROM t) AS _heldtospec_sub
 
 It had no test. A guard against injection, with a recorded past defect,
 verified by nothing.
@@ -18,7 +18,7 @@ guard that stops being called fails silently.
 
 What this does *not* claim: `query` and `row_filter` are SQL fragments the
 user writes deliberately, and `row_filter` is interpolated into a WHERE
-clause as given. `SECURITY.md` puts that in scope by design -- "a Lydite
+clause as given. `SECURITY.md` puts that in scope by design -- "a HeldToSpec
 configuration is executable input, not inert data" -- and `PERFORMANCE.md`
 says to treat both as trusted configuration. The roadmap previously claimed
 "no query built by string concatenation", which was not true; the accurate
@@ -30,8 +30,8 @@ from pathlib import Path
 
 import pytest
 
-from lydite.errors import DataIngestError
-from lydite.ingest.utils import validate_sql_identifiers
+from heldtospec.errors import DataIngestError
+from heldtospec.ingest.utils import validate_sql_identifiers
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -103,7 +103,9 @@ def test_every_place_that_interpolates_a_name_calls_the_guard():
     }
 
     for relative, subject in callers.items():
-        source = (REPO_ROOT / "src" / "lydite" / relative).read_text(encoding="utf-8")
+        source = (REPO_ROOT / "src" / "heldtospec" / relative).read_text(
+            encoding="utf-8"
+        )
         tree = ast.parse(source)
         called = any(
             isinstance(node, ast.Call)

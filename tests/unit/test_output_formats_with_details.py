@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from lydite.cli.output import OutputFormat, output_results, results_to_dataframe
-from lydite.metric_result import MetricResult
+from heldtospec.cli.output import OutputFormat, output_results, results_to_dataframe
+from heldtospec.metric_result import MetricResult
 
 
 class TestJSONOutputWithMetricResult:

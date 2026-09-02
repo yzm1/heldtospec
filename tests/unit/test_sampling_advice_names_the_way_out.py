@@ -46,11 +46,11 @@ def _run(workspace, scope_options: str):
         """)
     )
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", "c.yaml"],
+        [sys.executable, "-m", "heldtospec", "-c", "c.yaml"],
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "ERROR"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "ERROR"},
         timeout=300,
     )
 
@@ -93,7 +93,7 @@ def test_no_advice_when_n_fits(workspace):
 def test_a_failure_before_the_data_is_read_still_reports(workspace):
     """`df_collected` is bound before the try, so a `.collect()` failure has a
     name to look at rather than raising NameError inside the handler."""
-    from lydite.scopes.strategies.sampled import SampledScope
+    from heldtospec.scopes.strategies.sampled import SampledScope
 
     class _Opts:
         n = 10

@@ -1,10 +1,10 @@
 import polars as pl
 import pytest
 
-from lydite.config import AnalysisTask
-from lydite.evaluator import run_analysis_task
-from lydite.metric_result import MetricResult
-from lydite.registry import clear_registry, register
+from heldtospec.config import AnalysisTask
+from heldtospec.evaluator import run_analysis_task
+from heldtospec.metric_result import MetricResult
+from heldtospec.registry import clear_registry, register
 
 # --- Custom Metrics ---
 
@@ -32,7 +32,7 @@ def error_metric(lf: pl.LazyFrame) -> MetricResult:
 @pytest.fixture
 def setup_registry():
     """Registers custom metrics for testing."""
-    from lydite.registry import _REGISTRY
+    from heldtospec.registry import _REGISTRY
 
     saved = _REGISTRY.copy()
     clear_registry()

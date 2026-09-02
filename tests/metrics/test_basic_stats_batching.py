@@ -51,8 +51,8 @@ FRAMES = {
 def _batchable():
     """Discovered, not listed - a metric that gains an `expression` tomorrow
     is covered without anyone editing this file."""
-    from lydite.metric_loader import discover_and_load_all_metrics
-    from lydite.registry import get_all_metrics, get_metric_metadata
+    from heldtospec.metric_loader import discover_and_load_all_metrics
+    from heldtospec.registry import get_all_metrics, get_metric_metadata
 
     discover_and_load_all_metrics()
     return [
@@ -83,7 +83,7 @@ class TestEveryBatchableMetricAgreesWithItself:
 
     @pytest.mark.parametrize("frame_name", sorted(FRAMES))
     def test_the_expression_matches_the_direct_call(self, frame_name):
-        from lydite.registry import get_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         frame = FRAMES[frame_name]
         dtype = frame.schema["v"]
@@ -117,7 +117,7 @@ class TestANumericMetricDeclinesANonNumericColumn:
     )
     @pytest.mark.parametrize("dtype", [pl.String, pl.Date, pl.Boolean])
     def test_it_returns_no_expression(self, metric, dtype):
-        from lydite.registry import get_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         _batchable()
         func = inspect.unwrap(get_all_metrics()[metric])
@@ -125,7 +125,7 @@ class TestANumericMetricDeclinesANonNumericColumn:
 
     @pytest.mark.parametrize("dtype", [pl.Int64, pl.Float64])
     def test_a_numeric_column_still_batches(self, dtype):
-        from lydite.registry import get_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         _batchable()
         func = inspect.unwrap(get_all_metrics()["column_max"])
@@ -134,7 +134,7 @@ class TestANumericMetricDeclinesANonNumericColumn:
     def test_an_unknown_dtype_still_batches(self):
         """The evaluator passes None when it has no schema entry; refusing
         there would silently disable batching everywhere."""
-        from lydite.registry import get_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         _batchable()
         func = inspect.unwrap(get_all_metrics()["column_max"])
@@ -145,7 +145,7 @@ class TestANumericMetricDeclinesANonNumericColumn:
         ["column_null_percentage", "column_uniqueness_percentage", "row_count"],
     )
     def test_a_dtype_agnostic_metric_batches_on_strings(self, metric):
-        from lydite.registry import get_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         _batchable()
         func = inspect.unwrap(get_all_metrics()[metric])
@@ -155,14 +155,14 @@ class TestANumericMetricDeclinesANonNumericColumn:
 class TestColumnPercentileNeedsItsPercentile:
     def test_no_p_means_no_expression(self):
         """It defaulted to 50 and quietly returned the median."""
-        from lydite.registry import get_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         _batchable()
         func = inspect.unwrap(get_all_metrics()["column_percentile"])
         assert func.expression(col="v", dtype=pl.Int64) is None
 
     def test_a_supplied_p_is_used(self):
-        from lydite.registry import get_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         _batchable()
         func = inspect.unwrap(get_all_metrics()["column_percentile"])
@@ -193,7 +193,7 @@ class TestColumnPercentileNeedsItsPercentile:
             encoding="utf-8",
         )
         result = subprocess.run(
-            [sys.executable, "-m", "lydite.cli.main", "-c", str(config)],
+            [sys.executable, "-m", "heldtospec.cli.main", "-c", str(config)],
             capture_output=True,
             text=True,
             cwd=tmp_path,
@@ -205,13 +205,13 @@ class TestColumnPercentileNeedsItsPercentile:
 
 class TestStringLengthsAreCountedInCharacters:
     """`column_*_length` counted bytes while `string_length_range` counted
-    characters, so lydite contradicted itself on any non-ASCII column."""
+    characters, so heldtospec contradicted itself on any non-ASCII column."""
 
     FRAME = pl.DataFrame({"v": ["naïve", "café"]})  # 5 and 4 chars; 6 and 5 bytes
 
     def test_the_reported_lengths_are_character_counts(self):
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import get_all_metrics
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         registry = get_all_metrics()
@@ -221,8 +221,8 @@ class TestStringLengthsAreCountedInCharacters:
         assert registry["column_length_stats"](frame).value == pytest.approx(4.5)
 
     def test_the_details_agree_with_the_value(self):
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import get_all_metrics
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         details = get_all_metrics()["column_length_stats"](self.FRAME.lazy()).details
@@ -231,8 +231,8 @@ class TestStringLengthsAreCountedInCharacters:
 
     def test_the_range_validator_and_the_length_metrics_do_not_contradict(self):
         """The point of the fix, stated as the contradiction it removes."""
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import get_all_metrics
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         registry = get_all_metrics()
@@ -248,8 +248,8 @@ class TestStringLengthsAreCountedInCharacters:
         )
 
     def test_ascii_is_unaffected(self):
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import get_all_metrics
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         frame = pl.DataFrame({"v": ["abc", "de"]}).lazy()

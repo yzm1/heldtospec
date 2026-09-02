@@ -64,7 +64,7 @@ def test_an_unreachable_endpoint_does_not_print_the_token(data, kind, key):
     )
 
     result = subprocess.run(
-        [sys.executable, "-m", "lydite", "--config", str(config)],
+        [sys.executable, "-m", "heldtospec", "--config", str(config)],
         capture_output=True,
         text=True,
         timeout=600,
@@ -91,7 +91,7 @@ def test_the_probe_would_notice_a_leak(data, kind, key):
 
 
 def test_the_shared_redactor_removes_a_path_only_mention():
-    from lydite.errors import redact_url_in_message
+    from heldtospec.errors import redact_url_in_message
 
     message = (
         "HTTPSConnectionPool(host='127.0.0.1', port=9): Max retries exceeded "
@@ -114,7 +114,7 @@ def test_an_empty_url_leaves_the_message_alone():
     "<redacted>T<redacted>e..." -- destroying the diagnosis in the one case
     where there was no secret to protect.
     """
-    from lydite.errors import redact_url_in_message
+    from heldtospec.errors import redact_url_in_message
 
     message = "Teams output requires 'webhook_url' in config"
 

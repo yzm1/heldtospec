@@ -1,10 +1,10 @@
 """What `validate()` does with `outputs:` must be documented, because it is
 different from the CLI and silent about it.
 
-The same config that writes `results.json` under `lydite -c` writes nothing
-through `lydite.api.validate()`, and `action_outcomes` comes back empty. There
+The same config that writes `results.json` under `heldtospec -c` writes nothing
+through `heldtospec.api.validate()`, and `action_outcomes` comes back empty. There
 was no warning, no mention in `validate()`'s docstring, and no mention in
-`docs/LIBRARY_USAGE.md` - someone embedding Lydite configured an output and got
+`docs/LIBRARY_USAGE.md` - someone embedding HeldToSpec configured an output and got
 none.
 
 This pins the behaviour *and* the documentation of it. If the behaviour ever
@@ -34,7 +34,7 @@ def configured_run(tmp_path, monkeypatch):
     (tmp_path / "c.yaml").write_text(CONFIG)
     monkeypatch.chdir(tmp_path)
 
-    from lydite.api import validate
+    from heldtospec.api import validate
 
     return tmp_path, validate("c.yaml")
 
@@ -64,7 +64,7 @@ def test_the_config_is_still_available_to_dispatch_from(configured_run):
 
 
 def test_the_docstring_says_so():
-    from lydite.api import validate
+    from heldtospec.api import validate
 
     doc = " ".join((validate.__doc__ or "").split())
     assert "outputs:" in doc and "not** be executed" not in doc

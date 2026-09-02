@@ -3,8 +3,8 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from lydite.errors import ConfigError, ScopeError
-from lydite.scopes.helpers import (
+from heldtospec.errors import ConfigError, ScopeError
+from heldtospec.scopes.helpers import (
     _range,
     horizontal,
     horizontal_slice_aggregate,

@@ -12,9 +12,9 @@ markup into the notebook of whoever validates it.
 import polars as pl
 import pytest
 
-from lydite.api import ValidationResult
-from lydite.errors import ExitCode
-from lydite.results import ExecutionStatus, RunResult, TaskResult
+from heldtospec.api import ValidationResult
+from heldtospec.errors import ExitCode
+from heldtospec.results import ExecutionStatus, RunResult, TaskResult
 
 PAYLOAD = "<img src=x onerror=alert(1)>"
 ESCAPED = "&lt;img"

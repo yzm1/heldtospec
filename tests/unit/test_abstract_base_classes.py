@@ -110,10 +110,10 @@ class TestNoAbstractBaseClassIsUnimplemented:
 
     def test_migrate_base_is_gone(self):
         """The specific module this test was written for."""
-        assert not (SRC / "lydite" / "migrate" / "base.py").exists()
+        assert not (SRC / "heldtospec" / "migrate" / "base.py").exists()
 
     def test_the_migrate_package_still_imports(self):
         """Deleting a module must not break the package around it."""
-        from lydite.migrate.gx.parser import GXParser
+        from heldtospec.migrate.gx.parser import GXParser
 
         assert GXParser is not None

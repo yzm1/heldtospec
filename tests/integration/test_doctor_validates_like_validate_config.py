@@ -1,4 +1,4 @@
-"""`lydite doctor -c` must not be the least thorough way to check a config.
+"""`heldtospec doctor -c` must not be the least thorough way to check a config.
 
 doctor loaded the config and treated that as validation -- "We try to load the
 config which implicitly validates it" -- but loading checks schema and
@@ -57,7 +57,7 @@ def _write(directory, name, *, scope="table", metric="row_count", path=None):
 def _codes(config):
     def run(*args):
         return subprocess.run(
-            [sys.executable, "-m", "lydite", *args],
+            [sys.executable, "-m", "heldtospec", *args],
             capture_output=True,
             text=True,
             timeout=300,
@@ -92,7 +92,7 @@ def test_doctor_says_what_is_wrong_not_just_that_it_is(workspace):
     config = _write(workspace, "badmetric", metric="no_such_metric")
 
     result = subprocess.run(
-        [sys.executable, "-m", "lydite", "doctor", "-c", str(config)],
+        [sys.executable, "-m", "heldtospec", "doctor", "-c", str(config)],
         capture_output=True,
         text=True,
         timeout=300,

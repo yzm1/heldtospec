@@ -6,8 +6,8 @@ import polars as pl
 import pytest
 import requests
 
-from lydite.output.registry import output_registry
-from lydite.output.slack import SlackOutput, _mask_webhook_url
+from heldtospec.output.registry import output_registry
+from heldtospec.output.slack import SlackOutput, _mask_webhook_url
 
 
 # Mock ValidationResult to match api.py structure
@@ -130,7 +130,7 @@ def test_webhook_url_must_be_https(caplog):
     assert "must use HTTPS" in caplog.text
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_success_notification_sent(mock_post, success_result):
     """Test that success notifications are sent when enabled."""
     mock_response = Mock()
@@ -165,7 +165,7 @@ def test_success_notification_sent(mock_post, success_result):
     )
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_failure_notification_sent(mock_post, failure_result):
     """Test that failure notifications are sent."""
     mock_response = Mock()
@@ -190,7 +190,7 @@ def test_failure_notification_sent(mock_post, failure_result):
     )
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_success_notification_skipped_when_disabled(mock_post, success_result):
     """Test that success notifications can be disabled."""
     plugin = SlackOutput()
@@ -205,7 +205,7 @@ def test_success_notification_skipped_when_disabled(mock_post, success_result):
     assert not mock_post.called
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_failure_notification_always_sent(mock_post, failure_result):
     """Test that failure notifications are always sent by default."""
     mock_response = Mock()
@@ -223,7 +223,7 @@ def test_failure_notification_always_sent(mock_post, failure_result):
     assert mock_post.called
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_violations_included_in_message(mock_post, failure_result):
     """Test that violation details are included in failure messages."""
     mock_response = Mock()
@@ -255,7 +255,7 @@ def test_violations_included_in_message(mock_post, failure_result):
     assert "row_count" in violations_text
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_max_violations_limit(mock_post):
     """Test that violations are truncated based on max_violations."""
     mock_response = Mock()
@@ -300,7 +300,7 @@ def test_max_violations_limit(mock_post):
     assert "more violation" in violations_text.lower()
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_mention_on_failure(mock_post, failure_result):
     """Test that mentions are added on failure."""
     mock_response = Mock()
@@ -329,7 +329,7 @@ def test_mention_on_failure(mock_post, failure_result):
     assert mention_found
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_custom_channel_and_username(mock_post, success_result):
     """Test that custom channel and username are included."""
     mock_response = Mock()
@@ -353,7 +353,7 @@ def test_custom_channel_and_username(mock_post, success_result):
     assert payload.get("icon_emoji") == ":robot_face:"
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_timeout_configuration(mock_post, success_result):
     """Test that timeout can be configured."""
     mock_response = Mock()
@@ -373,7 +373,7 @@ def test_timeout_configuration(mock_post, success_result):
     assert call_kwargs["timeout"] == 60
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_network_error_doesnt_crash(mock_post, success_result, caplog):
     """Test that network errors don't crash validation."""
     mock_post.side_effect = requests.exceptions.RequestException("Network error")
@@ -388,7 +388,7 @@ def test_network_error_doesnt_crash(mock_post, success_result, caplog):
     assert "Failed to send Slack notification" in caplog.text
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_timeout_error_handling(mock_post, success_result, caplog):
     """Test that timeout errors are handled gracefully."""
     mock_post.side_effect = requests.exceptions.Timeout()
@@ -402,7 +402,7 @@ def test_timeout_error_handling(mock_post, success_result, caplog):
     assert "timed out" in caplog.text.lower()
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_non_200_response_logged(mock_post, success_result, caplog):
     """Test that non-200 responses are logged as warnings."""
     mock_response = Mock()
@@ -431,7 +431,7 @@ def test_comparison_symbols():
     assert plugin._get_comparison_symbol("unknown") == "vs"
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_summary_section_contains_key_info(mock_post, failure_result):
     """Test that summary section contains expected information."""
     mock_response = Mock()
@@ -463,7 +463,7 @@ def test_summary_section_contains_key_info(mock_post, failure_result):
     assert "Status:" in fields_text or "status" in fields_text.lower()
 
 
-@patch("lydite.output.slack.requests.post")
+@patch("heldtospec.output.slack.requests.post")
 def test_footer_contains_timestamp(mock_post, success_result):
     """Test that footer contains timestamp and link."""
     mock_response = Mock()
@@ -489,8 +489,8 @@ def test_footer_contains_timestamp(mock_post, success_result):
 
     # Verify timestamp format (YYYY-MM-DD HH:MM:SS UTC)
     assert "UTC" in footer_text
-    assert "Powered by Lydite" in footer_text
-    assert "github.com/yzm1/lydite" in footer_text
+    assert "Powered by HeldToSpec" in footer_text
+    assert "github.com/yzm1/heldtospec" in footer_text
 
 
 class TestTheViolationKeysMatchThePipeline:
@@ -525,7 +525,7 @@ class TestTheViolationKeysMatchThePipeline:
     def _section(self, violations):
         import polars as pl
 
-        from lydite.output.slack import SlackOutput
+        from heldtospec.output.slack import SlackOutput
 
         class Result:
             passed = False
@@ -541,9 +541,9 @@ class TestTheViolationKeysMatchThePipeline:
         import ast
         from pathlib import Path
 
-        import lydite.api
+        import heldtospec.api
 
-        tree = ast.parse(Path(lydite.api.__file__).read_text(encoding="utf-8"))
+        tree = ast.parse(Path(heldtospec.api.__file__).read_text(encoding="utf-8"))
         built = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.Dict) and node.keys:
@@ -583,7 +583,7 @@ class TestMrkdwnEscaping:
     def _line(self, column):
         import polars as pl
 
-        from lydite.output.slack import SlackOutput
+        from heldtospec.output.slack import SlackOutput
 
         class Result:
             passed = False
@@ -621,7 +621,7 @@ class TestMrkdwnEscaping:
     def test_bold_markers_still_style_and_that_is_documented(self):
         """mrkdwn has no escape for `*`/`_`, so this is cosmetic and stated in
         the helper's docstring rather than silently ignored."""
-        from lydite.output.slack import _mrkdwn
+        from heldtospec.output.slack import _mrkdwn
 
         assert _mrkdwn("*bold*") == "*bold*"
         # Whitespace-normalised: the phrase wraps across a line in the
@@ -636,20 +636,20 @@ class TestTheWebhookTokenNeverReachesTheLog:
     def test_a_gov_slack_host_is_masked_too(self):
         """The `hooks.slack.com` substring check missed GovSlack, and the
         fallback was `_mask_credentials`, a no-op for path-borne secrets."""
-        from lydite.output.slack import _mask_webhook_url
+        from heldtospec.output.slack import _mask_webhook_url
 
         url = "https://hooks.slack-gov.com/services/T0/B0/XXXXsecretTOKEN"
         assert "XXXXsecretTOKEN" not in _mask_webhook_url(url)
 
     def test_an_arbitrary_relay_host_is_masked(self):
-        from lydite.output.slack import _mask_webhook_url
+        from heldtospec.output.slack import _mask_webhook_url
 
         url = "https://relay.internal/slack/XXXXsecretTOKEN"
         assert "XXXXsecretTOKEN" not in _mask_webhook_url(url)
 
     def test_mask_credentials_alone_would_not_have_helped(self):
         """Why `_redact_url` is a separate function - IC-79."""
-        from lydite.errors import _mask_credentials
+        from heldtospec.errors import _mask_credentials
 
         assert _mask_credentials(self.SECRET) == self.SECRET
 
@@ -660,7 +660,7 @@ class TestTheWebhookTokenNeverReachesTheLog:
         import polars as pl
         import requests
 
-        import lydite.output.slack as slack_module
+        import heldtospec.output.slack as slack_module
 
         class Result:
             passed = False
@@ -686,12 +686,12 @@ class TestTheUserAgentIsDerived:
     def test_it_matches_the_package_version(self):
         import inspect
 
-        from lydite import __version__
-        from lydite.output.slack import SlackOutput
+        from heldtospec import __version__
+        from heldtospec.output.slack import SlackOutput
 
         source = inspect.getsource(SlackOutput._send_webhook)
         code = "\n".join(
             line for line in source.splitlines() if not line.lstrip().startswith("#")
         )
         assert "__version__" in code
-        assert f'"Lydite/{__version__}"' not in code, "still a literal"
+        assert f'"HeldToSpec/{__version__}"' not in code, "still a literal"

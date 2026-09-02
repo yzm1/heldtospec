@@ -1,7 +1,7 @@
 import os
 
 # tests/e2e/test_cli_basic_flow.py
-"""End-to-end tests for Lydite CLI basic workflows.
+"""End-to-end tests for HeldToSpec CLI basic workflows.
 
 Tests the complete pipeline from config loading to output generation,
 using subprocess to invoke the CLI realistically.
@@ -85,8 +85,8 @@ analysis_tasks:
     return config_path
 
 
-def run_lydite_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
-    """Run lydite CLI and return result.
+def run_heldtospec_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
+    """Run heldtospec CLI and return result.
 
     Args:
         *args: CLI arguments
@@ -100,7 +100,7 @@ def run_lydite_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
     """
     import sys
 
-    cmd = [sys.executable, "-m", "lydite"] + list(args)
+    cmd = [sys.executable, "-m", "heldtospec"] + list(args)
 
     # Merge env
     run_env = os.environ.copy()
@@ -125,7 +125,7 @@ def run_lydite_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
 
 def test_basic_csv_pipeline(basic_config_file):
     """Test basic CSV load → metrics → stdout output."""
-    result = run_lydite_cli("-c", str(basic_config_file))
+    result = run_heldtospec_cli("-c", str(basic_config_file))
 
     assert result.returncode == 0, f"CLI failed: {result.stderr}"
     # Default format is markdown table to stdout
@@ -140,7 +140,7 @@ def test_basic_csv_pipeline(basic_config_file):
 def test_output_csv_to_file(basic_config_file, temp_test_dir):
     """Test CSV output to file using --out and --format csv options."""
     output_file = temp_test_dir / "output.csv"
-    result = run_lydite_cli(
+    result = run_heldtospec_cli(
         "-c", str(basic_config_file), "--format", "csv", "--out", str(output_file)
     )
 
@@ -160,7 +160,7 @@ def test_output_csv_to_file(basic_config_file, temp_test_dir):
 def test_output_json_to_file(basic_config_file, temp_test_dir):
     """Test JSON output format to file."""
     output_file = temp_test_dir / "output.json"
-    result = run_lydite_cli(
+    result = run_heldtospec_cli(
         "-c", str(basic_config_file), "--format", "json", "--out", str(output_file)
     )
 
@@ -182,7 +182,7 @@ def test_output_json_to_file(basic_config_file, temp_test_dir):
 
 def test_validate_only_mode(basic_config_file):
     """Test --validate flag (dry-run mode)."""
-    result = run_lydite_cli("-c", str(basic_config_file), "--validate")
+    result = run_heldtospec_cli("-c", str(basic_config_file), "--validate")
 
     assert result.returncode == 0, f"Validation failed: {result.stderr}"
     # Validate mode should not produce full metric results
@@ -192,7 +192,7 @@ def test_validate_only_mode(basic_config_file):
 
 def test_plan_default_renders_execution_plan(basic_config_file):
     """The documented default ``--plan`` invocation must print its plan."""
-    result = run_lydite_cli("-c", str(basic_config_file), "--plan")
+    result = run_heldtospec_cli("-c", str(basic_config_file), "--plan")
 
     assert result.returncode == 0, f"Planning failed: {result.stderr}"
     assert "Execution Plan" in result.stdout
@@ -201,7 +201,7 @@ def test_plan_default_renders_execution_plan(basic_config_file):
 
 def test_list_metrics():
     """Test --list-metrics command."""
-    result = run_lydite_cli("--list-metrics")
+    result = run_heldtospec_cli("--list-metrics")
 
     assert result.returncode == 0, f"List metrics failed: {result.stderr}"
 
@@ -218,7 +218,7 @@ def test_list_metrics():
 
 def test_missing_config_file():
     """Test error handling for missing config file."""
-    result = run_lydite_cli("-c", "nonexistent_config_12345.yaml")
+    result = run_heldtospec_cli("-c", "nonexistent_config_12345.yaml")
 
     assert result.returncode != 0, "Should fail with nonexistent config"
     # Error should mention the file issue
@@ -233,7 +233,7 @@ def test_output_file_creation(basic_config_file, temp_test_dir):
     # Ensure file doesn't exist before test
     assert not output_file.exists()
 
-    result = run_lydite_cli(
+    result = run_heldtospec_cli(
         "-c", str(basic_config_file), "--format", "csv", "--out", str(output_file)
     )
 
@@ -248,7 +248,7 @@ def test_output_file_creation(basic_config_file, temp_test_dir):
 
 def test_threshold_violation_exit_code(config_with_thresholds):
     """Test that threshold violations produce correct exit code."""
-    result = run_lydite_cli("-c", str(config_with_thresholds))
+    result = run_heldtospec_cli("-c", str(config_with_thresholds))
 
     # Should exit with threshold violation code (3)
     assert result.returncode == 3, (
@@ -270,7 +270,7 @@ data_sources:
       - this is broken
 """)
 
-    result = run_lydite_cli("-c", str(invalid_config))
+    result = run_heldtospec_cli("-c", str(invalid_config))
 
     assert result.returncode != 0, "Should fail with invalid YAML"
     error_output = result.stderr + result.stdout
@@ -306,7 +306,7 @@ analysis_tasks:
 """
     config_path.write_text(config_content)
 
-    result = run_lydite_cli("-c", str(config_path))
+    result = run_heldtospec_cli("-c", str(config_path))
 
     assert result.returncode == 0, f"CLI failed: {result.stderr}"
 
@@ -317,10 +317,10 @@ analysis_tasks:
 
 def test_version_flag():
     """Version output is a clean, script-friendly single line."""
-    result = run_lydite_cli("--version")
+    result = run_heldtospec_cli("--version")
 
     assert result.returncode == 0, f"Version command failed: {result.stderr}"
-    assert result.stdout.startswith("lydite ")
+    assert result.stdout.startswith("heldtospec ")
     assert result.stdout.count("\n") == 1
     assert result.stderr == ""
     assert "cleanup" not in result.stdout.lower()
@@ -328,12 +328,12 @@ def test_version_flag():
 
 def test_help_flag():
     """Help must not be followed by unrelated shutdown diagnostics."""
-    result = run_lydite_cli("--help")
+    result = run_heldtospec_cli("--help")
 
     assert result.returncode == 0, f"Help command failed: {result.stderr}"
 
     # Should show usage information
-    assert "usage" in result.stdout.lower() or "lydite" in result.stdout.lower()
+    assert "usage" in result.stdout.lower() or "heldtospec" in result.stdout.lower()
     assert "--config" in result.stdout or "-c" in result.stdout
     assert result.stderr == ""
     assert "cleanup" not in result.stdout.lower()
@@ -341,7 +341,7 @@ def test_help_flag():
 
 def test_log_level_debug(basic_config_file):
     """Test --log-level DEBUG flag."""
-    result = run_lydite_cli("-c", str(basic_config_file), "--log-level", "DEBUG")
+    result = run_heldtospec_cli("-c", str(basic_config_file), "--log-level", "DEBUG")
 
     assert result.returncode == 0, f"CLI failed: {result.stderr}"
     # Debug mode should produce verbose output
@@ -380,7 +380,7 @@ analysis_tasks:
 
     # 3. Run CLI
     output_json = temp_test_dir / "results.json"
-    result = run_lydite_cli(
+    result = run_heldtospec_cli(
         "-c",
         str(config_path),
         "--format",

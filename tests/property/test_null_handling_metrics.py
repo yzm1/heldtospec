@@ -27,9 +27,9 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from lydite.capabilities import MetricInputMode
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.registry import _REGISTRY
+from heldtospec.capabilities import MetricInputMode
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.registry import _REGISTRY
 from tests.conftest import st_float_values
 
 CLEAN = [1.0, 2.0, 3.0, 4.0, 5.0]

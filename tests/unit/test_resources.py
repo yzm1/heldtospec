@@ -1,6 +1,6 @@
 from unittest.mock import Mock
 
-from lydite.resources import (
+from heldtospec.resources import (
     CleanupPriority,
     CleanupRegistry,
     cleanup_registry,
@@ -114,7 +114,7 @@ class TestMemoryReclaim:
     def test_force_memory_reclaim(self):
         import gc
 
-        from lydite.resources import force_memory_reclaim
+        from heldtospec.resources import force_memory_reclaim
 
         # Create a cycle to be collected
         a = []

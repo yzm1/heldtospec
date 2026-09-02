@@ -1,4 +1,4 @@
-"""A missing source file must say where Lydite looked, not just what it wanted.
+"""A missing source file must say where HeldToSpec looked, not just what it wanted.
 
 The message was `File not found: data/orders.csv (alias: 'orders')` and
 nothing more, which cannot distinguish the two mistakes that produce it: a
@@ -25,9 +25,9 @@ import pathlib
 
 import pytest
 
-from lydite.config.models import FileSource
-from lydite.errors import FileNotFoundError_
-from lydite.ingest.core import _validate_file_source_path
+from heldtospec.config.models import FileSource
+from heldtospec.errors import FileNotFoundError_
+from heldtospec.ingest.core import _validate_file_source_path
 
 
 def _missing(path: str) -> FileNotFoundError_:
@@ -123,7 +123,7 @@ def test_the_message_itself_stays_one_line(tmp_path, monkeypatch):
 
 def test_the_cli_panel_shows_the_guidance(tmp_path, monkeypatch):
     """Relocating the text must not amount to deleting it."""
-    from lydite.cli.errors import presentation_for
+    from heldtospec.cli.errors import presentation_for
 
     monkeypatch.chdir(tmp_path)
     error = _missing("data/orders.csv")

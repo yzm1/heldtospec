@@ -2,7 +2,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from lydite.resources import ManagedDataFrame, cleanup_registry
+from heldtospec.resources import ManagedDataFrame, cleanup_registry
 
 
 class TestManagedDataFrame:

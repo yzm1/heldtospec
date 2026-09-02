@@ -2,7 +2,7 @@
 
 `docs/PERFORMANCE.md` tells operators that Parquet, CSV, JSONL, Arrow IPC and
 TSV "can benefit from Polars predicate and projection pushdown", which is the
-whole answer to "can Lydite read a file larger than memory". That promise
+whole answer to "can HeldToSpec read a file larger than memory". That promise
 rests on the loader calling `pl.scan_*` rather than `pl.read_*`.
 
 Nothing enforced it. Swapping `scan_csv` for `read_csv` returns identical
@@ -26,13 +26,13 @@ slow, machine-dependent, and would not say what broke.
 import polars as pl
 import pytest
 
-from lydite.ingest.loaders import get_loader
+from heldtospec.ingest.loaders import get_loader
 
 #: Extensions whose loaders must return an unmaterialized scan. This is the
 #: list `docs/PERFORMANCE.md` names, and the two must not drift apart.
 LAZY_EXTENSIONS = (".csv", ".tsv", ".jsonl", ".ndjson", ".parquet", ".arrow", ".ipc")
 
-#: Formats read into memory before Lydite sees them. Recorded rather than
+#: Formats read into memory before HeldToSpec sees them. Recorded rather than
 #: fixed: the parsers have no streaming reader, so this is a property of the
 #: format, not a defect. It belongs in a test so that "which formats stream?"
 #: has an answer that is checked rather than remembered.

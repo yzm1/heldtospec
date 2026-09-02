@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from lydite.timeout import (
+from heldtospec.timeout import (
     NullTimeoutContext,
     TimeoutContext,
     TimeoutExpiredError,

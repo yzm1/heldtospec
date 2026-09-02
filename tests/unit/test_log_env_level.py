@@ -6,8 +6,8 @@ Regression cover for two defects:
    "=", so on any multi-line file the "value" became the rest of the file and
    was echoed to stderr in the invalid-level warning. `.env` is by convention
    where secrets live, and the parse happens at import time, so merely running
-   any lydite command in such a directory leaked them.
-2. Both documented environment variables (LYDITE_LOG_LEVEL, LOG_LEVEL) were
+   any heldtospec command in such a directory leaked them.
+2. Both documented environment variables (HELDTOSPEC_LOG_LEVEL, LOG_LEVEL) were
    ignored; only a .env file in the CWD was consulted.
 """
 
@@ -15,9 +15,9 @@ from pathlib import Path
 
 import pytest
 
-from lydite.log import get_log_level_from_env
+from heldtospec.log import get_log_level_from_env
 
-_ENV_VARS = ("LYDITE_LOG_LEVEL", "LOG_LEVEL")
+_ENV_VARS = ("HELDTOSPEC_LOG_LEVEL", "LOG_LEVEL")
 
 
 @pytest.fixture(autouse=True)
@@ -79,14 +79,14 @@ def test_documented_env_vars_are_honoured(tmp_path, monkeypatch, var):
 
 
 def test_namespaced_var_takes_precedence(tmp_path, monkeypatch):
-    monkeypatch.setenv("LYDITE_LOG_LEVEL", "WARNING")
+    monkeypatch.setenv("HELDTOSPEC_LOG_LEVEL", "WARNING")
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
     assert get_log_level_from_env(tmp_path / "nonexistent.env") == "WARNING"
 
 
 def test_env_var_beats_env_file(tmp_path, monkeypatch):
     env = _write_env(tmp_path, "LOG_LEVEL=ERROR\n")
-    monkeypatch.setenv("LYDITE_LOG_LEVEL", "DEBUG")
+    monkeypatch.setenv("HELDTOSPEC_LOG_LEVEL", "DEBUG")
     assert get_log_level_from_env(env) == "DEBUG"
 
 
@@ -104,16 +104,16 @@ def test_directory_instead_of_file_returns_default(tmp_path):
 # --- The logger must actually emit ----------------------------------------
 
 
-def test_lydite_logger_can_emit_in_library_mode():
+def test_heldtospec_logger_can_emit_in_library_mode():
     """A fresh import must produce a usable logger.
 
     The import-time setup built a StreamHandler, installed it on the ROOT
-    logger via basicConfig, and then set `propagate = False` on the lydite
+    logger via basicConfig, and then set `propagate = False` on the heldtospec
     logger - which cut it off from the very handler that had just been made.
     The logger had no handlers of its own, so every record was discarded.
 
     The CLI masked this by calling configure_logging(), which installs its own
-    handler. Anyone using lydite as a library saw complete silence, including
+    handler. Anyone using heldtospec as a library saw complete silence, including
     warnings and errors.
     """
     import subprocess
@@ -121,12 +121,12 @@ def test_lydite_logger_can_emit_in_library_mode():
 
     # A subprocess is required: pytest installs its own handlers, so the
     # import-time branch under test is not the one that runs in-process.
-    code = "from lydite.log import logger\nlogger.warning('MARKER_LIBRARY_MODE')\n"
+    code = "from heldtospec.log import logger\nlogger.warning('MARKER_LIBRARY_MODE')\n"
     result = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True
     )
     assert "MARKER_LIBRARY_MODE" in result.stderr, (
-        "lydite logger produced no output on a bare import; "
+        "heldtospec logger produced no output on a bare import; "
         f"stderr was {result.stderr!r}"
     )
 
@@ -138,7 +138,7 @@ def test_logger_does_not_double_log():
 
     code = (
         "import logging\n"
-        "from lydite.log import logger\n"
+        "from heldtospec.log import logger\n"
         "logging.getLogger().addHandler(logging.StreamHandler())\n"
         "logger.warning('MARKER_ONCE')\n"
     )

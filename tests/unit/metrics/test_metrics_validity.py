@@ -10,7 +10,7 @@ sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
 )
 
-from lydite.metrics.validity_checks import (
+from heldtospec.metrics.validity_checks import (
     enum_check,
     range_check,
     regex_match,

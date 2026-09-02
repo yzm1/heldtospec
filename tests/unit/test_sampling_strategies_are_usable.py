@@ -7,7 +7,7 @@ lazy (`ingest/core.py` does `lf = sampler.sample(lf)`), so the run died with
 
 Asking for it without a column was worse: a bare `ValueError` reached the CLI's
 top-level handler, which reports "Unexpected critical error", prints a
-traceback and exits 5 - the code that says Lydite broke. There was no
+traceback and exits 5 - the code that says HeldToSpec broke. There was no
 `--stratify-col` flag either, so `--sample-strategy stratified` could only
 ever produce that; the flag now exists and is covered below.
 """
@@ -20,8 +20,8 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from lydite.sampling.models import SamplingConfig, SamplingStrategy
-from lydite.sampling.sampler import DataSampler
+from heldtospec.sampling.models import SamplingConfig, SamplingStrategy
+from heldtospec.sampling.sampler import DataSampler
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STRATEGIES = ["head", "tail", "random", "stratified"]
@@ -79,7 +79,7 @@ def test_asking_for_stratified_without_a_column_is_a_config_error(tmp_path):
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "-c",
             "c.yaml",
             "--sample",
@@ -119,7 +119,7 @@ def test_stratify_col_flag_makes_the_cli_choice_reachable(tmp_path):
         "    scope: table\n    checks:\n      - row_count\n"
     )
     out = tmp_path / "o.json"
-    base = [sys.executable, "-m", "lydite", "--config", str(config)]
+    base = [sys.executable, "-m", "heldtospec", "--config", str(config)]
     sample = ["--sample", "--sample-strategy", "stratified", "--sample-size", "10"]
 
     ok = subprocess.run(

@@ -9,7 +9,7 @@ Two defects, both invisible from the code alone:
    spawns, because those import polars afresh. Serially the branch that writes
    the variable is not even reached: `_create_parallel_executor` returns early.
 
-2. In parallel mode Lydite overwrote a `POLARS_MAX_THREADS` that was already
+2. In parallel mode HeldToSpec overwrote a `POLARS_MAX_THREADS` that was already
    in the environment. That value is an explicit choice by whoever launched
    the process, typically a container CPU limit, and
    `multiprocessing.cpu_count()` reports the host's CPUs rather than a cgroup
@@ -25,7 +25,7 @@ from argparse import Namespace
 
 import pytest
 
-from lydite.cli.main import _create_parallel_executor
+from heldtospec.cli.main import _create_parallel_executor
 
 _VAR = "POLARS_MAX_THREADS"
 
@@ -63,7 +63,7 @@ def _args(**overrides) -> Namespace:
 
 
 def test_serial_run_with_the_flag_warns_instead_of_doing_nothing(caplog, monkeypatch):
-    with caplog.at_level(logging.WARNING, logger="lydite"):
+    with caplog.at_level(logging.WARNING, logger="heldtospec"):
         executor = _create_parallel_executor(_args(polars_threads=4), config=None)
 
     assert executor is None
@@ -78,7 +78,7 @@ def test_serial_run_with_the_flag_warns_instead_of_doing_nothing(caplog, monkeyp
 
 
 def test_a_serial_run_without_the_flag_stays_silent(caplog):
-    with caplog.at_level(logging.WARNING, logger="lydite"):
+    with caplog.at_level(logging.WARNING, logger="heldtospec"):
         assert _create_parallel_executor(_args(), config=None) is None
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
@@ -89,7 +89,7 @@ def test_an_existing_setting_survives_a_parallel_run(caplog, monkeypatch):
 
     executor = None
     try:
-        with caplog.at_level(logging.INFO, logger="lydite"):
+        with caplog.at_level(logging.INFO, logger="heldtospec"):
             executor = _create_parallel_executor(
                 _args(parallel=True, workers=4), config=None
             )
@@ -98,7 +98,7 @@ def test_an_existing_setting_survives_a_parallel_run(caplog, monkeypatch):
             executor.shutdown(wait=False, cancel_futures=True)
 
     assert os.environ[_VAR] == "2", (
-        "Lydite overwrote a deliberate cap with a number derived from host CPUs"
+        "HeldToSpec overwrote a deliberate cap with a number derived from host CPUs"
     )
     assert any("already set" in r.getMessage() for r in caplog.records)
 
@@ -109,7 +109,7 @@ def test_auto_tuning_still_happens_when_nothing_is_set(caplog, monkeypatch):
 
     executor = None
     try:
-        with caplog.at_level(logging.INFO, logger="lydite"):
+        with caplog.at_level(logging.INFO, logger="heldtospec"):
             executor = _create_parallel_executor(
                 _args(parallel=True, workers=4), config=None
             )

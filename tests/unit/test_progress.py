@@ -2,9 +2,9 @@ from unittest.mock import Mock, call
 
 import polars as pl
 
-from lydite.config import AnalysisTask, DataSourceDefinition, FileSource
-from lydite.evaluator import run_analysis_task
-from lydite.ingest.core import load_source
+from heldtospec.config import AnalysisTask, DataSourceDefinition, FileSource
+from heldtospec.evaluator import run_analysis_task
+from heldtospec.ingest.core import load_source
 
 
 def test_ingest_progress_callback():

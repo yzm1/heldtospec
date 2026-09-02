@@ -3,9 +3,9 @@ from datetime import datetime
 import polars as pl
 import pytest
 
-from lydite.config import AnalysisTask
-from lydite.errors import ConfigError
-from lydite.scopes.strategies import WindowedScope, WindowedScopeOptions
+from heldtospec.config import AnalysisTask
+from heldtospec.errors import ConfigError
+from heldtospec.scopes.strategies import WindowedScope, WindowedScopeOptions
 
 
 def test_windowed_strategy_rejects_a_non_temporal_timestamp_column():

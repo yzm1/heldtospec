@@ -1,7 +1,7 @@
-"""`LYDITE_LOG_FORMAT=json` must emit one shape, whatever the entry point.
+"""`HELDTOSPEC_LOG_FORMAT=json` must emit one shape, whatever the entry point.
 
-There were two JSON log formatters. `lydite.log.JSONFormatter` was used when
-the library configured logging; `observability.LyditeJsonFormatter` was used
+There were two JSON log formatters. `heldtospec.log.JSONFormatter` was used when
+the library configured logging; `observability.HeldToSpecJsonFormatter` was used
 by the CLI. They disagreed:
 
     library:  timestamp  level  logger  message  module  function  line
@@ -9,16 +9,16 @@ by the CLI. They disagreed:
 
 and the library's timestamp was `datetime.fromtimestamp(record.created)` --
 the host's local time with no zone, so one instant produced a different
-string on every machine. `LyditeJsonFormatter`'s own docstring documents
+string on every machine. `HeldToSpecJsonFormatter`'s own docstring documents
 fixing exactly that bug, which is how the duplication is known to be an
 accident rather than a decision: the fix was applied to one copy.
 
 A log shipper parsing `funcName` got nothing from a library-configured run,
 and could not order a fleet's lines against each other.
 
-`lydite.log.JSONFormatter` was reached by nothing outside its own module and
+`heldtospec.log.JSONFormatter` was reached by nothing outside its own module and
 was never exported, so it is gone. Both paths now construct
-`LyditeJsonFormatter`, and the last test here asserts that -- the divergence
+`HeldToSpecJsonFormatter`, and the last test here asserts that -- the divergence
 was invisible precisely because each formatter worked correctly on its own.
 """
 
@@ -28,18 +28,18 @@ from pathlib import Path
 
 import pytest
 
-from lydite.log import correlation_scope
-from lydite.observability.json_formatter import LyditeJsonFormatter
-from lydite.redaction import RedactingFilter
+from heldtospec.log import correlation_scope
+from heldtospec.observability.json_formatter import HeldToSpecJsonFormatter
+from heldtospec.redaction import RedactingFilter
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _record(message: str = "loading source", **kwargs) -> logging.LogRecord:
     record = logging.LogRecord(
-        name="lydite.test",
+        name="heldtospec.test",
         level=logging.INFO,
-        pathname="/src/lydite/thing.py",
+        pathname="/src/heldtospec/thing.py",
         lineno=42,
         msg=message,
         args=kwargs.pop("args", None),
@@ -54,11 +54,11 @@ def _record(message: str = "loading source", **kwargs) -> logging.LogRecord:
 
 
 def test_the_output_is_valid_json_with_the_documented_fields():
-    payload = json.loads(LyditeJsonFormatter().format(_record()))
+    payload = json.loads(HeldToSpecJsonFormatter().format(_record()))
 
     assert payload["message"] == "loading source"
     assert payload["level"] == "INFO"
-    assert payload["name"] == "lydite.test"
+    assert payload["name"] == "heldtospec.test"
     assert payload["lineNo"] == 42
     assert payload["module"] == "thing"
     assert payload["funcName"] == "load_source"
@@ -70,7 +70,7 @@ def test_the_timestamp_carries_a_zone():
     A naive local timestamp makes one instant render differently on every
     machine, and every ingestion target either wants an offset or assumes UTC.
     """
-    payload = json.loads(LyditeJsonFormatter().format(_record()))
+    payload = json.loads(HeldToSpecJsonFormatter().format(_record()))
 
     assert payload["timestamp"].endswith("+00:00")
 
@@ -78,14 +78,14 @@ def test_the_timestamp_carries_a_zone():
 def test_percent_style_arguments_are_formatted_into_the_message():
     """`getMessage()`, not `msg` -- otherwise the log shows the placeholder."""
     payload = json.loads(
-        LyditeJsonFormatter().format(_record("loaded %s rows", args=(5,)))
+        HeldToSpecJsonFormatter().format(_record("loaded %s rows", args=(5,)))
     )
 
     assert payload["message"] == "loaded 5 rows"
 
 
 def test_a_correlation_id_appears_only_inside_its_scope():
-    formatter = LyditeJsonFormatter()
+    formatter = HeldToSpecJsonFormatter()
 
     with correlation_scope("run-123"):
         inside = json.loads(formatter.format(_record()))
@@ -98,7 +98,7 @@ def test_a_correlation_id_appears_only_inside_its_scope():
 
 
 def test_nested_scopes_restore_the_outer_id():
-    formatter = LyditeJsonFormatter()
+    formatter = HeldToSpecJsonFormatter()
 
     with correlation_scope("outer"):
         with correlation_scope("inner"):
@@ -117,7 +117,7 @@ def test_an_exception_is_rendered_into_the_payload():
     except ValueError:
         record = _record("load failed", exc_info=sys.exc_info())
 
-    payload = json.loads(LyditeJsonFormatter().format(record))
+    payload = json.loads(HeldToSpecJsonFormatter().format(record))
 
     assert "ValueError: source unreachable" in payload["exception"]
     assert "Traceback" in payload["exception"]
@@ -126,7 +126,7 @@ def test_an_exception_is_rendered_into_the_payload():
 def test_extra_fields_are_emitted_and_stdlib_attributes_are_not():
     record = _record(dataset="orders", rows=1000)
 
-    payload = json.loads(LyditeJsonFormatter().format(record))
+    payload = json.loads(HeldToSpecJsonFormatter().format(record))
 
     assert payload["dataset"] == "orders"
     assert payload["rows"] == 1000
@@ -147,7 +147,7 @@ def test_extra_fields_are_emitted_and_stdlib_attributes_are_not():
 def test_redaction_and_json_formatting_compose(message):
     """Two mechanisms rewrite the record; nothing asserted they work together.
 
-    `RedactingFilter` edits `record.msg` before emission, `LyditeJsonFormatter`
+    `RedactingFilter` edits `record.msg` before emission, `HeldToSpecJsonFormatter`
     reads `getMessage()` at emission. A secret surviving into a structured log
     is the same defect as one surviving into a plain log, and structured logs
     are the ones most likely to be shipped somewhere central and retained.
@@ -155,7 +155,7 @@ def test_redaction_and_json_formatting_compose(message):
     record = _record(message)
     assert RedactingFilter().filter(record) is True
 
-    payload = json.loads(LyditeJsonFormatter().format(record))
+    payload = json.loads(HeldToSpecJsonFormatter().format(record))
 
     assert "sUp3rS3cr3t" not in json.dumps(payload)
     assert "[REDACTED]" in payload["message"]
@@ -170,12 +170,12 @@ def test_both_entry_points_construct_the_same_formatter():
     is the shared one.
     """
     sources = {
-        name: (REPO_ROOT / "src" / "lydite" / name).read_text(encoding="utf-8")
+        name: (REPO_ROOT / "src" / "heldtospec" / name).read_text(encoding="utf-8")
         for name in ("log.py", "cli/log.py")
     }
 
     for name, source in sources.items():
-        assert "LyditeJsonFormatter()" in source, (
+        assert "HeldToSpecJsonFormatter()" in source, (
             f"{name} no longer constructs the shared JSON formatter"
         )
         assert "class JSONFormatter" not in source, (

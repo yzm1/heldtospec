@@ -25,7 +25,7 @@ import time
 import polars as pl
 import pytest
 
-from lydite.metrics.validity.patterns import regex_match
+from heldtospec.metrics.validity.patterns import regex_match
 
 CATASTROPHIC = r"^(a+)+$"
 

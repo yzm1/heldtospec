@@ -38,7 +38,7 @@ import pkgutil
 
 import pytest
 
-import lydite
+import heldtospec
 
 #: Docstrings whose examples use `>>>` but cannot execute.
 #:
@@ -46,7 +46,7 @@ import lydite
 #: runs and is checked. It started at twelve entries. Five were made runnable
 #: (the `testing` helpers), four more followed (`config.utils`,
 #: `metrics.temporal`, `metrics.schema_checks`), and three became plain
-#: blocks for reasons that are stated where they sit -- `lydite.api` needs a
+#: blocks for reasons that are stated where they sit -- `heldtospec.api` needs a
 #: config on disk (its executed twin is `docs/LIBRARY_USAGE.md`),
 #: `ingest.duckdb` needs an optional dependency and a database file, and
 #: `stable.register` would leave a metric in the process-wide registry, which
@@ -86,7 +86,7 @@ def classified():
     logging.disable(logging.CRITICAL)
     try:
         runner = _Classifier()
-        for info in pkgutil.walk_packages(lydite.__path__, "lydite."):
+        for info in pkgutil.walk_packages(heldtospec.__path__, "heldtospec."):
             try:
                 module = importlib.import_module(info.name)
             except Exception:

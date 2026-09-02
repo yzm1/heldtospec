@@ -51,7 +51,7 @@ def _run(directory, scope, value, *flags):
     config = directory / "c.yaml"
     config.write_text(CONFIG.format(path=directory / "d.csv", scope=scope, value=value))
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "--config", str(config), *flags],
+        [sys.executable, "-m", "heldtospec", "--config", str(config), *flags],
         capture_output=True,
         text=True,
         timeout=300,

@@ -2,7 +2,7 @@
 
 import polars as pl
 
-from lydite.metrics.stability_checks import volume_anomaly
+from heldtospec.metrics.stability_checks import volume_anomaly
 
 
 class TestVolumeAnomaly:

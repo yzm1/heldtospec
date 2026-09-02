@@ -88,7 +88,7 @@ def _validate(
         [
             sys.executable,
             "-m",
-            "lydite.cli.main",
+            "heldtospec.cli.main",
             "-c",
             str(_REPO_ROOT / relative),
             "--validate",

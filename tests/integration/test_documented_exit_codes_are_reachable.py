@@ -7,12 +7,12 @@ what is written down, breaks a gate silently.
 Every code below was produced from a real process before being written here.
 Two are not covered and the reasons are recorded rather than left as gaps:
 
-  5  UNEXPECTED_ERROR  the catch-all for a bug in Lydite. Reaching it on
+  5  UNEXPECTED_ERROR  the catch-all for a bug in HeldToSpec. Reaching it on
                        purpose would mean injecting a fault into the pipeline,
                        which tests the injection rather than the contract.
   7  PLUGIN_ERROR      needs a broken plugin *installed* in the environment.
                        Verified by hand -- installing a distribution whose
-                       `lydite.metrics` entry point raises on import exits 7 --
+                       `heldtospec.metrics` entry point raises on import exits 7 --
                        but installing one inside the suite would change metric
                        discovery for every other test in the process.
 """
@@ -27,18 +27,18 @@ import textwrap
 
 import pytest
 
-from lydite import ExitCode
+from heldtospec import ExitCode
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def _run(config: pathlib.Path, *extra: str) -> int:
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config), *extra],
+        [sys.executable, "-m", "heldtospec", "-c", str(config), *extra],
         capture_output=True,
         text=True,
         cwd=config.parent,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
         timeout=300,
     ).returncode
 
@@ -96,7 +96,7 @@ def test_an_unparseable_argument_is_also_two(workspace):
     """Documented explicitly in CLI.md, because argparse's own default is 2 and
     that collides with DATA_ERROR."""
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", "--no-such-flag"],
+        [sys.executable, "-m", "heldtospec", "--no-such-flag"],
         capture_output=True,
         text=True,
         timeout=300,
@@ -155,8 +155,8 @@ def test_a_raising_metric_is_four(workspace, monkeypatch):
     """In-process: reaching this needs a metric that raises, and registering
     one is the whole point. The registry is process-global, so the metric is
     given a name no other test uses."""
-    import lydite
-    from lydite import register
+    import heldtospec
+    from heldtospec import register
 
     @register
     def a_metric_that_raises_on_purpose(lf):
@@ -175,7 +175,7 @@ def test_a_raising_metric_is_four(workspace, monkeypatch):
         """,
     )
     monkeypatch.chdir(workspace)
-    result = lydite.validate(str(config))
+    result = heldtospec.validate(str(config))
 
     assert result.exit_code == ExitCode.METRIC_ERROR
     assert not result.passed

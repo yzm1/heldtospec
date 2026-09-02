@@ -12,10 +12,13 @@ things wrong for config-supplied values:
 
 import pytest
 
-from lydite import registry
-from lydite.errors import ConfigError
-from lydite.metric_result import MetricResult
-from lydite.validator import validate_metric_capabilities, validate_metric_parameters
+from heldtospec import registry
+from heldtospec.errors import ConfigError
+from heldtospec.metric_result import MetricResult
+from heldtospec.validator import (
+    validate_metric_capabilities,
+    validate_metric_parameters,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -112,7 +115,7 @@ class TestUnknownMetricInCapabilityCheck:
     dedicated existence check that reports it with a suggestion."""
 
     def test_unknown_metric_does_not_raise_from_the_capability_check(self):
-        from lydite.config import AnalysisTask
+        from heldtospec.config import AnalysisTask
 
         task = AnalysisTask(
             name="t",

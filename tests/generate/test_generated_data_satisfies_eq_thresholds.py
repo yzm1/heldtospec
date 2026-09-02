@@ -1,4 +1,4 @@
-"""`lydite generate` claims to produce data that satisfies a config's checks.
+"""`heldtospec generate` claims to produce data that satisfies a config's checks.
 
 Its help says so: "Generate synthetic data that satisfies a config's own
 checks ... bounds and uniqueness are inferred from the metrics and thresholds
@@ -31,7 +31,7 @@ import textwrap
 import polars as pl
 import pytest
 
-from lydite.errors import ExitCode
+from heldtospec.errors import ExitCode
 
 
 def _config(tmp_path, thresholds: str, name: str) -> str:
@@ -59,7 +59,7 @@ def _generate(tmp_path, config: str) -> subprocess.CompletedProcess:
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "generate",
             "-c",
             config,
@@ -73,7 +73,7 @@ def _generate(tmp_path, config: str) -> subprocess.CompletedProcess:
         capture_output=True,
         text=True,
         cwd=tmp_path,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
         timeout=300,
     )
 
@@ -87,11 +87,11 @@ def _validate_generated(tmp_path, config: str) -> int:
         pathlib_read(config).replace("path: data.csv", "path: s.parquet")
     )
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(checking)],
+        [sys.executable, "-m", "heldtospec", "-c", str(checking)],
         capture_output=True,
         text=True,
         cwd=tmp_path,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
         timeout=300,
     ).returncode
 
@@ -210,7 +210,7 @@ def test_a_satisfiable_narrow_range_is_not_mistaken_for_one(tmp_path):
 def test_bounds_of_different_kinds_are_left_alone(tmp_path):
     """A numeric bound against a string one is a different confusion, and
     guessing at its meaning here would report the wrong problem."""
-    from lydite.generate.planner import _reject_unsatisfiable_bounds
+    from heldtospec.generate.planner import _reject_unsatisfiable_bounds
 
     class _Spec:
         name = "v"

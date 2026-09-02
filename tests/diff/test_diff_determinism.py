@@ -1,4 +1,4 @@
-"""`lydite diff` must produce the same output for the same input, every run.
+"""`heldtospec diff` must produce the same output for the same input, every run.
 
 `compare_stats` and `compare_schemas` iterated a `set` of column names, and set
 iteration order for strings varies between *processes* because of hash
@@ -28,7 +28,7 @@ SEEDS = ["0", "1", "42", "12345"]
 
 _STATS_SCRIPT = """
 import polars as pl
-from lydite.diff.stats import compare_stats
+from heldtospec.diff.stats import compare_stats
 cols = {f"col_{i}": [float(i), float(i + 1)] for i in range(8)}
 old = pl.DataFrame(cols)
 new = pl.DataFrame({k: [v[0] + 1, v[1] + 1] for k, v in cols.items()})
@@ -37,7 +37,7 @@ print(",".join(compare_stats(old, new).column_diffs.keys()))
 
 _SCHEMA_SCRIPT = """
 import polars as pl
-from lydite.diff.schema import compare_schemas
+from heldtospec.diff.schema import compare_schemas
 old = pl.DataFrame({f"c{i}": [1] for i in range(8)})
 new = pl.DataFrame({f"c{i}": ["x"] for i in range(8)})
 print(",".join(c.column for c in compare_schemas(old, new).type_changes))
@@ -85,7 +85,7 @@ class TestZeroBaselinePercentages:
     def test_growth_from_zero_is_not_reported_as_one_hundred_percent(self, new_value):
         import math
 
-        from lydite.diff.stats import compare_stats
+        from heldtospec.diff.stats import compare_stats
 
         diff = compare_stats(
             pl.DataFrame({"v": [0.0, 0.0]}), pl.DataFrame({"v": [new_value, new_value]})
@@ -97,7 +97,7 @@ class TestZeroBaselinePercentages:
     def test_a_drop_from_zero_is_negative_infinity(self):
         import math
 
-        from lydite.diff.stats import compare_stats
+        from heldtospec.diff.stats import compare_stats
 
         diff = compare_stats(
             pl.DataFrame({"v": [0.0, 0.0]}), pl.DataFrame({"v": [-5.0, -5.0]})
@@ -107,7 +107,7 @@ class TestZeroBaselinePercentages:
 
     def test_an_ordinary_change_is_still_a_real_percentage(self):
         """The risk of the fix is mangling the normal case."""
-        from lydite.diff.stats import compare_stats
+        from heldtospec.diff.stats import compare_stats
 
         diff = compare_stats(
             pl.DataFrame({"v": [10.0, 10.0]}), pl.DataFrame({"v": [20.0, 20.0]})
@@ -122,10 +122,10 @@ class TestZeroBaselinePercentages:
 
         from rich.console import Console
 
-        from lydite.cli.diff_renderer import render_diff
-        from lydite.diff.models import DiffResult
-        from lydite.diff.schema import compare_schemas
-        from lydite.diff.stats import compare_stats
+        from heldtospec.cli.diff_renderer import render_diff
+        from heldtospec.diff.models import DiffResult
+        from heldtospec.diff.schema import compare_schemas
+        from heldtospec.diff.stats import compare_stats
 
         old = pl.DataFrame({"v": [0.0, 0.0]})
         new = pl.DataFrame({"v": [1e6, 1e6]})
@@ -160,10 +160,10 @@ class TestNoEmptyFieldsInTheJsonSchema:
 
         from rich.console import Console
 
-        from lydite.cli.diff_renderer import render_diff
-        from lydite.diff.models import DiffResult
-        from lydite.diff.schema import compare_schemas
-        from lydite.diff.stats import compare_stats
+        from heldtospec.cli.diff_renderer import render_diff
+        from heldtospec.diff.models import DiffResult
+        from heldtospec.diff.schema import compare_schemas
+        from heldtospec.diff.stats import compare_stats
 
         old = pl.DataFrame({"v": [1.0, 2.0, 3.0]})
         new = pl.DataFrame({"v": [1.0, 2.0, 9.0]})

@@ -62,9 +62,9 @@ def test_the_skips_are_a_deliberate_set():
 @pytest.mark.parametrize(
     ("path", "test_id"),
     [
-        ("src/lydite/output/junit.py", "B318"),
-        ("src/lydite/redaction.py", "B105"),
-        ("src/lydite/health/server.py", "B104"),
+        ("src/heldtospec/output/junit.py", "B318"),
+        ("src/heldtospec/redaction.py", "B105"),
+        ("src/heldtospec/health/server.py", "B104"),
     ],
 )
 def test_each_inline_suppression_is_still_needed(path, test_id):

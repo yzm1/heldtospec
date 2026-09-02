@@ -2,7 +2,7 @@
 
 These helpers own process effects and exit-code translation.  Exercising them
 directly keeps the tests fast while still pinning the behavior that callers
-observe through ``lydite``.
+observe through ``heldtospec``.
 """
 
 from __future__ import annotations
@@ -17,14 +17,14 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from lydite.api import ValidationResult
-from lydite.cli.parser import create_parser
-from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from lydite.errors import DataIngestError, ExitCode
-from lydite.validation.codes import ValidationErrorCode
-from lydite.validation.models import ValidationIssue
+from heldtospec.api import ValidationResult
+from heldtospec.cli.parser import create_parser
+from heldtospec.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from heldtospec.errors import DataIngestError, ExitCode
+from heldtospec.validation.codes import ValidationErrorCode
+from heldtospec.validation.models import ValidationIssue
 
-main_mod = importlib.import_module("lydite.cli.main")
+main_mod = importlib.import_module("heldtospec.cli.main")
 
 
 def cli_args(**overrides):
@@ -34,7 +34,7 @@ def cli_args(**overrides):
         "compare_to_baseline": False,
         "completion_shell": None,
         "config": None,
-        "db_path": ".lydite/history.db",
+        "db_path": ".heldtospec/history.db",
         "degradation_mode": "allow_partial",
         "explain": False,
         "explain_optimized": False,
@@ -145,7 +145,7 @@ def test_contract_init_delegates_to_the_initializer():
     args = cli_args(command="contract", contract_command="init")
     with (
         patch(
-            "lydite.cli.contract_init.handle_contract_init", return_value=4
+            "heldtospec.cli.contract_init.handle_contract_init", return_value=4
         ) as handler,
         pytest.raises(SystemExit, match="4"),
     ):
@@ -158,7 +158,7 @@ def test_watch_terminal_subcommands_propagate_exit_codes(watch_command):
     args = cli_args(command="watch", watch_command=watch_command)
     target = "learn_baselines" if watch_command == "learn" else "show_status"
     with (
-        patch(f"lydite.cli.watch.{target}", return_value=3) as handler,
+        patch(f"heldtospec.cli.watch.{target}", return_value=3) as handler,
         pytest.raises(SystemExit, match="3"),
     ):
         main_mod._dispatch_subcommand(args)
@@ -167,7 +167,7 @@ def test_watch_terminal_subcommands_propagate_exit_codes(watch_command):
 
 def test_watch_run_returns_after_starting_detection():
     args = cli_args(command="watch", watch_command="run")
-    with patch("lydite.cli.watch.run_detection") as run_detection:
+    with patch("heldtospec.cli.watch.run_detection") as run_detection:
         assert main_mod._dispatch_subcommand(args) is None
     run_detection.assert_called_once_with(args)
 
@@ -196,7 +196,7 @@ def test_regular_subcommands_propagate_exit_codes(command, target):
 def test_doctor_normalizes_a_list_config_path():
     args = cli_args(command="doctor", config=[Path("config.yaml")])
     with (
-        patch("lydite.cli.doctor.run_doctor", return_value=0) as doctor,
+        patch("heldtospec.cli.doctor.run_doctor", return_value=0) as doctor,
         pytest.raises(SystemExit, match="0"),
     ):
         main_mod._dispatch_subcommand(args)
@@ -212,7 +212,7 @@ def test_parser_supplied_handler_and_legacy_migration_are_dispatched():
 
     args = cli_args(migrate_config=Path("old.yaml"), validate_only=True)
     with (
-        patch("lydite.cli.migrate.migrate_config", return_value=0) as migrate,
+        patch("heldtospec.cli.migrate.migrate_config", return_value=0) as migrate,
         pytest.raises(SystemExit, match="0"),
     ):
         main_mod._dispatch_subcommand(args)
@@ -249,7 +249,7 @@ def test_config_only_validation_reports_success_and_failures(monkeypatch, capsys
     args = cli_args(validate_config_only=True)
 
     monkeypatch.setattr(main_mod, "discover_and_load_all_metrics", MagicMock())
-    with patch("lydite.validator.validate_analysis_task"):
+    with patch("heldtospec.validator.validate_analysis_task"):
         with pytest.raises(SystemExit, match="0"):
             main_mod._handle_validate_config_only(args, config)
     assert "Data files were not read" in capsys.readouterr().out
@@ -263,7 +263,7 @@ def test_config_only_validation_reports_success_and_failures(monkeypatch, capsys
     def add_issue(_task, _cache, _datasets, issues):
         issues.append(issue)
 
-    with patch("lydite.validator.validate_analysis_task", side_effect=add_issue):
+    with patch("heldtospec.validator.validate_analysis_task", side_effect=add_issue):
         with pytest.raises(SystemExit) as raised:
             main_mod._handle_validate_config_only(args, config)
     assert raised.value.code == ExitCode.CONFIG_ERROR

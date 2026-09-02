@@ -1,10 +1,10 @@
 import polars as pl
 import pytest
 
-from lydite.cli import run_pipeline
-from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from lydite.errors import ConfigError, ExitCode
-from lydite.metric_loader import discover_and_load_all_metrics
+from heldtospec.cli import run_pipeline
+from heldtospec.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from heldtospec.errors import ConfigError, ExitCode
+from heldtospec.metric_loader import discover_and_load_all_metrics
 
 
 @pytest.fixture

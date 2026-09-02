@@ -8,15 +8,15 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pydantic import ValidationError as PydanticValidationError
 
-from lydite.builder.steps import analysistask, datasource
-from lydite.config import (
+from heldtospec.builder.steps import analysistask, datasource
+from heldtospec.config import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,
     ParameterizedMetric,
     RootConfig,
 )
-from lydite.errors import ConfigError
+from heldtospec.errors import ConfigError
 
 
 class PromptQueue:

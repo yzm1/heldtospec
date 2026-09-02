@@ -14,7 +14,7 @@ _EXAMPLES_DIR = _REPO_ROOT / "examples"
 #: Examples that are documented as *not* runnable on their own, mapped to the
 #: reason. `ex_custom_outputs.yaml` uses an output type registered only when
 #: `examples/custom_outputs/run_example.py` imports it, and says so in its own
-#: header: "Running `lydite -c` on this file directly rejects
+#: header: "Running `heldtospec -c` on this file directly rejects
 #: `example_webhook` as an unknown output type, which is correct: nothing has
 #: registered it."
 #:
@@ -57,7 +57,7 @@ def test_examples_validate_out_of_box(config_path: Path) -> None:
             [
                 sys.executable,
                 "-m",
-                "lydite.cli.main",
+                "heldtospec.cli.main",
                 "-c",
                 str(config_path),
                 "--validate",

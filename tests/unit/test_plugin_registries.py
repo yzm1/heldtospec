@@ -3,14 +3,14 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from lydite.api import ValidationResult
-from lydite.errors import PluginLoadError
-from lydite.hooks.base import PipelineHook
-from lydite.hooks.manager import HookManager
-from lydite.ingest.base import DataSourceDefinition
-from lydite.ingest.registry import DataSourceRegistry
-from lydite.output.registry import OutputRegistry
-from lydite.plugin_contract import DiscoveredPlugin
+from heldtospec.api import ValidationResult
+from heldtospec.errors import PluginLoadError
+from heldtospec.hooks.base import PipelineHook
+from heldtospec.hooks.manager import HookManager
+from heldtospec.ingest.base import DataSourceDefinition
+from heldtospec.ingest.registry import DataSourceRegistry
+from heldtospec.output.registry import OutputRegistry
+from heldtospec.plugin_contract import DiscoveredPlugin
 
 
 def _plugin(group, name, loaded):
@@ -22,7 +22,7 @@ def _plugin(group, name, loaded):
         value=f"test:{name}",
         distribution="test-plugin",
         distribution_version="1.0",
-        lydite_requirement="lydite>=0.3,<0.4",
+        heldtospec_requirement="heldtospec>=0.3,<0.4",
         entry_point=entry_point,
     )
 
@@ -41,8 +41,8 @@ def test_data_source_registry_uses_shared_discovery_and_stable_name():
     source.alias = "owned"
 
     with patch(
-        "lydite.ingest.registry.discover_entry_points",
-        return_value=(_plugin("lydite.ingest", "source", _SourcePlugin),),
+        "heldtospec.ingest.registry.discover_entry_points",
+        return_value=(_plugin("heldtospec.ingest", "source", _SourcePlugin),),
     ):
         name, implementation = registry.resolve_plugin(source)
 
@@ -57,8 +57,8 @@ def test_data_source_plugin_contract_failure_is_not_silently_skipped():
         pass
 
     with patch(
-        "lydite.ingest.registry.discover_entry_points",
-        return_value=(_plugin("lydite.ingest", "invalid", Invalid),),
+        "heldtospec.ingest.registry.discover_entry_points",
+        return_value=(_plugin("heldtospec.ingest", "invalid", Invalid),),
     ):
         with pytest.raises(PluginLoadError, match="does not satisfy"):
             registry.discover_plugins()
@@ -75,8 +75,8 @@ def test_output_registry_uses_shared_discovery_and_validates_contract():
         OutputRegistry._registry = {}
         OutputRegistry._plugins_loaded = False
         with patch(
-            "lydite.output.registry.discover_entry_points",
-            return_value=(_plugin("lydite.outputs", "target", Target),),
+            "heldtospec.output.registry.discover_entry_points",
+            return_value=(_plugin("heldtospec.outputs", "target", Target),),
         ):
             OutputRegistry.load_plugins()
         assert OutputRegistry.get("target") is Target
@@ -90,15 +90,15 @@ def test_hook_registry_uses_shared_discovery_and_validates_contract():
         pass
 
     with patch(
-        "lydite.hooks.manager.discover_entry_points",
-        return_value=(_plugin("lydite.hooks", "hook", Hook),),
+        "heldtospec.hooks.manager.discover_entry_points",
+        return_value=(_plugin("heldtospec.hooks", "hook", Hook),),
     ):
         manager = HookManager()
     assert isinstance(manager.hooks[0], Hook)
 
     with patch(
-        "lydite.hooks.manager.discover_entry_points",
-        return_value=(_plugin("lydite.hooks", "bad", object),),
+        "heldtospec.hooks.manager.discover_entry_points",
+        return_value=(_plugin("heldtospec.hooks", "bad", object),),
     ):
         with pytest.raises(PluginLoadError, match="PipelineHook subclass"):
             HookManager()

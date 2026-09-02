@@ -53,7 +53,7 @@ def _run(config: Path, out: Path, *flags: str) -> subprocess.CompletedProcess:
         [
             sys.executable,
             "-m",
-            "lydite.cli.main",
+            "heldtospec.cli.main",
             "-c",
             str(config),
             "--out",

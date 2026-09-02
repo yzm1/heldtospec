@@ -2,14 +2,14 @@ from unittest.mock import patch
 
 import polars as pl
 
-from lydite.config import AnalysisTask
-from lydite.evaluator import (
+from heldtospec.config import AnalysisTask
+from heldtospec.evaluator import (
     _evaluate_iterative_column_metrics,
     _evaluate_slice_aggregate,
 )
-from lydite.execution.runner import execute_metric
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.metric_result import MetricResult
+from heldtospec.execution.runner import execute_metric
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.metric_result import MetricResult
 
 
 def test_streaming_injection_slice_aggregate():
@@ -22,8 +22,8 @@ def test_streaming_injection_slice_aggregate():
 
     # Mock execute_metric and get_metric_funcs
     with (
-        patch("lydite.evaluation_strategies.execute_metric") as mock_exec,
-        patch("lydite.evaluation_strategies.get_metric_funcs") as mock_get_funcs,
+        patch("heldtospec.evaluation_strategies.execute_metric") as mock_exec,
+        patch("heldtospec.evaluation_strategies.get_metric_funcs") as mock_get_funcs,
     ):
         mock_exec.return_value = (MetricResult(value=3), 1.0)
         mock_get_funcs.return_value = [lambda x: x]
@@ -54,8 +54,8 @@ def test_streaming_injection_iterative_column():
     meta = {}
 
     with (
-        patch("lydite.evaluation_strategies.execute_metric") as mock_exec,
-        patch("lydite.evaluation_strategies.get_metric_funcs") as mock_get_funcs,
+        patch("heldtospec.evaluation_strategies.execute_metric") as mock_exec,
+        patch("heldtospec.evaluation_strategies.get_metric_funcs") as mock_get_funcs,
     ):
         mock_exec.return_value = (MetricResult(value=3), 1.0)
         mock_get_funcs.return_value = [lambda x: x]

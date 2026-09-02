@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from lydite.config import AnalysisTask
-from lydite.scopes.strategies import (
+from heldtospec.config import AnalysisTask
+from heldtospec.scopes.strategies import (
     ColumnGlobalScope,
     GroupedColumnIterativeScope,
     PredictorTargetCorrelationScope,

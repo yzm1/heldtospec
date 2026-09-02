@@ -1,6 +1,6 @@
 """`--validate-config` must catch what the run would call a config error.
 
-Sweeping malformed configs through `lydite -c ... --validate-config` found nine
+Sweeping malformed configs through `heldtospec -c ... --validate-config` found nine
 of ten rejected cleanly with exit 1 and no traceback. The tenth passed:
 
     validate:
@@ -25,10 +25,10 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from lydite.config import AnalysisTask, DataSourceDefinition, RootConfig
-from lydite.registry import MetricMetadata
-from lydite.scopes.strategies import ALL_SCOPES
-from lydite.validator import validate_config
+from heldtospec.config import AnalysisTask, DataSourceDefinition, RootConfig
+from heldtospec.registry import MetricMetadata
+from heldtospec.scopes.strategies import ALL_SCOPES
+from heldtospec.validator import validate_config
 
 
 def _config(scope: str, metrics: list[str] | None = None) -> RootConfig:
@@ -54,11 +54,12 @@ def stubbed_registry():
         callable=MagicMock(), name="metric1", description="Test metric"
     )
     with (
-        patch("lydite.validator.build_dataset", return_value=frame),
+        patch("heldtospec.validator.build_dataset", return_value=frame),
         patch(
-            "lydite.validator.get_all_metrics", return_value={"metric1": MagicMock()}
+            "heldtospec.validator.get_all_metrics",
+            return_value={"metric1": MagicMock()},
         ),
-        patch("lydite.validator.get_metric_metadata", return_value=metadata),
+        patch("heldtospec.validator.get_metric_metadata", return_value=metadata),
     ):
         yield
 

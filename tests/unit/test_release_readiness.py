@@ -54,7 +54,7 @@ def test_project_version_comes_from_the_project_table():
 
 def _root(tmp_path: Path, *, version: str, changelog: str) -> Path:
     (tmp_path / "pyproject.toml").write_text(
-        f'[project]\nname = "lydite"\nversion = "{version}"\n', encoding="utf-8"
+        f'[project]\nname = "heldtospec"\nversion = "{version}"\n', encoding="utf-8"
     )
     (tmp_path / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
     return tmp_path

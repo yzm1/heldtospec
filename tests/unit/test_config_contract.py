@@ -2,7 +2,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from lydite.config.models import DataSourceDefinition, FileSource
+from heldtospec.config.models import DataSourceDefinition, FileSource
 
 
 def test_datasource_rejects_inert_contract_field():

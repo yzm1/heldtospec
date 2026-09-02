@@ -1,4 +1,4 @@
-"""`lydite diff` is an aggregate comparison, and must say so.
+"""`heldtospec diff` is an aggregate comparison, and must say so.
 
 Its `--help` read "rows added or removed, columns gained or lost, and values
 that differ", which describes a row-level diff. It is not one. DIFF.md says so
@@ -35,18 +35,18 @@ def workspace(tmp_path):
 def _diff(workspace, new_csv: str, *extra):
     (workspace / "new.csv").write_text(new_csv)
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "diff", "old.csv", "new.csv", *extra],
+        [sys.executable, "-m", "heldtospec", "diff", "old.csv", "new.csv", *extra],
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
         timeout=300,
     )
 
 
 def test_the_help_does_not_promise_a_row_level_diff():
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", "diff", "--help"],
+        [sys.executable, "-m", "heldtospec", "diff", "--help"],
         capture_output=True,
         text=True,
         timeout=300,

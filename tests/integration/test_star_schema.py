@@ -13,8 +13,8 @@ import pytest
 # Add src/metrics to Python path so metrics can be discovered
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
-from lydite.cli.main import load_configs_from_paths, run_pipeline
-from lydite.metric_loader import discover_and_load_all_metrics
+from heldtospec.cli.main import load_configs_from_paths, run_pipeline
+from heldtospec.metric_loader import discover_and_load_all_metrics
 
 
 @pytest.fixture

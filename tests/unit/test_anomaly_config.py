@@ -26,7 +26,7 @@ class TestTyposAreRejected:
     def test_config_model_rejects_an_unknown_key(self):
         from pydantic import ValidationError
 
-        from lydite.config.anomaly import AnomalyDetectionConfig
+        from heldtospec.config.anomaly import AnomalyDetectionConfig
 
         with pytest.raises(ValidationError, match="sensitivty"):
             AnomalyDetectionConfig.model_validate({"sensitivty": "high"})
@@ -34,15 +34,15 @@ class TestTyposAreRejected:
     def test_runtime_model_rejects_an_unknown_key(self):
         from pydantic import ValidationError
 
-        from lydite.anomaly.models import AnomalyConfig
+        from heldtospec.anomaly.models import AnomalyConfig
 
         with pytest.raises(ValidationError, match="algorthm"):
             AnomalyConfig.model_validate({"algorthm": "iqr"})
 
     def test_a_typo_in_a_real_config_file_is_reported(self, tmp_path):
         """The reachable path: through the YAML loader."""
-        from lydite.cli.config_loader import load_configs_from_paths
-        from lydite.errors import ConfigError
+        from heldtospec.cli.config_loader import load_configs_from_paths
+        from heldtospec.errors import ConfigError
 
         (tmp_path / "x.csv").write_text("v\n1\n2\n3\n")
         cfg = tmp_path / "c.yaml"
@@ -63,7 +63,7 @@ validate:
             load_configs_from_paths([cfg])
 
     def test_correct_spelling_still_loads(self, tmp_path):
-        from lydite.cli.config_loader import load_configs_from_paths
+        from heldtospec.cli.config_loader import load_configs_from_paths
 
         (tmp_path / "x.csv").write_text("v\n1\n2\n3\n")
         cfg = tmp_path / "c.yaml"
@@ -92,7 +92,7 @@ class TestMinSamplesIsEnforced:
     def test_zero_is_rejected(self):
         from pydantic import ValidationError
 
-        from lydite.config.anomaly import AnomalyDetectionConfig
+        from heldtospec.config.anomaly import AnomalyDetectionConfig
 
         with pytest.raises(ValidationError):
             AnomalyDetectionConfig(min_samples=0)
@@ -110,9 +110,9 @@ class TestMinSamplesIsEnforced:
 
         import polars as pl
 
-        import lydite.cli.watch as watch_mod
-        from lydite.anomaly.baseline import BaselineStore
-        from lydite.anomaly.models import Baseline, BaselineStats, MetricIdentity
+        import heldtospec.cli.watch as watch_mod
+        from heldtospec.anomaly.baseline import BaselineStore
+        from heldtospec.anomaly.models import Baseline, BaselineStats, MetricIdentity
 
         (tmp_path / "x.csv").write_text("v\n1\n2\n3\n")
         cfg_path = tmp_path / "c.yaml"
@@ -154,12 +154,12 @@ validate:
                 "value": [9999.0],
             }
         )
-        # `import lydite.cli.main as m` binds the *function* `main` that
-        # lydite/cli/__init__.py re-exports, not the module. import_module
+        # `import heldtospec.cli.main as m` binds the *function* `main` that
+        # heldtospec/cli/__init__.py re-exports, not the module. import_module
         # gets the module itself.
         import importlib
 
-        main_mod = importlib.import_module("lydite.cli.main")
+        main_mod = importlib.import_module("heldtospec.cli.main")
         monkeypatch.setattr(main_mod, "run_pipeline", lambda **kw: (frame, 0, []))
 
         # min_samples=1: the 2-sample baseline clears the gate, so the

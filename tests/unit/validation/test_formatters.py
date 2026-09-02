@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import pytest
 import yaml
 
-from lydite.validation import (
+from heldtospec.validation import (
     ConfigValidationReport,
     JsonFormatter,
     JunitFormatter,

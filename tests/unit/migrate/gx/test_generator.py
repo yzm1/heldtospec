@@ -1,5 +1,5 @@
-from lydite.migrate.gx.generator import MigrationResult, generate_config
-from lydite.migrate.gx.parser import GXExpectation, GXSuite
+from heldtospec.migrate.gx.generator import MigrationResult, generate_config
+from heldtospec.migrate.gx.parser import GXExpectation, GXSuite
 
 
 class TestGenerator:
@@ -68,7 +68,7 @@ class TestGenerator:
         }
 
         # And the whole thing must load.
-        from lydite.config import RootConfig
+        from heldtospec.config import RootConfig
 
         RootConfig.model_validate(config)
 
@@ -119,7 +119,7 @@ class TestSuccessRateOverAnEmptySuite:
     """
 
     def _suite(self, *types):
-        from lydite.migrate.gx.parser import GXExpectation, GXSuite
+        from heldtospec.migrate.gx.parser import GXExpectation, GXSuite
 
         return GXSuite(
             name="s",
@@ -128,7 +128,7 @@ class TestSuccessRateOverAnEmptySuite:
         )
 
     def test_an_empty_suite_has_no_success_rate(self):
-        from lydite.migrate.gx.generator import generate_config
+        from heldtospec.migrate.gx.generator import generate_config
 
         result = generate_config(self._suite())
         assert result.success_rate is None, (
@@ -138,7 +138,7 @@ class TestSuccessRateOverAnEmptySuite:
 
     def test_a_suite_where_nothing_maps_still_scores_zero_not_none(self):
         """The denominator is non-empty here, so the answer is defined."""
-        from lydite.migrate.gx.generator import generate_config
+        from heldtospec.migrate.gx.generator import generate_config
 
         result = generate_config(self._suite("expect_nonsense_a", "expect_nonsense_b"))
         assert result.success_rate == 0.0
@@ -146,14 +146,14 @@ class TestSuccessRateOverAnEmptySuite:
 
     def test_a_fully_supported_suite_is_unchanged(self):
         """The case that must stay quiet."""
-        from lydite.migrate.gx.generator import generate_config
+        from heldtospec.migrate.gx.generator import generate_config
 
         result = generate_config(self._suite("expect_column_values_to_not_be_null"))
         assert result.success_rate == 1.0
 
     def test_the_denominator_bounds_the_numerator(self):
         """The property, over a mix."""
-        from lydite.migrate.gx.generator import generate_config
+        from heldtospec.migrate.gx.generator import generate_config
 
         result = generate_config(
             self._suite(
@@ -182,7 +182,7 @@ class TestSuccessRateOverAnEmptySuite:
             [
                 sys.executable,
                 "-m",
-                "lydite.cli.main",
+                "heldtospec.cli.main",
                 "migrate",
                 "gx",
                 str(suite),
@@ -206,9 +206,9 @@ class TestTheConfigVersionIsDerivedNotHardcoded:
     this is the same hazard in a second place rather than a hypothetical."""
 
     def test_the_generated_version_matches_the_schema_constant(self):
-        from lydite.config.versioning import CURRENT_CONFIG_VERSION
-        from lydite.migrate.gx.generator import generate_config
-        from lydite.migrate.gx.parser import GXSuite
+        from heldtospec.config.versioning import CURRENT_CONFIG_VERSION
+        from heldtospec.migrate.gx.generator import generate_config
+        from heldtospec.migrate.gx.parser import GXSuite
 
         config = generate_config(GXSuite(name="s", meta={}, expectations=[])).config
         assert config["version"] == str(CURRENT_CONFIG_VERSION)
@@ -217,7 +217,7 @@ class TestTheConfigVersionIsDerivedNotHardcoded:
         """The property: the literal must not reappear."""
         from pathlib import Path
 
-        import lydite.migrate.gx.generator as generator
+        import heldtospec.migrate.gx.generator as generator
 
         source = Path(generator.__file__).read_text(encoding="utf-8")
         code = "\n".join(
@@ -229,10 +229,10 @@ class TestTheConfigVersionIsDerivedNotHardcoded:
     def test_the_generated_config_needs_no_migration(self):
         """The round trip: what the generator writes, the loader accepts as
         current - not something ConfigMigrator has to upgrade first."""
-        from lydite.config import RootConfig
-        from lydite.config.versioning import ConfigMigrator
-        from lydite.migrate.gx.generator import generate_config
-        from lydite.migrate.gx.parser import GXExpectation, GXSuite
+        from heldtospec.config import RootConfig
+        from heldtospec.config.versioning import ConfigMigrator
+        from heldtospec.migrate.gx.generator import generate_config
+        from heldtospec.migrate.gx.parser import GXExpectation, GXSuite
 
         suite = GXSuite(
             name="s",
@@ -256,7 +256,7 @@ class TestAMigratedConfigActuallyRuns:
     then failed on every single check, because thresholds had been merged into
     `parameters` and `column` was passed to metrics that take none::
 
-        $ lydite -c migrated.yaml
+        $ heldtospec -c migrated.yaml
         ERROR Metric 'column_null_percentage' does not accept 'column', 'max'.
               It accepts: no parameters.
         ERROR Metric 'enum_check' does not accept 'column', 'min'.
@@ -282,7 +282,7 @@ class TestAMigratedConfigActuallyRuns:
             [
                 sys.executable,
                 "-m",
-                "lydite.cli.main",
+                "heldtospec.cli.main",
                 "migrate",
                 "gx",
                 str(suite),
@@ -301,7 +301,7 @@ class TestAMigratedConfigActuallyRuns:
             encoding="utf-8",
         )
         run = subprocess.run(
-            [sys.executable, "-m", "lydite.cli.main", "-c", str(config)],
+            [sys.executable, "-m", "heldtospec.cli.main", "-c", str(config)],
             capture_output=True,
             text=True,
             timeout=600,

@@ -1,6 +1,6 @@
 """A structured log line must say which instant it means.
 
-`LyditeJsonFormatter`'s docstring names ELK, Splunk and Datadog - all of which
+`HeldToSpecJsonFormatter`'s docstring names ELK, Splunk and Datadog - all of which
 either want a UTC offset or assume one. It emitted
 `datetime.fromtimestamp(record.created)`: the host's local time, with no zone.
 One instant, formatted on three machines::
@@ -31,7 +31,7 @@ FIXED_INSTANT = 1787143474.0  # 2026-08-19T12:44:34+00:00
 
 def _record(**attrs):
     record = logging.LogRecord(
-        "lydite.test", logging.INFO, "/p/f.py", 10, "hi", (), None
+        "heldtospec.test", logging.INFO, "/p/f.py", 10, "hi", (), None
     )
     record.created = FIXED_INSTANT
     for key, value in attrs.items():
@@ -40,9 +40,9 @@ def _record(**attrs):
 
 
 def _formatted(**attrs):
-    from lydite.observability.json_formatter import LyditeJsonFormatter
+    from heldtospec.observability.json_formatter import HeldToSpecJsonFormatter
 
-    return json.loads(LyditeJsonFormatter().format(_record(**attrs)))
+    return json.loads(HeldToSpecJsonFormatter().format(_record(**attrs)))
 
 
 class TestTheTimestampIsUnambiguous:
@@ -59,10 +59,10 @@ class TestTheTimestampIsUnambiguous:
         setting os.environ mid-process does not reliably move local time."""
         code = (
             "import json, logging\n"
-            "from lydite.observability.json_formatter import LyditeJsonFormatter\n"
+            "from heldtospec.observability.json_formatter import HeldToSpecJsonFormatter\n"
             "r = logging.LogRecord('n', logging.INFO, '/p/f.py', 10, 'm', (), None)\n"
             f"r.created = {FIXED_INSTANT}\n"
-            "print(json.loads(LyditeJsonFormatter().format(r))['timestamp'])"
+            "print(json.loads(HeldToSpecJsonFormatter().format(r))['timestamp'])"
         )
         result = subprocess.run(
             [sys.executable, "-c", code],
@@ -105,7 +105,7 @@ class TestExtraFieldsAndReservedAttributes:
         LogRecord attributes, so it is a drift candidate - but measured against
         a real record it currently covers every one. This watches for the day a
         new Python adds another (3.12 added `taskName`)."""
-        from lydite.observability.json_formatter import RESERVED_ATTRS
+        from heldtospec.observability.json_formatter import RESERVED_ATTRS
 
         record = _record()
         leaked = sorted(set(record.__dict__) - set(RESERVED_ATTRS))
@@ -134,17 +134,18 @@ class TestExtraFieldsAndReservedAttributes:
 
 class TestTheRestStillWorks:
     def test_the_message_is_interpolated(self):
-        from lydite.observability.json_formatter import LyditeJsonFormatter
+        from heldtospec.observability.json_formatter import HeldToSpecJsonFormatter
 
         record = logging.LogRecord(
             "n", logging.INFO, "/p/f.py", 10, "hello %s", ("world",), None
         )
         assert (
-            json.loads(LyditeJsonFormatter().format(record))["message"] == "hello world"
+            json.loads(HeldToSpecJsonFormatter().format(record))["message"]
+            == "hello world"
         )
 
     def test_an_exception_is_included(self):
-        from lydite.observability.json_formatter import LyditeJsonFormatter
+        from heldtospec.observability.json_formatter import HeldToSpecJsonFormatter
 
         try:
             raise ValueError("boom")
@@ -152,12 +153,12 @@ class TestTheRestStillWorks:
             record = logging.LogRecord(
                 "n", logging.ERROR, "/p/f.py", 1, "failed", (), sys.exc_info()
             )
-        entry = json.loads(LyditeJsonFormatter().format(record))
+        entry = json.loads(HeldToSpecJsonFormatter().format(record))
         assert "ValueError: boom" in entry["exception"]
 
     def test_the_output_is_one_line_of_valid_json(self):
-        from lydite.observability.json_formatter import LyditeJsonFormatter
+        from heldtospec.observability.json_formatter import HeldToSpecJsonFormatter
 
-        text = LyditeJsonFormatter().format(_record())
+        text = HeldToSpecJsonFormatter().format(_record())
         assert "\n" not in text
         json.loads(text)

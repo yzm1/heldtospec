@@ -16,8 +16,8 @@ plan is read to diagnose, and masking it would make the step useless.
 
 import pytest
 
-from lydite.config import RootConfig
-from lydite.dry_run import DryRunConfig, DryRunExecutor, DryRunLevel
+from heldtospec.config import RootConfig
+from heldtospec.dry_run import DryRunConfig, DryRunExecutor, DryRunLevel
 
 PASSWORD = "PWDLEAK123"
 URI = f"postgres://u:{PASSWORD}@dbhost.internal:5432/analytics"

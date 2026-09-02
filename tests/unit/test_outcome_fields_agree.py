@@ -14,8 +14,8 @@ consistent fields. This pins the relationships so they stay that way.
 import polars as pl
 import pytest
 
-from lydite.api import ValidationResult
-from lydite.errors import ExitCode
+from heldtospec.api import ValidationResult
+from heldtospec.errors import ExitCode
 
 OUTCOMES = [
     ExitCode.SUCCESS,

@@ -17,9 +17,9 @@ corruption travels beyond the table.
 import polars as pl
 import pytest
 
-from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.scopes.helpers import RESERVED_SLICE_META, add_slice_key
+from heldtospec.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.scopes.helpers import RESERVED_SLICE_META, add_slice_key
 
 
 class TestAddSliceKey:
@@ -97,7 +97,7 @@ def _cfg(tmp_path, group_column):
 
 class TestTheResultsFrameKeepsItsOwnColumns:
     def test_grouping_by_a_column_named_scope_leaves_scope_intact(self, tmp_path):
-        from lydite.cli import run_pipeline
+        from heldtospec.cli import run_pipeline
 
         df, _, _ = run_pipeline(_cfg(tmp_path, "scope"))
         assert set(df["scope"].to_list()) == {"per_group"}, (
@@ -106,13 +106,13 @@ class TestTheResultsFrameKeepsItsOwnColumns:
 
     def test_the_group_value_is_still_reachable(self, tmp_path):
         """The fix must not lose the grouping information, only relocate it."""
-        from lydite.cli import run_pipeline
+        from heldtospec.cli import run_pipeline
 
         df, _, _ = run_pipeline(_cfg(tmp_path, "scope"))
         assert set(df["group_value"].to_list()) == {"A", "B"}
 
     def test_an_ordinary_group_column_still_appears_in_the_frame(self, tmp_path):
-        from lydite.cli import run_pipeline
+        from heldtospec.cli import run_pipeline
 
         df, _, _ = run_pipeline(_cfg(tmp_path, "region"))
         assert "region" in df.columns
@@ -129,7 +129,7 @@ class TestEveryScopeNamesItselfTheSameWay:
     def _strategy_sources(self):
         import pathlib
 
-        root = pathlib.Path("src/lydite/scopes/strategies")
+        root = pathlib.Path("src/heldtospec/scopes/strategies")
         return {
             p.name: p.read_text(encoding="utf-8")
             for p in sorted(root.glob("*.py"))
@@ -193,20 +193,20 @@ class TestTheWindowedScopeAppearsInTheResultsFrame:
         )
 
     def test_the_frame_has_a_scope_column(self, windowed_cfg):
-        from lydite.cli import run_pipeline
+        from heldtospec.cli import run_pipeline
 
         df, _, _ = run_pipeline(windowed_cfg)
         assert "scope" in df.columns, f"columns are {df.columns}"
 
     def test_it_names_the_scope(self, windowed_cfg):
-        from lydite.cli import run_pipeline
+        from heldtospec.cli import run_pipeline
 
         df, _, _ = run_pipeline(windowed_cfg)
         assert set(df["scope"].to_list()) == {"windowed"}
 
     def test_the_window_bounds_are_still_carried(self, windowed_cfg):
         """The fix must not drop what the scope is actually for."""
-        from lydite.cli import run_pipeline
+        from heldtospec.cli import run_pipeline
 
         df, _, _ = run_pipeline(windowed_cfg)
         assert "window_start" in df.columns
@@ -224,8 +224,8 @@ class TestDeclaredCapabilitiesMatchBehaviour:
     column, and restoring the capability breaks no test."""
 
     def _slices(self):
-        from lydite.config import AnalysisTask
-        from lydite.scopes.strategies.slice import (
+        from heldtospec.config import AnalysisTask
+        from heldtospec.scopes.strategies.slice import (
             SliceColumnIterativeScope,
             SliceColumnIterativeScopeOptions,
         )
@@ -242,8 +242,8 @@ class TestDeclaredCapabilitiesMatchBehaviour:
         assert [s[0].collect_schema().names() for s in slices] == [["a"], ["b"], ["c"]]
 
     def test_it_declares_that_it_iterates_over_columns(self):
-        from lydite.capabilities import ScopeCapability
-        from lydite.scopes.strategies.slice import SliceColumnIterativeScope
+        from heldtospec.capabilities import ScopeCapability
+        from heldtospec.scopes.strategies.slice import SliceColumnIterativeScope
 
         assert (
             ScopeCapability.ITERATES_OVER_COLUMNS
@@ -252,9 +252,9 @@ class TestDeclaredCapabilitiesMatchBehaviour:
 
     def test_the_aggregate_sibling_still_yields_one_slice(self):
         """The distinction the two classes exist to draw."""
-        from lydite.capabilities import ScopeCapability
-        from lydite.config import AnalysisTask
-        from lydite.scopes.strategies.slice import (
+        from heldtospec.capabilities import ScopeCapability
+        from heldtospec.config import AnalysisTask
+        from heldtospec.scopes.strategies.slice import (
             SliceAggregateScope,
             SliceAggregateScopeOptions,
         )
@@ -274,8 +274,8 @@ class TestDeclaredCapabilitiesMatchBehaviour:
 
     def test_a_scope_that_iterates_columns_declares_it(self):
         """Static drift guard across every registered scope."""
-        from lydite.capabilities import ScopeCapability
-        from lydite.scopes.strategies.registry import _SCOPE_REGISTRY
+        from heldtospec.capabilities import ScopeCapability
+        from heldtospec.scopes.strategies.registry import _SCOPE_REGISTRY
 
         iterating = {
             "each_column",

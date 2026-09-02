@@ -4,7 +4,7 @@ import time
 import pytest
 from pydantic import ValidationError
 
-from lydite.ratelimit import RateLimitConfig, TokenBucket
+from heldtospec.ratelimit import RateLimitConfig, TokenBucket
 
 
 @pytest.mark.asyncio
@@ -120,7 +120,7 @@ class TestEnabledGatesTheWholeLimiter:
         import asyncio
         import time
 
-        from lydite.ratelimit.bucket import TokenBucket
+        from heldtospec.ratelimit.bucket import TokenBucket
 
         bucket = TokenBucket(config)
 
@@ -134,7 +134,7 @@ class TestEnabledGatesTheWholeLimiter:
 
     @pytest.mark.asyncio
     async def test_disabled_does_not_apply_the_concurrency_cap(self):
-        from lydite.ratelimit.models import RateLimitConfig
+        from heldtospec.ratelimit.models import RateLimitConfig
 
         elapsed, _ = await self._elapsed(
             RateLimitConfig(enabled=False, max_concurrent=1)
@@ -145,7 +145,7 @@ class TestEnabledGatesTheWholeLimiter:
     @pytest.mark.asyncio
     async def test_enabled_still_applies_the_concurrency_cap(self):
         """The guard against disabling the limiter altogether."""
-        from lydite.ratelimit.models import RateLimitConfig
+        from heldtospec.ratelimit.models import RateLimitConfig
 
         elapsed, _ = await self._elapsed(
             RateLimitConfig(enabled=True, max_concurrent=1)
@@ -154,7 +154,7 @@ class TestEnabledGatesTheWholeLimiter:
 
     @pytest.mark.asyncio
     async def test_disabled_does_not_throttle(self):
-        from lydite.ratelimit.models import RateLimitConfig
+        from heldtospec.ratelimit.models import RateLimitConfig
 
         elapsed, _ = await self._elapsed(
             RateLimitConfig(enabled=False, requests_per_second=20, burst_size=1)
@@ -163,7 +163,7 @@ class TestEnabledGatesTheWholeLimiter:
 
     @pytest.mark.asyncio
     async def test_enabled_still_throttles(self):
-        from lydite.ratelimit.models import RateLimitConfig
+        from heldtospec.ratelimit.models import RateLimitConfig
 
         elapsed, _ = await self._elapsed(
             RateLimitConfig(enabled=True, requests_per_second=20, burst_size=1)
@@ -173,7 +173,7 @@ class TestEnabledGatesTheWholeLimiter:
     @pytest.mark.asyncio
     async def test_requests_are_still_counted_when_disabled(self):
         """Counting is observability, not throttling."""
-        from lydite.ratelimit.models import RateLimitConfig
+        from heldtospec.ratelimit.models import RateLimitConfig
 
         _, bucket = await self._elapsed(
             RateLimitConfig(enabled=False, max_concurrent=1), calls=3, work=0.0
@@ -182,7 +182,7 @@ class TestEnabledGatesTheWholeLimiter:
 
     @pytest.mark.asyncio
     async def test_a_disabled_limiter_records_no_throttling(self):
-        from lydite.ratelimit.models import RateLimitConfig
+        from heldtospec.ratelimit.models import RateLimitConfig
 
         _, bucket = await self._elapsed(
             RateLimitConfig(enabled=False, requests_per_second=1, burst_size=1),

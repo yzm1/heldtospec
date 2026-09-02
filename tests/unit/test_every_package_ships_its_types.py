@@ -3,8 +3,8 @@
 Every distribution in this repository is annotated -- `disallow_untyped_defs`
 is on, and `mypy src/ packages/*/src/` passes over all 274 files. The core
 package ships `py.typed`, so a downstream `mypy` reads those annotations. The
-three extension packages did not, so `lydite_llm`, `lydite_ml` and
-`lydite_stats` arrived at a consumer as untyped modules: fully annotated
+three extension packages did not, so `heldtospec_llm`, `heldtospec_ml` and
+`heldtospec_stats` arrived at a consumer as untyped modules: fully annotated
 source, and a type checker told to ignore it.
 
 Nothing else had to change. Setuptools includes a `py.typed` sitting inside
@@ -58,7 +58,7 @@ def test_the_package_ships_a_py_typed_marker(distribution):
 
 def test_the_core_package_ships_one_too():
     """The one that was already right, so a refactor cannot quietly drop it."""
-    assert (REPO / "src" / "lydite" / "py.typed").is_file()
+    assert (REPO / "src" / "heldtospec" / "py.typed").is_file()
 
 
 @pytest.mark.parametrize("distribution", _distributions(), ids=lambda p: p.name)

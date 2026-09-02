@@ -5,7 +5,7 @@ configuration error, `2` for a data-loading error, and so on. Neither preview
 command follows it. Both return a flat `0` or `1`, so a missing data file --
 which a run reports as `2` -- comes back as `1` from `--plan`.
 
-Found by following the next steps `lydite init` prints. The generated config
+Found by following the next steps `heldtospec init` prints. The generated config
 warns that the placeholder path makes "a run exit 2", and step 3 tells the
 user to run `--plan`, which exits 1. Both statements are true and they read
 as a contradiction.
@@ -44,7 +44,7 @@ validate:
 
 def _exit_code(config: Path, *flags: str) -> int:
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config), *flags],
+        [sys.executable, "-m", "heldtospec", "-c", str(config), *flags],
         cwd=str(config.parent),
         capture_output=True,
         timeout=300,

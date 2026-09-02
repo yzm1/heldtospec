@@ -2,17 +2,17 @@
 
 `list_supported_extensions()` read the loader registry directly and ran
 discovery only for the data-source side. An extension registered through a
-`lydite.loaders` entry point was therefore missing until something else in the
+`heldtospec.loaders` entry point was therefore missing until something else in the
 process happened to call `get_loader`, which does discover:
 
     before any loader lookup: '.xyz' listed: False
     get_loader('.xyz') resolves: True
     after the lookup:  '.xyz' listed: True
 
-So the answer depended on call order, and `lydite plugins list` - the command a
+So the answer depended on call order, and `heldtospec plugins list` - the command a
 plugin author runs to check their work - reported the loader as absent when it
 had registered correctly. Found by generating a project with
-`lydite create-plugin`, installing it, and asking whether all three of its
+`heldtospec create-plugin`, installing it, and asking whether all three of its
 declared plugins were discovered. Two were.
 
 The entry point is registered directly here rather than by installing a
@@ -22,7 +22,7 @@ listing performs discovery rather than assuming somebody else already did.
 
 import pytest
 
-from lydite.ingest import loaders as loader_module
+from heldtospec.ingest import loaders as loader_module
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def a_loader_only_discovery_can_find(monkeypatch):
 
     class _FakeEntryPoint:
         name = ".xyz"
-        group = "lydite.loaders"
+        group = "heldtospec.loaders"
         value = "fictional.module:read_fictional"
         identity = "fictional-plugin==0.0.0"
 
@@ -52,7 +52,7 @@ def a_loader_only_discovery_can_find(monkeypatch):
         loader_module,
         "discover_entry_points",
         lambda group, **kwargs: (
-            [_FakeEntryPoint()] if group == "lydite.loaders" else []
+            [_FakeEntryPoint()] if group == "heldtospec.loaders" else []
         ),
     )
     monkeypatch.setattr(loader_module, "_PLUGINS_LOADED", False)
@@ -65,7 +65,7 @@ def a_loader_only_discovery_can_find(monkeypatch):
 def test_the_extension_is_listed_without_a_prior_lookup(
     a_loader_only_discovery_can_find,
 ):
-    from lydite.ingest import list_supported_extensions
+    from heldtospec.ingest import list_supported_extensions
 
     assert a_loader_only_discovery_can_find in list_supported_extensions()
 
@@ -89,7 +89,7 @@ def test_listing_performs_discovery(monkeypatch):
 def test_the_builtin_extensions_are_still_there():
     """Guard: a discovery call that raised or cleared the registry would make
     the assertions above pass on an empty list."""
-    from lydite.ingest import list_supported_extensions
+    from heldtospec.ingest import list_supported_extensions
 
     extensions = list_supported_extensions()
     assert {".csv", ".parquet", ".json"} <= set(extensions)

@@ -27,10 +27,10 @@ which is the failure mode that produced 411.
 
 import pytest
 
-import lydite
-from lydite.capabilities import MetricInputMode
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.registry import _REGISTRY, clear_registry, register
+import heldtospec
+from heldtospec.capabilities import MetricInputMode
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.registry import _REGISTRY, clear_registry, register
 
 # Every metric that consumes a whole slice. Adding a metric to the registry
 # fails the count assertion below; classify it here (or leave it COLUMN
@@ -90,7 +90,7 @@ REGISTERED_METRIC_COUNT = 83
 #: Derived from the package rather than written out, because a stale literal
 #: here would match nothing and quietly filter the entire registry away - and
 #: this package has been renamed once already.
-BUILTIN_PACKAGE = lydite.__name__
+BUILTIN_PACKAGE = heldtospec.__name__
 
 
 def _owning_package(metadata) -> str:
@@ -111,13 +111,13 @@ def _registry():
     here - the docstring said so while the helper returned everything
     `discover_and_load_all_metrics` could find. That made every assertion below
     depend on what happened to be pip-installed rather than on the code: when
-    `lydite-llm` and `lydite-ml` became editable installs in the dev container,
+    `heldtospec-llm` and `heldtospec-ml` became editable installs in the dev container,
     the count went 83 -> 86 and four tests failed without a metric being added.
 
-        lydite      83   <- the reviewed set
-        lydite_llm   2   reasoning_consistency_heuristic,
+        heldtospec      83   <- the reviewed set
+        heldtospec_llm   2   reasoning_consistency_heuristic,
                          reasoning_quality_assessment_llm
-        lydite_ml    1   linreg_r2
+        heldtospec_ml    1   linreg_r2
     """
     original_registry = dict(_REGISTRY)
     try:

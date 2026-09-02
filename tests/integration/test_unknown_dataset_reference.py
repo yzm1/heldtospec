@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from lydite.errors import ExitCode
+from heldtospec.errors import ExitCode
 
 
 def _run(tmp_path: Path, config: str) -> subprocess.CompletedProcess:
@@ -29,7 +29,7 @@ def _run(tmp_path: Path, config: str) -> subprocess.CompletedProcess:
     cfg = tmp_path / "c.yaml"
     cfg.write_text(config, encoding="utf-8")
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(cfg)],
+        [sys.executable, "-m", "heldtospec", "-c", str(cfg)],
         capture_output=True,
         text=True,
         cwd=tmp_path,
@@ -103,13 +103,13 @@ validate:
         encoding="utf-8",
     )
     validated = subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(cfg), validation_flag],
+        [sys.executable, "-m", "heldtospec", "-c", str(cfg), validation_flag],
         capture_output=True,
         text=True,
         cwd=tmp_path,
     )
     executed = subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(cfg)],
+        [sys.executable, "-m", "heldtospec", "-c", str(cfg)],
         capture_output=True,
         text=True,
         cwd=tmp_path,

@@ -5,8 +5,8 @@ import json
 import polars as pl
 import pytest
 
-from lydite.metric_result import MetricResult
-from lydite.output.processing import _serialize_value, results_to_dataframe
+from heldtospec.metric_result import MetricResult
+from heldtospec.output.processing import _serialize_value, results_to_dataframe
 
 
 class TestResultsToDataFrame:
@@ -315,10 +315,10 @@ class TestDetailsFromTheEvaluatorAreSerialised:
 
         details  Struct({'numeric_looking': Int64, 'checked': Int64, ...})
         polars.exceptions.ComputeError: CSV format does not support nested data
-        lydite.errors.ConfigError: Failed to write output: CSV format does not
+        heldtospec.errors.ConfigError: Failed to write output: CSV format does not
             support nested data
 
-    reproduced end to end with `lydite -c cfg --format csv` on a config using
+    reproduced end to end with `heldtospec -c cfg --format csv` on a config using
     `type_mismatch_check`. So the tested producer was correct and the live one
     was not - the same shape as Finding 289.
 
@@ -343,8 +343,8 @@ class TestDetailsFromTheEvaluatorAreSerialised:
         """Guard: pin the assumption these tests are built on. If the evaluator
         starts JSON-encoding details itself (IC-80), this says so rather than
         the tests below quietly becoming vacuous."""
-        from lydite.evaluator import _process_metric_result
-        from lydite.metric_result import MetricResult
+        from heldtospec.evaluator import _process_metric_result
+        from heldtospec.metric_result import MetricResult
 
         record = _process_metric_result(
             "type_mismatch_check",
@@ -354,7 +354,7 @@ class TestDetailsFromTheEvaluatorAreSerialised:
         assert isinstance(record["details"], dict)
 
     def test_a_details_dict_becomes_a_string_column(self):
-        from lydite.output.processing import results_to_dataframe
+        from heldtospec.output.processing import results_to_dataframe
 
         df = results_to_dataframe(
             [self._evaluator_style_record(details={"checked": 3, "dtype": "String"})]
@@ -363,7 +363,7 @@ class TestDetailsFromTheEvaluatorAreSerialised:
 
     def test_the_frame_can_be_written_as_csv(self):
         """The failure a user actually hit."""
-        from lydite.output.processing import results_to_dataframe
+        from heldtospec.output.processing import results_to_dataframe
 
         df = results_to_dataframe(
             [self._evaluator_style_record(details={"checked": 3, "dtype": "String"})]
@@ -375,7 +375,7 @@ class TestDetailsFromTheEvaluatorAreSerialised:
     def test_the_serialised_details_round_trip_as_json(self):
         import json
 
-        from lydite.output.processing import results_to_dataframe
+        from heldtospec.output.processing import results_to_dataframe
 
         original = {"numeric_looking": 2, "checked": 3, "dtype": "String"}
         df = results_to_dataframe([self._evaluator_style_record(details=original)])
@@ -385,7 +385,7 @@ class TestDetailsFromTheEvaluatorAreSerialised:
         """Mixed keys are the normal case - different metrics report different
         things. (This is also how my first probe misled me: with mixed keys
         Polars gave up on a Struct and inferred String, hiding the defect.)"""
-        from lydite.output.processing import results_to_dataframe
+        from heldtospec.output.processing import results_to_dataframe
 
         rows = [
             self._evaluator_style_record(details={"checked": 3}),
@@ -397,14 +397,14 @@ class TestDetailsFromTheEvaluatorAreSerialised:
 
     def test_an_error_string_is_untouched(self):
         """The case that must stay quiet - `error` is already a string."""
-        from lydite.output.processing import results_to_dataframe
+        from heldtospec.output.processing import results_to_dataframe
 
         df = results_to_dataframe([self._evaluator_style_record(error="boom")])
         assert df.schema["error"] == pl.String
         assert df["error"][0] == "boom"
 
     def test_a_scalar_metadata_field_is_untouched(self):
-        from lydite.output.processing import results_to_dataframe
+        from heldtospec.output.processing import results_to_dataframe
 
         row = self._evaluator_style_record(details={"a": 1})
         row["duration_ms"] = 2.5
@@ -415,7 +415,7 @@ class TestDetailsFromTheEvaluatorAreSerialised:
 
     def test_a_list_valued_metadata_field_is_serialised_too(self):
         """The guard is on any complex field, not a hardcoded `details`."""
-        from lydite.output.processing import results_to_dataframe
+        from heldtospec.output.processing import results_to_dataframe
 
         row = self._evaluator_style_record()
         row["columns_seen"] = ["a", "b"]
@@ -427,8 +427,8 @@ class TestDetailsFromTheEvaluatorAreSerialised:
         """The other producer must keep working identically."""
         import json
 
-        from lydite.metric_result import MetricResult
-        from lydite.output.processing import results_to_dataframe
+        from heldtospec.metric_result import MetricResult
+        from heldtospec.output.processing import results_to_dataframe
 
         df = results_to_dataframe(
             [

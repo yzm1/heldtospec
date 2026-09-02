@@ -23,7 +23,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from lydite.builder import interactive as builder
+from heldtospec.builder import interactive as builder
 
 
 def _answers(*values):
@@ -40,7 +40,7 @@ def _answers(*values):
 
 @pytest.fixture
 def config_file(tmp_path: Path) -> Path:
-    target = tmp_path / "lydite.yaml"
+    target = tmp_path / "heldtospec.yaml"
     target.write_text("data_sources: []\nanalysis_tasks: []\n")
     return target
 

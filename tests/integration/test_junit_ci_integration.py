@@ -1,6 +1,6 @@
 """Integration tests for JUnit XML output with CI systems.
 
-This module tests that JUnit XML output from Lydite validation is compatible
+This module tests that JUnit XML output from HeldToSpec validation is compatible
 with common CI systems like GitHub Actions, Jenkins, GitLab CI, etc.
 """
 
@@ -49,7 +49,7 @@ validate:
             [
                 sys.executable,
                 "-m",
-                "lydite",
+                "heldtospec",
                 "-c",
                 str(config_path),
                 "--format",
@@ -158,7 +158,7 @@ validate:
             [
                 sys.executable,
                 "-m",
-                "lydite",
+                "heldtospec",
                 "-c",
                 str(config_path),
                 "--format",
@@ -237,7 +237,7 @@ validate:
             [
                 sys.executable,
                 "-m",
-                "lydite",
+                "heldtospec",
                 "-c",
                 str(config_path),
                 "--format",
@@ -296,7 +296,7 @@ validate:
             [
                 sys.executable,
                 "-m",
-                "lydite",
+                "heldtospec",
                 "-c",
                 str(config_path),
                 "--format",
@@ -309,7 +309,7 @@ validate:
             cwd=tmpdir,
         )
         assert _run.returncode == 0, (
-            f"lydite failed (rc={_run.returncode}): {_run.stderr}"
+            f"heldtospec failed (rc={_run.returncode}): {_run.stderr}"
         )
 
         # Verify the XML is well-formed.
@@ -324,7 +324,7 @@ validate:
             ElementTree.parse(junit_path)
         except ElementTree.ParseError as error:
             raise AssertionError(
-                f"lydite wrote malformed JUnit XML to {junit_path}: {error}"
+                f"heldtospec wrote malformed JUnit XML to {junit_path}: {error}"
             ) from error
 
         # When libxml2 happens to be present, take the stricter reading too.
@@ -380,7 +380,7 @@ validate:
             [
                 sys.executable,
                 "-m",
-                "lydite",
+                "heldtospec",
                 "-c",
                 str(config_path),
                 "--format",

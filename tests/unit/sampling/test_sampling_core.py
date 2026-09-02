@@ -1,9 +1,9 @@
 import polars as pl
 import pytest
 
-from lydite.errors import ConfigError
-from lydite.sampling.models import SamplingConfig, SamplingStrategy
-from lydite.sampling.sampler import DataSampler
+from heldtospec.errors import ConfigError
+from heldtospec.sampling.models import SamplingConfig, SamplingStrategy
+from heldtospec.sampling.sampler import DataSampler
 
 
 @pytest.fixture
@@ -64,8 +64,8 @@ def test_lazy_random_sampling_never_underfills_small_samples():
 def test_lazy_random_sampling_preserves_colliding_internal_column_names():
     source = pl.DataFrame(
         {
-            "_lydite_sample_index": range(20),
-            "_lydite_sample_hash": range(20, 40),
+            "_heldtospec_sample_index": range(20),
+            "_heldtospec_sample_hash": range(20, 40),
         }
     ).lazy()
     sampled = DataSampler(
@@ -73,7 +73,7 @@ def test_lazy_random_sampling_preserves_colliding_internal_column_names():
     ).sample(source)
     result = sampled.collect()
     assert result.height == 5
-    assert result.columns == ["_lydite_sample_index", "_lydite_sample_hash"]
+    assert result.columns == ["_heldtospec_sample_index", "_heldtospec_sample_hash"]
 
 
 def test_random_sampling_determinism(sample_lf):
@@ -199,8 +199,8 @@ class TestAutoSelection:
         return pl.DataFrame({"id": list(range(20))})
 
     def _take(self, strategy, **config):
-        from lydite.sampling.models import SamplingConfig
-        from lydite.sampling.sampler import DataSampler
+        from heldtospec.sampling.models import SamplingConfig
+        from heldtospec.sampling.sampler import DataSampler
 
         return (
             DataSampler(SamplingConfig(strategy=strategy, size=5, seed=7, **config))
@@ -209,7 +209,7 @@ class TestAutoSelection:
         )
 
     def test_auto_without_stratification_uses_random(self):
-        from lydite.sampling.models import SamplingStrategy
+        from heldtospec.sampling.models import SamplingStrategy
 
         assert self._take(SamplingStrategy.AUTO) == self._take(SamplingStrategy.RANDOM)
         assert self._take(SamplingStrategy.AUTO) != self._take(SamplingStrategy.HEAD)
@@ -217,8 +217,8 @@ class TestAutoSelection:
     def test_auto_with_stratification_uses_stratified(self):
         import polars as pl
 
-        from lydite.sampling.models import SamplingConfig, SamplingStrategy
-        from lydite.sampling.sampler import DataSampler
+        from heldtospec.sampling.models import SamplingConfig, SamplingStrategy
+        from heldtospec.sampling.sampler import DataSampler
 
         frame = pl.DataFrame({"id": range(20), "group": ["a"] * 12 + ["b"] * 8})
         auto = DataSampler(
@@ -245,14 +245,14 @@ class TestAutoSelection:
         ]
 
     def test_resolution_is_observable(self, caplog):
-        from lydite.sampling.models import SamplingStrategy
+        from heldtospec.sampling.models import SamplingStrategy
 
         with caplog.at_level("INFO"):
             self._take(SamplingStrategy.AUTO)
         assert "Resolved sampling strategy 'auto' to 'random'" in caplog.text
 
     def test_explicit_strategy_needs_no_resolution(self, caplog):
-        from lydite.sampling.models import SamplingStrategy
+        from heldtospec.sampling.models import SamplingStrategy
 
         with caplog.at_level("INFO"):
             self._take(SamplingStrategy.HEAD)
@@ -273,8 +273,8 @@ class TestSeedNoneMeansRandomOnBothPaths:
     def _distinct(strategy, seed, lazy, runs=4, **kw):
         import polars as pl
 
-        from lydite.sampling.models import SamplingConfig
-        from lydite.sampling.sampler import DataSampler
+        from heldtospec.sampling.models import SamplingConfig
+        from heldtospec.sampling.sampler import DataSampler
 
         df = pl.DataFrame({"id": list(range(20)), "g": ["a"] * 10 + ["b"] * 10})
         seen = set()
@@ -288,17 +288,17 @@ class TestSeedNoneMeansRandomOnBothPaths:
         return len(seen)
 
     def test_random_lazy_with_no_seed_is_random(self):
-        from lydite.sampling.models import SamplingStrategy
+        from heldtospec.sampling.models import SamplingStrategy
 
         assert self._distinct(SamplingStrategy.RANDOM, None, lazy=True) > 1
 
     def test_random_eager_with_no_seed_is_random(self):
-        from lydite.sampling.models import SamplingStrategy
+        from heldtospec.sampling.models import SamplingStrategy
 
         assert self._distinct(SamplingStrategy.RANDOM, None, lazy=False) > 1
 
     def test_stratified_with_no_seed_is_random(self):
-        from lydite.sampling.models import SamplingStrategy
+        from heldtospec.sampling.models import SamplingStrategy
 
         assert (
             self._distinct(
@@ -309,17 +309,17 @@ class TestSeedNoneMeansRandomOnBothPaths:
 
     def test_random_lazy_with_a_seed_still_reproduces(self):
         """The guard: making seed=None random must not break seeded runs."""
-        from lydite.sampling.models import SamplingStrategy
+        from heldtospec.sampling.models import SamplingStrategy
 
         assert self._distinct(SamplingStrategy.RANDOM, 7, lazy=True) == 1
 
     def test_random_eager_with_a_seed_still_reproduces(self):
-        from lydite.sampling.models import SamplingStrategy
+        from heldtospec.sampling.models import SamplingStrategy
 
         assert self._distinct(SamplingStrategy.RANDOM, 7, lazy=False) == 1
 
     def test_stratified_with_a_seed_still_reproduces(self):
-        from lydite.sampling.models import SamplingStrategy
+        from heldtospec.sampling.models import SamplingStrategy
 
         assert (
             self._distinct(SamplingStrategy.STRATIFIED, 7, lazy=False, stratify_col="g")
@@ -328,7 +328,7 @@ class TestSeedNoneMeansRandomOnBothPaths:
 
     def test_the_default_seed_reproduces(self):
         """`seed` defaults to 42, so the common case is deterministic."""
-        from lydite.sampling.models import SamplingConfig, SamplingStrategy
+        from heldtospec.sampling.models import SamplingConfig, SamplingStrategy
 
         assert SamplingConfig().seed == 42
         assert self._distinct(SamplingStrategy.RANDOM, 42, lazy=True) == 1

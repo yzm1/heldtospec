@@ -81,7 +81,7 @@ def test_the_check_actually_recognises_one(tmp_path):
     """A guard that cannot fire is worse than none, so this shows it fires."""
     offending = tmp_path / "test_probe.py"
     offending.write_text(
-        "from lydite import register\n\n\n@register\ndef leaky(lf):\n    return 1\n"
+        "from heldtospec import register\n\n\n@register\ndef leaky(lf):\n    return 1\n"
     )
     assert _module_level_registrations(offending) == ["leaky (@register)"]
 
@@ -97,5 +97,5 @@ def test_the_check_actually_recognises_one(tmp_path):
 )
 def test_the_check_does_not_fire_on_what_is_fine(tmp_path, body):
     path = tmp_path / "test_ok.py"
-    path.write_text("from lydite import register\n\n\n" + body)
+    path.write_text("from heldtospec import register\n\n\n" + body)
     assert _module_level_registrations(path) == []

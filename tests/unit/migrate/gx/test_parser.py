@@ -5,7 +5,7 @@ import tempfile
 
 import pytest
 
-from lydite.migrate.gx.parser import GXParser, GXParserError, GXSuite
+from heldtospec.migrate.gx.parser import GXParser, GXParserError, GXSuite
 
 
 class TestGXParser:
@@ -93,7 +93,7 @@ class TestSkippedExpectationsAreNotForgotten:
     """
 
     def _suite(self, tmp_path, data):
-        from lydite.migrate.gx.parser import GXParser
+        from heldtospec.migrate.gx.parser import GXParser
 
         path = tmp_path / "suite.json"
         path.write_text(json.dumps(data), encoding="utf-8")
@@ -116,7 +116,7 @@ class TestSkippedExpectationsAreNotForgotten:
         assert all("expectation_type" in reason for reason in suite.skipped)
 
     def test_each_one_is_warned_about_and_located(self, caplog):
-        from lydite.migrate.gx.parser import GXParser
+        from heldtospec.migrate.gx.parser import GXParser
 
         with caplog.at_level(logging.WARNING):
             GXParser().parse_dict(
@@ -135,7 +135,7 @@ class TestSkippedExpectationsAreNotForgotten:
 
     def test_the_success_rate_counts_them(self, tmp_path):
         """The denominator, end to end through the generator."""
-        from lydite.migrate.gx.generator import generate_config
+        from heldtospec.migrate.gx.generator import generate_config
 
         suite = self._suite(
             tmp_path,
@@ -160,7 +160,7 @@ class TestSkippedExpectationsAreNotForgotten:
 
     def test_a_clean_suite_records_nothing(self):
         """The case that must stay quiet."""
-        from lydite.migrate.gx.parser import GXParser
+        from heldtospec.migrate.gx.parser import GXParser
 
         suite = GXParser().parse_dict(
             {
@@ -176,7 +176,7 @@ class TestHostileInputRaisesTheDocumentedError:
     """The docstring promised GXParserError. Seven of ten hostile shapes raised
     TypeError or AttributeError instead, and the CLI relayed them verbatim::
 
-        ERROR [lydite.cli.migrate] GX Migration failed: 'str' object has no attribute 'get'
+        ERROR [heldtospec.cli.migrate] GX Migration failed: 'str' object has no attribute 'get'
     """
 
     @pytest.mark.parametrize(
@@ -185,13 +185,13 @@ class TestHostileInputRaisesTheDocumentedError:
         ids=["string", "list", "int", "expectations-string", "expectations-dict"],
     )
     def test_it_raises_gx_parser_error(self, data):
-        from lydite.migrate.gx.parser import GXParser, GXParserError
+        from heldtospec.migrate.gx.parser import GXParser, GXParserError
 
         with pytest.raises(GXParserError):
             GXParser().parse_dict(data)
 
     def test_the_message_names_the_file_not_a_python_type_error(self, tmp_path):
-        from lydite.migrate.gx.parser import GXParser, GXParserError
+        from heldtospec.migrate.gx.parser import GXParser, GXParserError
 
         path = tmp_path / "suite.json"
         path.write_text(json.dumps({"expectations": "oops"}), encoding="utf-8")
@@ -204,7 +204,7 @@ class TestHostileInputRaisesTheDocumentedError:
 
     def test_a_null_expectations_list_is_treated_as_empty(self):
         """Absent and explicitly-null mean the same thing here."""
-        from lydite.migrate.gx.parser import GXParser
+        from heldtospec.migrate.gx.parser import GXParser
 
         assert GXParser().parse_dict({"expectations": None}).expectations == []
         assert GXParser().parse_dict({}).expectations == []
@@ -212,7 +212,7 @@ class TestHostileInputRaisesTheDocumentedError:
 
 class TestTheSuiteNameFallbackIsVisible:
     def test_a_missing_name_warns(self, caplog):
-        from lydite.migrate.gx.parser import GXParser
+        from heldtospec.migrate.gx.parser import GXParser
 
         with caplog.at_level(logging.WARNING):
             suite = GXParser().parse_dict({"expectations": []})
@@ -220,7 +220,7 @@ class TestTheSuiteNameFallbackIsVisible:
         assert any("expectation_suite_name" in r.getMessage() for r in caplog.records)
 
     def test_a_named_suite_is_quiet(self, caplog):
-        from lydite.migrate.gx.parser import GXParser
+        from heldtospec.migrate.gx.parser import GXParser
 
         with caplog.at_level(logging.WARNING):
             suite = GXParser().parse_dict(

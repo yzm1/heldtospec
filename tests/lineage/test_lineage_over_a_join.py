@@ -18,10 +18,10 @@ import textwrap
 
 import pytest
 
-from lydite.cli.config_loader import load_configs_from_paths
-from lydite.lineage.analyzer import ImpactAnalyzer
-from lydite.lineage.builder import LineageBuilder
-from lydite.lineage.models import NodeType
+from heldtospec.cli.config_loader import load_configs_from_paths
+from heldtospec.lineage.analyzer import ImpactAnalyzer
+from heldtospec.lineage.builder import LineageBuilder
+from heldtospec.lineage.models import NodeType
 
 
 @pytest.fixture

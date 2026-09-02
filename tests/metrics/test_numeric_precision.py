@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from lydite.metrics.validity_checks import numeric_precision
+from heldtospec.metrics.validity_checks import numeric_precision
 
 
 def test_numeric_precision_basic():

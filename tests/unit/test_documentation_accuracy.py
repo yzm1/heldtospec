@@ -16,10 +16,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from lydite.cli.parser import create_parser
-from lydite.config import RootConfig
-from lydite.errors import ConfigError
-from lydite.scopes import get_scope
+from heldtospec.cli.parser import create_parser
+from heldtospec.config import RootConfig
+from heldtospec.errors import ConfigError
+from heldtospec.scopes import get_scope
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -47,10 +47,10 @@ def _accepted_adr_files() -> list[Path]:
 
 def _metric_input_shape_failures(config: RootConfig, label: str) -> list[str]:
     """Return documented metric/scope pairings the planner would reject."""
-    import lydite.metrics  # noqa: F401
-    from lydite.capabilities import MetricInputMode, ScopeCapability
-    from lydite.config.utils import parse_metric_spec
-    from lydite.registry import get_all_metadata
+    import heldtospec.metrics  # noqa: F401
+    from heldtospec.capabilities import MetricInputMode, ScopeCapability
+    from heldtospec.config.utils import parse_metric_spec
+    from heldtospec.registry import get_all_metadata
 
     metadata = get_all_metadata()
     failures = []
@@ -106,9 +106,9 @@ def test_documented_metric_inventory_matches_core_registry() -> None:
     """The quick-reference table must track every registered core name."""
     code = """
 import json
-import lydite.metrics
-from lydite.registry import get_all_metadata
-print('__LYDITE_METRICS__' + json.dumps(sorted(get_all_metadata())))
+import heldtospec.metrics
+from heldtospec.registry import get_all_metadata
+print('__HELDTOSPEC_METRICS__' + json.dumps(sorted(get_all_metadata())))
 """
     completed = subprocess.run(
         [sys.executable, "-c", code],
@@ -118,9 +118,9 @@ print('__LYDITE_METRICS__' + json.dumps(sorted(get_all_metadata())))
         text=True,
     )
     payload = next(
-        line.removeprefix("__LYDITE_METRICS__")
+        line.removeprefix("__HELDTOSPEC_METRICS__")
         for line in completed.stdout.splitlines()
-        if line.startswith("__LYDITE_METRICS__")
+        if line.startswith("__HELDTOSPEC_METRICS__")
     )
     registered = set(json.loads(payload))
 
@@ -136,9 +136,9 @@ def test_documented_metric_input_shapes_match_core_registry() -> None:
     """The dispatch guide must track every non-default metric input shape."""
     code = """
 import json
-import lydite.metrics
-from lydite.registry import get_all_metadata
-print('__LYDITE_INPUTS__' + json.dumps({
+import heldtospec.metrics
+from heldtospec.registry import get_all_metadata
+print('__HELDTOSPEC_INPUTS__' + json.dumps({
     name: item.input_mode.value for name, item in get_all_metadata().items()
 }))
 """
@@ -150,9 +150,9 @@ print('__LYDITE_INPUTS__' + json.dumps({
         text=True,
     )
     payload = next(
-        line.removeprefix("__LYDITE_INPUTS__")
+        line.removeprefix("__HELDTOSPEC_INPUTS__")
         for line in completed.stdout.splitlines()
-        if line.startswith("__LYDITE_INPUTS__")
+        if line.startswith("__HELDTOSPEC_INPUTS__")
     )
     input_modes = json.loads(payload)
 
@@ -236,7 +236,7 @@ def test_cli_reference_documents_exactly_the_exit_codes_that_exist() -> None:
     Three independent sources, compared pairwise - the enum, the table, and the
     source that actually returns the values.
     """
-    from lydite.errors import ExitCode
+    from heldtospec.errors import ExitCode
 
     text = (REPO_ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
     section = text.split("\n## Exit Codes\n", 1)[1]
@@ -250,11 +250,11 @@ def test_cli_reference_documents_exactly_the_exit_codes_that_exist() -> None:
 def test_every_documented_exit_code_is_actually_produced() -> None:
     """A code nothing returns is dead documentation. Read from the source rather
     than asserted from a list, so a member that stops being used fails here."""
-    from lydite.errors import ExitCode
+    from heldtospec.errors import ExitCode
 
     sources = "\n".join(
         path.read_text(encoding="utf-8")
-        for path in (REPO_ROOT / "src" / "lydite").rglob("*.py")
+        for path in (REPO_ROOT / "src" / "heldtospec").rglob("*.py")
         if path.name != "errors.py"
     )
     unused = sorted(
@@ -270,7 +270,7 @@ def test_cli_reference_representative_commands_parse() -> None:
         0
     ]
     commands = re.findall(
-        r"^\| `[^`]+` \|.*?\| `lydite ([^`]+)` \|$", section, re.MULTILINE
+        r"^\| `[^`]+` \|.*?\| `heldtospec ([^`]+)` \|$", section, re.MULTILINE
     )
     assert len(commands) == 13
 
@@ -290,14 +290,14 @@ def test_current_documentation_commands_parse_with_the_real_cli() -> None:
             path.read_text(encoding="utf-8").splitlines(), start=1
         ):
             command = raw_line.strip().removeprefix("$ ").strip()
-            if not command.startswith("lydite "):
+            if not command.startswith("heldtospec "):
                 continue
             if command.endswith("\\") or "<Tab>" in command:
                 continue
             if re.search(r"\[(?:command|options?)\]", command, flags=re.IGNORECASE):
                 continue
 
-            # Parse the Lydite invocation, not a following shell pipeline or
+            # Parse the HeldToSpec invocation, not a following shell pipeline or
             # redirection. shlex's comment handling also removes explanatory
             # comments from README command examples without damaging quotes.
             command = re.split(r"\s(?:\||>{1,2})\s", command, maxsplit=1)[0]
@@ -400,7 +400,7 @@ def test_every_config_field_is_mentioned_in_the_reference() -> None:
     rather than explaining the option. What it will not tolerate is a field
     the reference never mentions at all.
     """
-    from lydite.config.models import AnalysisTask, DatabaseSource, FileSource
+    from heldtospec.config.models import AnalysisTask, DatabaseSource, FileSource
 
     text = (REPO_ROOT / "docs" / "CONFIG_REFERENCE.md").read_text(encoding="utf-8")
 
@@ -523,7 +523,7 @@ def test_getting_started_walkthrough_matches_runtime(tmp_path: Path) -> None:
     (tmp_path / "config.yaml").write_text(yaml_match.group(1), encoding="utf-8")
 
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", "config.yaml", "--format", "json"],
+        [sys.executable, "-m", "heldtospec", "-c", "config.yaml", "--format", "json"],
         cwd=tmp_path,
         check=True,
         capture_output=True,
@@ -558,7 +558,7 @@ def test_readme_quickstart_runs_from_a_fresh_source_checkout(tmp_path: Path) -> 
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "-c",
             str(config_path),
             "--format",
@@ -627,13 +627,13 @@ def test_custom_data_source_interface_example_executes() -> None:
     assert completed.returncode == 0, completed.stdout + completed.stderr
 
 
-def test_documented_lydite_imports_resolve() -> None:
-    """Every Lydite name imported by a current Python example must exist."""
+def test_documented_heldtospec_imports_resolve() -> None:
+    """Every HeldToSpec name imported by a current Python example must exist."""
     failures = []
     pattern = re.compile(r"```(?:python|py)\n(.*?)```", flags=re.DOTALL)
 
     def is_core_import(name: str) -> bool:
-        return name == "lydite" or name.startswith("lydite.")
+        return name == "heldtospec" or name.startswith("heldtospec.")
 
     for path in _current_markdown_files():
         for index, match in enumerate(
@@ -677,7 +677,7 @@ def test_environment_reference_covers_direct_runtime_reads() -> None:
     """Environment variables read by shipped code must appear in the reference."""
     pattern = re.compile(r"os\.(?:getenv|environ\.get)\(\s*[\"']([A-Z][A-Z0-9_]+)[\"']")
     runtime_variables = set()
-    for path in sorted((REPO_ROOT / "src" / "lydite").rglob("*.py")):
+    for path in sorted((REPO_ROOT / "src" / "heldtospec").rglob("*.py")):
         runtime_variables.update(pattern.findall(path.read_text(encoding="utf-8")))
 
     text = (REPO_ROOT / "docs" / "ENV_REFERENCE.md").read_text(encoding="utf-8")
@@ -689,7 +689,7 @@ def test_library_usage_result_attribute_table_matches_the_object() -> None:
     """Do not present serialized-only fields as ValidationResult attributes."""
     import dataclasses
 
-    from lydite.api import ValidationResult
+    from heldtospec.api import ValidationResult
 
     text = (REPO_ROOT / "docs" / "LIBRARY_USAGE.md").read_text(encoding="utf-8")
     section = text.split("`ValidationResult` has these public attributes:", 1)[1].split(
@@ -708,7 +708,7 @@ def test_library_usage_result_attribute_table_matches_the_object() -> None:
 
 
 def test_checked_in_json_schema_matches_root_config() -> None:
-    schema_path = REPO_ROOT / "docs" / "lydite-config-schema.json"
+    schema_path = REPO_ROOT / "docs" / "heldtospec-config-schema.json"
     checked_in = json.loads(schema_path.read_text(encoding="utf-8"))
     expected = RootConfig.model_json_schema(by_alias=True, mode="serialization")
     assert checked_in == expected
@@ -786,7 +786,7 @@ def test_current_documentation_python_examples_are_syntactically_valid() -> None
 def test_output_plugin_adr_lists_every_builtin_output() -> None:
     source_names = set()
     decorator = re.compile(r'@register_output\(["\']([^"\']+)["\']\)')
-    for path in (REPO_ROOT / "src" / "lydite" / "output").glob("*.py"):
+    for path in (REPO_ROOT / "src" / "heldtospec" / "output").glob("*.py"):
         source_names.update(decorator.findall(path.read_text(encoding="utf-8")))
 
     text = (REPO_ROOT / "docs" / "ADR" / "0020-output-target-plugins.md").read_text(
@@ -798,7 +798,7 @@ def test_output_plugin_adr_lists_every_builtin_output() -> None:
 
 
 def test_config_reference_lists_every_supported_file_extension() -> None:
-    from lydite.ingest import list_supported_extensions
+    from heldtospec.ingest import list_supported_extensions
 
     text = (REPO_ROOT / "docs" / "CONFIG_REFERENCE.md").read_text(encoding="utf-8")
     missing = [
@@ -811,13 +811,13 @@ def test_config_reference_lists_every_supported_file_extension() -> None:
 
 def test_current_docs_do_not_use_retired_cli_spellings() -> None:
     retired = re.compile(
-        r"\blydite\s+(?:run|validate|build)\b"
-        r"|\blydite(?:\s+-v{1,3})\s+run\b"
-        r"|\bpython\s+-m\s+lydite\.cli(?:\.main)?\b"
-        r"|\blydite\s+config\s+migrate\b"
-        r"|\blydite\s+migrate\s+from-gx\b"
-        r"|\blydite\s+dbt\s+export\b"
-        r"|^\s*lydite\s+plugins(?:\s+--[^\s]+)?\s*$"
+        r"\bheldtospec\s+(?:run|validate|build)\b"
+        r"|\bheldtospec(?:\s+-v{1,3})\s+run\b"
+        r"|\bpython\s+-m\s+heldtospec\.cli(?:\.main)?\b"
+        r"|\bheldtospec\s+config\s+migrate\b"
+        r"|\bheldtospec\s+migrate\s+from-gx\b"
+        r"|\bheldtospec\s+dbt\s+export\b"
+        r"|^\s*heldtospec\s+plugins(?:\s+--[^\s]+)?\s*$"
         r"|--validate-only\b",
         flags=re.MULTILINE,
     )
@@ -870,10 +870,10 @@ def test_current_relative_markdown_links_resolve() -> None:
 
 def test_current_docs_do_not_advertise_removed_configuration_hooks() -> None:
     retired = re.compile(
-        r"\bLYDITE_(?:METRIC_PATH|STREAMING)\b"
+        r"\bHELDTOSPEC_(?:METRIC_PATH|STREAMING)\b"
         r"|\bdata_view_strategy\b"
         r"|\b(?:gcs|az)://"
-        r"|\bpip install [\"']?lydite(?:\[|\s|[\"'])"
+        r"|\bpip install [\"']?heldtospec(?:\[|\s|[\"'])"
     )
     matches = []
     for path in _current_markdown_files():

@@ -1,6 +1,6 @@
 # End-to-End Tests
 
-This directory contains end-to-end (E2E) tests that verify the complete Lydite pipeline from start to finish.
+This directory contains end-to-end (E2E) tests that verify the complete HeldToSpec pipeline from start to finish.
 
 ## Purpose
 
@@ -13,7 +13,7 @@ E2E tests simulate real-world usage scenarios by:
 ## Test Structure
 
 E2E tests should:
-- Use subprocess to invoke `python -m lydite.cli` with real arguments
+- Use subprocess to invoke `python -m heldtospec.cli` with real arguments
 - Create temporary config files and test data
 - Verify exit codes, stdout/stderr output, and generated files
 - Test error handling with invalid inputs
@@ -38,7 +38,7 @@ pytest tests/e2e/ -v
 pytest tests/e2e/test_cli_basic_flow.py -v
 
 # Run with coverage
-pytest tests/e2e/ --cov=lydite --cov-report=term-missing
+pytest tests/e2e/ --cov=heldtospec --cov-report=term-missing
 ```
 
 ## Notes

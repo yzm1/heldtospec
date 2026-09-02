@@ -12,7 +12,7 @@ sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../src"))
 )
 
-from lydite.metrics.network.source_validation import (
+from heldtospec.metrics.network.source_validation import (
     ResearchSourceHallucinationProxy,
     ResearchSourceUrlValidity,
 )
@@ -139,11 +139,11 @@ def test_research_source_hallucination_proxy_placeholder():
 
 
 class TestTheMetricDoesNotTouchTheNetworkByDefault:
-    """It is the only metric in lydite that opens a connection, and the
+    """It is the only metric in heldtospec that opens a connection, and the
     addresses come out of the file being validated.
 
     A run over an untrusted file could be pointed at anything reachable from
-    wherever lydite happens to be running - a cloud instance-metadata endpoint,
+    wherever heldtospec happens to be running - a cloud instance-metadata endpoint,
     an internal admin service - and `allow_redirects=True` meant one public URL
     could forward the request somewhere private. It was also unbounded and
     sequential: 10,000 rows at the five-second timeout is over thirteen hours.
@@ -292,23 +292,23 @@ class TestTheMetricDoesNotTouchTheNetworkByDefault:
 
 class TestTheMetricNamesAreConventional:
     def test_the_snake_case_name_is_registered(self):
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import get_all_metrics
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         assert "research_source_url_validity" in get_all_metrics()
 
     def test_the_old_camel_case_name_still_resolves(self):
         """Removing it outright would be a silent break for existing configs."""
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import get_all_metrics
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         assert "ResearchSourceUrlValidity" in get_all_metrics()
 
     def test_the_deprecated_name_behaves_the_same(self):
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import get_all_metrics
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         frame = pl.LazyFrame({"sources": ["not-a-url"]})
@@ -324,8 +324,8 @@ class TestTheHallucinationProxyDoesNotClaimAnLlm:
     a length check and four substrings."""
 
     def test_the_registered_description_does_not_promise_an_llm(self):
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import get_metric_metadata
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         description = get_metric_metadata(

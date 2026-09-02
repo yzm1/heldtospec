@@ -3,7 +3,7 @@ import time
 import polars as pl
 import pytest
 
-from lydite.scopes.helpers import vertical_iter
+from heldtospec.scopes.helpers import vertical_iter
 
 # ScopeSpec doesn't exist, vertical_iter takes args directly
 

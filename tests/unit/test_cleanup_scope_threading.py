@@ -17,7 +17,7 @@ import time
 
 import pytest
 
-from lydite.resources import cleanup_registry
+from heldtospec.resources import cleanup_registry
 
 
 @pytest.fixture(autouse=True)

@@ -47,7 +47,7 @@ def documented_workspace(tmp_path, monkeypatch):
     ).write_csv(tmp_path / "data" / "customers.csv")
 
     pl.DataFrame({"amount": [1.0, 2.0, 3.0]}).write_parquet(tmp_path / "data.parquet")
-    (tmp_path / "lydite.yaml").write_text(
+    (tmp_path / "heldtospec.yaml").write_text(
         "sources: [{name: s, files: [{alias: a, path: data.parquet}]}]\n"
         "validate:\n"
         "  - {name: t, dataset: s, scope: each_column, checks: [column_mean]}\n",
@@ -82,9 +82,9 @@ def test_every_example_runs(documented_workspace):
 def test_the_documented_violation_keys_are_real(documented_workspace):
     """Finding 447 added `message` to the documented keys. The document names
     them in prose, so this checks the object rather than trusting the text."""
-    import lydite
+    import heldtospec
 
-    result = lydite.validate("lydite.yaml")
+    result = heldtospec.validate("heldtospec.yaml")
     documented = {"metric", "column", "value", "threshold_type", "threshold", "message"}
     text = DOCUMENT.read_text(encoding="utf-8")
     for key in documented:
@@ -96,8 +96,8 @@ def test_the_documented_violation_keys_are_real(documented_workspace):
 def test_the_documented_envelope_fields_are_real(documented_workspace):
     """Every field the document names as part of the serialized envelope has to
     exist in one."""
-    import lydite
+    import heldtospec
 
-    envelope = lydite.validate("lydite.yaml").to_dict()
+    envelope = heldtospec.validate("heldtospec.yaml").to_dict()
     for field in ("schema_version", "records", "validation_status", "metadata"):
         assert field in envelope, f"{field} is documented but absent from to_dict()"

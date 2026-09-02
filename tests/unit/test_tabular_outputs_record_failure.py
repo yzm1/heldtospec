@@ -20,9 +20,9 @@ from contextlib import suppress
 import polars as pl
 import pytest
 
-from lydite.api import ValidationResult
-from lydite.errors import ExitCode
-from lydite.output.processing import results_with_status
+from heldtospec.api import ValidationResult
+from heldtospec.errors import ExitCode
+from heldtospec.output.processing import results_with_status
 
 FRAME = pl.DataFrame(
     {
@@ -132,7 +132,7 @@ def test_every_tabular_writer_asks_for_the_labelled_frame(target, monkeypatch):
     Named individually because a writer added later that reaches for
     `result.results` directly would reintroduce exactly this defect.
     """
-    import lydite.output.plugins as plugins
+    import heldtospec.output.plugins as plugins
 
     seen = []
 
@@ -141,7 +141,7 @@ def test_every_tabular_writer_asks_for_the_labelled_frame(target, monkeypatch):
         return results_with_status(result)
 
     monkeypatch.setattr(plugins, "results_with_status", spy)
-    from lydite.output import output_registry
+    from heldtospec.output import output_registry
 
     writer_cls = output_registry.get(target)
     assert writer_cls is not None, f"{target} is not registered"
@@ -157,13 +157,13 @@ def test_the_console_table_is_left_plain(target, monkeypatch):
     If `stdout` is ever routed through the helper, this fails and the choice
     gets made again on purpose.
     """
-    import lydite.output.plugins as plugins
+    import heldtospec.output.plugins as plugins
 
     seen = []
     monkeypatch.setattr(
         plugins, "results_with_status", lambda result: seen.append(target)
     )
-    from lydite.output import output_registry
+    from heldtospec.output import output_registry
 
     writer_cls = output_registry.get(target)
     with suppress(Exception):

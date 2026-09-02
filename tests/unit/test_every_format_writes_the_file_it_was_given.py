@@ -1,7 +1,7 @@
 """`--out` is documented as an output file path. All seven formats must use it.
 
 Six did. `--format table` - the default - printed to the terminal, wrote
-nothing, and exited 0, so `lydite -c c.yaml --out report.txt` produced a green
+nothing, and exited 0, so `heldtospec -c c.yaml --out report.txt` produced a green
 build and no artifact. `cli/output.py` was passing the path to the plugin all
 along; the plugin dropped it.
 
@@ -36,7 +36,7 @@ def workspace(tmp_path):
 
 def _run(workspace, *extra: str):
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", "c.yaml", *extra],
+        [sys.executable, "-m", "heldtospec", "-c", "c.yaml", *extra],
         cwd=workspace,
         capture_output=True,
         text=True,

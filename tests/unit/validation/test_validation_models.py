@@ -1,7 +1,7 @@
 from dataclasses import asdict
 from datetime import datetime
 
-from lydite.validation import (
+from heldtospec.validation import (
     ConfigValidationReport,
     MetricValidationResult,
     ValidationErrorCode,

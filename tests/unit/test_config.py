@@ -2,7 +2,7 @@
 import pytest
 import yaml
 
-from lydite.config import (
+from heldtospec.config import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,

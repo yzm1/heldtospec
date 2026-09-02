@@ -20,8 +20,8 @@ the f-string directly, so the test fails if the loop stops reaching the line.
 
 import pytest
 
-from lydite.builder import interactive
-from lydite.config import RootConfig
+from heldtospec.builder import interactive
+from heldtospec.config import RootConfig
 
 
 class _Scripted:
@@ -128,7 +128,7 @@ def test_empty_config_lists_cleanly(scripted):
 
 def test_referenced_attributes_exist_on_the_model():
     """Guards the whole class of defect, not just the two names fixed."""
-    from lydite.config import AnalysisTask, DataSourceDefinition
+    from heldtospec.config import AnalysisTask, DataSourceDefinition
 
     for field in ("name", "data_source_name", "scope"):
         assert field in AnalysisTask.model_fields, f"AnalysisTask lost {field!r}"

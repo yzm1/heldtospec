@@ -14,10 +14,10 @@ One list now, in `ingest/cache.py`, so the two sides cannot drift apart again.
 import polars as pl
 import pytest
 
-from lydite.config import FileSource
-from lydite.ingest import clear_file_cache, load_source
-from lydite.ingest.cache import SCHEMA_CACHED_EXTENSIONS
-from lydite.schema_cache import SCHEMA_CACHE
+from heldtospec.config import FileSource
+from heldtospec.ingest import clear_file_cache, load_source
+from heldtospec.ingest.cache import SCHEMA_CACHED_EXTENSIONS
+from heldtospec.schema_cache import SCHEMA_CACHE
 
 FRAME = pl.DataFrame({"id": [1, 2, 3], "name": ["a", "b", "c"], "qty": [7, 8, 9]})
 
@@ -32,7 +32,7 @@ WRITERS = {
 
 @pytest.fixture
 def private_cache(tmp_path, monkeypatch):
-    """Never touch the developer's real ~/.cache/lydite/schemas."""
+    """Never touch the developer's real ~/.cache/heldtospec/schemas."""
     monkeypatch.setattr(SCHEMA_CACHE, "cache_dir", tmp_path / "schemas")
     SCHEMA_CACHE.cache_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(SCHEMA_CACHE, "enabled", True)

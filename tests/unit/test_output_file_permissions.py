@@ -22,10 +22,10 @@ import stat
 import polars as pl
 import pytest
 
-from lydite.api import ValidationResult
-from lydite.errors import ConfigError
-from lydite.output import output_registry
-from lydite.output.base import resolve_file_mode
+from heldtospec.api import ValidationResult
+from heldtospec.errors import ConfigError
+from heldtospec.output import output_registry
+from heldtospec.output.base import resolve_file_mode
 
 #: Outputs that do not write a local file: they post somewhere, or print.
 NON_FILE_OUTPUTS = {"email", "slack", "teams", "webhook", "s3"}

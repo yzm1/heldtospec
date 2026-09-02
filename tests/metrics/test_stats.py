@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from lydite.metrics.stats import (
+from heldtospec.metrics.stats import (
     column_entropy,
     column_kurtosis,
     column_skewness,
@@ -183,7 +183,7 @@ class TestPopulationStabilityIndex:
     file were unexercised."""
 
     def _psi(self, actual, expected):
-        from lydite.metrics.stats import PopulationStabilityIndex
+        from heldtospec.metrics.stats import PopulationStabilityIndex
 
         frame = pl.LazyFrame({"a": actual, "b": expected})
         return PopulationStabilityIndex()(frame, actual="a", expected="b")
@@ -202,8 +202,8 @@ class TestPopulationStabilityIndex:
         assert result.details["is_numeric"] is False
 
     def test_lower_is_better_so_a_max_rule_fires(self):
-        from lydite.config import ThresholdRule
-        from lydite.validation.thresholds import check_thresholds
+        from heldtospec.config import ThresholdRule
+        from heldtospec.validation.thresholds import check_thresholds
 
         value = self._psi(list(range(100)), [x + 50 for x in range(100)]).value
         violations = check_thresholds(
@@ -215,8 +215,8 @@ class TestPopulationStabilityIndex:
 
     def test_identical_data_does_not_fire(self):
         """The case that must stay quiet."""
-        from lydite.config import ThresholdRule
-        from lydite.validation.thresholds import check_thresholds
+        from heldtospec.config import ThresholdRule
+        from heldtospec.validation.thresholds import check_thresholds
 
         value = self._psi(list(range(100)), list(range(100))).value
         assert not check_thresholds(
@@ -240,7 +240,7 @@ class TestPopulationStabilityIndex:
         assert "different kinds" in result.error
 
     def test_a_missing_column_is_named(self):
-        from lydite.metrics.stats import PopulationStabilityIndex
+        from heldtospec.metrics.stats import PopulationStabilityIndex
 
         frame = pl.LazyFrame({"a": [1.0, 2.0]})
         result = PopulationStabilityIndex()(frame, actual="a", expected="nope")
@@ -264,7 +264,7 @@ class TestKSTest:
     def test_the_error_names_the_extra_to_install(self):
         import builtins
 
-        from lydite.metrics.stats import KSTest
+        from heldtospec.metrics.stats import KSTest
 
         real_import = builtins.__import__
 
@@ -277,7 +277,7 @@ class TestKSTest:
             monkeypatch.setattr(builtins, "__import__", import_without_scipy)
             result = KSTest()(self._frame(), actual="a", expected="b")
         assert result.value is None
-        assert "lydite[stats]" in result.error
+        assert "heldtospec[stats]" in result.error
 
     def test_an_all_null_column_is_named_rather_than_reaching_scipy(self):
         """The guard checked `len(data)` - the frame before nulls were dropped
@@ -286,7 +286,7 @@ class TestKSTest:
         import sys
         import types
 
-        from lydite.metrics.stats import KSTest
+        from heldtospec.metrics.stats import KSTest
 
         class _Result:
             statistic, pvalue = 0.5, 0.1
@@ -324,7 +324,7 @@ class TestKSTest:
                     sys.modules[name] = module
 
     def test_a_zero_row_frame_is_still_reported(self):
-        from lydite.metrics.stats import KSTest
+        from heldtospec.metrics.stats import KSTest
 
         frame = pl.LazyFrame(
             {"a": [], "b": []}, schema={"a": pl.Float64, "b": pl.Float64}
@@ -338,7 +338,7 @@ class TestTheTwoDriftMetricsAnswerTheSameQuestionDifferently:
     def test_their_scales_differ_and_both_docstrings_say_so(self):
         import inspect
 
-        from lydite.metrics.stats import KSTest, PopulationStabilityIndex
+        from heldtospec.metrics.stats import KSTest, PopulationStabilityIndex
 
         psi_doc = inspect.getdoc(PopulationStabilityIndex)
         ks_doc = inspect.getdoc(KSTest)
@@ -351,7 +351,7 @@ class TestTheTwoDriftMetricsAnswerTheSameQuestionDifferently:
     def test_both_are_max_rules(self):
         import inspect
 
-        from lydite.metrics.stats import KSTest, PopulationStabilityIndex
+        from heldtospec.metrics.stats import KSTest, PopulationStabilityIndex
 
         assert "``max:``" in inspect.getdoc(PopulationStabilityIndex)
         assert "``max:``" in inspect.getdoc(KSTest)

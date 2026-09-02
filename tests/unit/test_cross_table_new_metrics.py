@@ -2,7 +2,7 @@
 
 import polars as pl
 
-from lydite.metrics.cross_table import cardinality_ratio, join_key_uniqueness
+from heldtospec.metrics.cross_table import cardinality_ratio, join_key_uniqueness
 
 
 class TestJoinKeyUniqueness:
@@ -356,7 +356,7 @@ class TestTheThresholdParameterActuallyGates:
     """
 
     def _run(self, threshold=None):
-        from lydite.metrics.cross_table import join_key_uniqueness
+        from heldtospec.metrics.cross_table import join_key_uniqueness
 
         frame = pl.LazyFrame({"a": [1, 1, 2], "b": ["x", "x", "y"]})
         return join_key_uniqueness(
@@ -393,9 +393,9 @@ class TestTheThresholdParameterActuallyGates:
         """A metadata default that drifts from the signature is its own bug."""
         import inspect
 
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.metrics.cross_table import join_key_uniqueness
-        from lydite.registry import get_metric_metadata
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.metrics.cross_table import join_key_uniqueness
+        from heldtospec.registry import get_metric_metadata
 
         discover_and_load_all_metrics()
         declared = get_metric_metadata("join_key_uniqueness").parameters["threshold"]
@@ -412,7 +412,7 @@ class TestAnEmptyTableHasNoUniquenessRatio:
     EMPTY = pl.LazyFrame({"a": [], "b": []}, schema={"a": pl.Int64, "b": pl.String})
 
     def test_the_ratio_is_undefined_rather_than_zero(self):
-        from lydite.metrics.cross_table import join_key_uniqueness
+        from heldtospec.metrics.cross_table import join_key_uniqueness
 
         result = join_key_uniqueness(self.EMPTY, columns=["a", "b"], side="left")
         assert result.value is None
@@ -421,7 +421,7 @@ class TestAnEmptyTableHasNoUniquenessRatio:
 
     def test_the_sibling_metric_still_says_zero_duplicates(self):
         """Which is the true statement about an empty table."""
-        from lydite.metrics.cross_table import composite_key_unique
+        from heldtospec.metrics.cross_table import composite_key_unique
 
         assert composite_key_unique(self.EMPTY, columns=["a", "b"]).value == 0
 
@@ -430,9 +430,9 @@ class TestAnEmptyTableHasNoUniquenessRatio:
         vanishing."""
         import logging
 
-        from lydite.config import ThresholdRule
-        from lydite.metrics.cross_table import join_key_uniqueness
-        from lydite.validation.thresholds import check_thresholds
+        from heldtospec.config import ThresholdRule
+        from heldtospec.metrics.cross_table import join_key_uniqueness
+        from heldtospec.validation.thresholds import check_thresholds
 
         value = join_key_uniqueness(self.EMPTY, columns=["a", "b"], side="left").value
         with caplog.at_level(logging.WARNING):
@@ -445,7 +445,7 @@ class TestAnEmptyTableHasNoUniquenessRatio:
         assert "was not evaluated" in caplog.text
 
     def test_a_non_empty_table_is_unaffected(self):
-        from lydite.metrics.cross_table import join_key_uniqueness
+        from heldtospec.metrics.cross_table import join_key_uniqueness
 
         frame = pl.LazyFrame({"a": [1, 2, 3], "b": ["x", "y", "z"]})
         result = join_key_uniqueness(frame, columns=["a", "b"], side="left")
@@ -460,19 +460,19 @@ class TestTheTwoKeyMetricsAnswerFromOppositeEnds:
     FRAME = pl.LazyFrame({"a": [1, 1, 2, 3], "b": ["x", "x", "y", "z"]})
 
     def test_composite_key_unique_counts_duplicates_so_lower_is_better(self):
-        from lydite.metrics.cross_table import composite_key_unique
+        from heldtospec.metrics.cross_table import composite_key_unique
 
         assert composite_key_unique(self.FRAME, columns=["a", "b"]).value == 1
 
     def test_join_key_uniqueness_is_a_ratio_so_higher_is_better(self):
-        from lydite.metrics.cross_table import join_key_uniqueness
+        from heldtospec.metrics.cross_table import join_key_uniqueness
 
         result = join_key_uniqueness(self.FRAME, columns=["a", "b"], side="left")
         assert result.value == 0.75
 
     def test_degrading_the_key_moves_them_in_opposite_directions(self):
         """The property, stated once."""
-        from lydite.metrics.cross_table import (
+        from heldtospec.metrics.cross_table import (
             composite_key_unique,
             join_key_uniqueness,
         )
@@ -486,7 +486,7 @@ class TestTheTwoKeyMetricsAnswerFromOppositeEnds:
         )
 
     def test_nulls_across_the_whole_key_read_as_duplicates_unless_ignored(self):
-        from lydite.metrics.cross_table import composite_key_unique
+        from heldtospec.metrics.cross_table import composite_key_unique
 
         nulls = pl.LazyFrame({"a": [1, None, None], "b": ["x", None, None]})
         assert composite_key_unique(nulls, columns=["a", "b"]).value == 1

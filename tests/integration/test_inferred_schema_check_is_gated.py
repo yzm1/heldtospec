@@ -1,4 +1,4 @@
-"""The schema check `lydite infer` writes must be able to fail.
+"""The schema check `heldtospec infer` writes must be able to fail.
 
 `infer` emits an `inferred_schema_check` task running `schema_match` with the
 observed dtypes. It emitted no threshold, so the metric computed a verdict that
@@ -44,7 +44,7 @@ def workspace(tmp_path_factory):
 
     config = base / "inferred.yaml"
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", "infer", str(typed), "-o", str(config)],
+        [sys.executable, "-m", "heldtospec", "infer", str(typed), "-o", str(config)],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -56,7 +56,7 @@ def workspace(tmp_path_factory):
 
 def _run(config):
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config)],
+        [sys.executable, "-m", "heldtospec", "-c", str(config)],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

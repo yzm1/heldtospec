@@ -21,9 +21,9 @@ the coverage gap stays visible.
 import polars as pl
 import pytest
 
-import lydite.output  # noqa: F401 - registers the built-in outputs
-from lydite.api import ValidationResult
-from lydite.output.registry import output_registry
+import heldtospec.output  # noqa: F401 - registers the built-in outputs
+from heldtospec.api import ValidationResult
+from heldtospec.output.registry import output_registry
 
 # Outputs that cannot run without a remote endpoint or credentials. Named so the
 # gap is explicit; everything else must accept a real result.
@@ -98,5 +98,5 @@ def test_prometheus_writes_the_violation_it_was_given(real_result, tmp_path):
     target = tmp_path / "metrics.prom"
     output_registry.get("prometheus")().write(real_result, {"file_path": str(target)})
     text = target.read_text(encoding="utf-8")
-    assert "lydite_check_value" in text
+    assert "heldtospec_check_value" in text
     assert 'metric="null_pct"' in text

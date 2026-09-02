@@ -1,6 +1,6 @@
 """No CLI path may exit with a raw Python traceback.
 
-`main()` had no handler of its own. The `LyditeError` handler lives inside
+`main()` had no handler of its own. The `HeldToSpecError` handler lives inside
 `_run_pipeline_command`, and `_load_root_config` has its own, so config faults
 looked clean -- but everything between them was unprotected. Plugin discovery
 runs in `_handle_pre_execution_actions`, before the pipeline, so a third-party
@@ -9,7 +9,7 @@ straight out of `main()`: the user saw a raw traceback and got exit 1, not the
 PLUGIN_ERROR (7) the exception is already mapped to.
 
 Verified against real installed plugins before this was written. A plugin
-whose distribution declares no Lydite dependency, and a compatible one that
+whose distribution declares no HeldToSpec dependency, and a compatible one that
 raises on import, both exited 1 with a traceback; both now exit 7 with the
 message naming the plugin, its distribution and the underlying error.
 """
@@ -18,7 +18,7 @@ import importlib
 
 import pytest
 
-from lydite.errors import (
+from heldtospec.errors import (
     ConfigError,
     DataIngestError,
     ExitCode,
@@ -27,7 +27,7 @@ from lydite.errors import (
     PluginError,
 )
 
-main_mod = importlib.import_module("lydite.cli.main")
+main_mod = importlib.import_module("heldtospec.cli.main")
 
 
 @pytest.fixture
@@ -43,7 +43,7 @@ def _quiet_startup(monkeypatch):
         main_mod, "_reject_empty_validation_config", lambda args, config: None
     )
     monkeypatch.setattr(main_mod, "_run_pipeline_command", lambda args, config: None)
-    monkeypatch.setattr("sys.argv", ["lydite", "--config", "x.yaml"])
+    monkeypatch.setattr("sys.argv", ["heldtospec", "--config", "x.yaml"])
 
 
 @pytest.mark.parametrize(
@@ -59,7 +59,7 @@ def _quiet_startup(monkeypatch):
         (ConfigError("bad config"), ExitCode.CONFIG_ERROR),
     ],
 )
-def test_a_lydite_error_before_the_pipeline_gets_its_mapped_exit_code(
+def test_a_heldtospec_error_before_the_pipeline_gets_its_mapped_exit_code(
     _quiet_startup, monkeypatch, error, expected
 ):
     def explode(args, config):

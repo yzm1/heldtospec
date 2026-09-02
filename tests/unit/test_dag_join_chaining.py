@@ -10,8 +10,8 @@ for, with no warning, and metrics then ran against that different shape.
 import polars as pl
 import pytest
 
-from lydite.config import DataSourceDefinition, FileSource, JoinRule
-from lydite.dag import build_dataset
+from heldtospec.config import DataSourceDefinition, FileSource, JoinRule
+from heldtospec.dag import build_dataset
 
 
 @pytest.fixture
@@ -92,7 +92,7 @@ def test_duplicate_alias_is_rejected(tmp_path):
     One whole source was dropped, and under parallel loading which one survived
     was nondeterministic.
     """
-    from lydite.errors import ConfigError
+    from heldtospec.errors import ConfigError
 
     (tmp_path / "a.csv").write_text("id,a_val\n1,A\n", encoding="utf-8")
     (tmp_path / "b.csv").write_text("id,b_val\n1,B\n", encoding="utf-8")
@@ -112,7 +112,7 @@ def test_join_referencing_undefined_alias_is_rejected(three_sources):
     """A typo'd right alias used to be skipped with a warning, even under a
     strict policy - so a configured join silently never ran and the run passed.
     """
-    from lydite.errors import ConfigError
+    from heldtospec.errors import ConfigError
 
     with pytest.raises(ConfigError, match="not defined in this dataset"):
         _build(

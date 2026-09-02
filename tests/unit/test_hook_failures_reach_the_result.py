@@ -20,10 +20,10 @@ behaviour is, and five of six events did not have it.
 import polars as pl
 import pytest
 
-from lydite.api import ValidationResult
-from lydite.errors import ExitCode
-from lydite.hooks.base import PipelineHook
-from lydite.hooks.manager import HookManager
+from heldtospec.api import ValidationResult
+from heldtospec.errors import ExitCode
+from heldtospec.hooks.base import PipelineHook
+from heldtospec.hooks.manager import HookManager
 
 
 class BreaksEverywhere(PipelineHook):

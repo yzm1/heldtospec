@@ -24,9 +24,9 @@ from concurrent.futures import TimeoutError as FutureTimeout
 
 import pytest
 
-from lydite.cancellation import CancellationToken
-from lydite.errors import OperationCancelledError, TimeoutExpiredError
-from lydite.evaluator import _await_future
+from heldtospec.cancellation import CancellationToken
+from heldtospec.errors import OperationCancelledError, TimeoutExpiredError
+from heldtospec.evaluator import _await_future
 
 
 class _NeverFinishes:

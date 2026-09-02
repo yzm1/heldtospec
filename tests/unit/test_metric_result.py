@@ -3,7 +3,7 @@
 
 import json
 
-from lydite.metric_result import MetricResult
+from heldtospec.metric_result import MetricResult
 
 
 def test_metric_result_simple_value():
@@ -260,7 +260,7 @@ def test_docstrings_are_accurate():
     """
     import doctest
 
-    import lydite.metric_result as mod
+    import heldtospec.metric_result as mod
 
     results = doctest.testmod(mod, verbose=False)
     assert results.failed == 0, f"{results.failed} doctest(s) failed in {mod.__name__}"

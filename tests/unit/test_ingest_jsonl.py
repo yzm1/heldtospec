@@ -3,8 +3,8 @@ import json
 import polars as pl
 import pytest
 
-from lydite.ingest.jsonl import read_jsonl
-from lydite.ingest.loaders import get_loader
+from heldtospec.ingest.jsonl import read_jsonl
+from heldtospec.ingest.loaders import get_loader
 
 
 def test_read_jsonl_simple(tmp_path):

@@ -1,10 +1,10 @@
-"""`import lydite.metrics` must register every built-in metric.
+"""`import heldtospec.metrics` must register every built-in metric.
 
 The package's own comment said it existed to "ensure @register decorators are
 executed when the 'metrics' package is imported", above a hand-written list of
 modules that had drifted to 66 of the 82 metrics that exist::
 
-    import lydite.metrics            -> 66 registered
+    import heldtospec.metrics            -> 66 registered
     discover_and_load_all_metrics()  -> 82 registered
 
     missing: ResearchSourceUrlValidity, business_hours_check,
@@ -50,7 +50,7 @@ class TestThePackageImportsAllOfItself:
         """Stated without naming any of them, so a new module is covered."""
         missing = _in_a_fresh_interpreter(
             "import pkgutil, sys\n"
-            "import lydite.metrics as m\n"
+            "import heldtospec.metrics as m\n"
             "found = [i.name for i in pkgutil.walk_packages(m.__path__, m.__name__ + '.')]\n"
             "print(sorted(n for n in found if n not in sys.modules))\n"
         )
@@ -58,14 +58,14 @@ class TestThePackageImportsAllOfItself:
 
     def test_the_package_import_registers_what_discovery_registers(self):
         both = _in_a_fresh_interpreter(
-            "import lydite.metrics\n"
-            "from lydite.registry import get_all_metadata\n"
+            "import heldtospec.metrics\n"
+            "from heldtospec.registry import get_all_metadata\n"
             "def builtins():\n"
             "    return {name for name, metadata in get_all_metadata().items() "
             "if (getattr(metadata.callable, '__module__', None) or "
-            "type(metadata.callable).__module__).startswith('lydite.metrics')}\n"
+            "type(metadata.callable).__module__).startswith('heldtospec.metrics')}\n"
             "package = builtins()\n"
-            "from lydite.metric_loader import discover_and_load_all_metrics\n"
+            "from heldtospec.metric_loader import discover_and_load_all_metrics\n"
             "discover_and_load_all_metrics()\n"
             "full = builtins()\n"
             "print((len(package), sorted(full - package)))\n"
@@ -90,15 +90,15 @@ class TestThePackageImportsAllOfItself:
     )
     def test_a_metric_from_each_missing_module_is_registered(self, metric):
         """One from each of the five modules that were absent."""
-        import lydite.metrics  # noqa: F401
-        from lydite.registry import get_all_metrics
+        import heldtospec.metrics  # noqa: F401
+        from heldtospec.registry import get_all_metrics
 
         assert metric in get_all_metrics()
 
     def test_the_modules_are_still_reachable_as_attributes(self):
         """The old file bound each submodule as a package attribute; code
-        outside may rely on `lydite.metrics.basic_stats` resolving."""
-        import lydite.metrics
+        outside may rely on `heldtospec.metrics.basic_stats` resolving."""
+        import heldtospec.metrics
 
         for name in (
             "basic_stats",
@@ -117,7 +117,9 @@ class TestThePackageImportsAllOfItself:
             "validity",
             "validity_checks",
         ):
-            assert hasattr(lydite.metrics, name), f"lydite.metrics.{name} is gone"
+            assert hasattr(heldtospec.metrics, name), (
+                f"heldtospec.metrics.{name} is gone"
+            )
 
 
 class TestNoTwoModulesClaimTheSameMetricName:
@@ -144,10 +146,10 @@ class TestNoTwoModulesClaimTheSameMetricName:
         import ast
         import pathlib
 
-        import lydite.metrics
+        import heldtospec.metrics
 
         owners: dict[str, list[str]] = {}
-        root = pathlib.Path(lydite.metrics.__file__).parent
+        root = pathlib.Path(heldtospec.metrics.__file__).parent
         for path in sorted(root.rglob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
@@ -192,8 +194,8 @@ class TestNoTwoModulesClaimTheSameMetricName:
 
     def test_the_registry_agrees_with_the_source(self):
         """Every name the source claims must be the name that registered."""
-        import lydite.metrics  # noqa: F401
-        from lydite.registry import get_all_metrics
+        import heldtospec.metrics  # noqa: F401
+        from heldtospec.registry import get_all_metrics
 
         registered = set(get_all_metrics())
         claimed = set(self._claims_by_module())
@@ -216,23 +218,23 @@ class TestTheDistributionShimStillResolves:
 
     @pytest.mark.parametrize("name", NAMES)
     def test_each_name_is_importable(self, name):
-        import lydite.metrics.distribution as shim
+        import heldtospec.metrics.distribution as shim
 
         assert hasattr(shim, name)
 
     @pytest.mark.parametrize("name", NAMES)
     def test_it_is_the_same_object_stats_defines(self, name):
-        import lydite.metrics.distribution as shim
-        import lydite.metrics.stats as stats
+        import heldtospec.metrics.distribution as shim
+        import heldtospec.metrics.stats as stats
 
         assert getattr(shim, name) is getattr(stats, name)
 
     def test_registry_restore_preserves_every_reexport_identity(self):
         """Clearing discovery state must not make compatibility imports stale."""
-        import lydite.metrics.distribution as shim
-        import lydite.metrics.stats as stats
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import clear_registry, get_all_metrics
+        import heldtospec.metrics.distribution as shim
+        import heldtospec.metrics.stats as stats
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import clear_registry, get_all_metrics
 
         before = {name: getattr(stats, name) for name in self.NAMES}
         clear_registry()
@@ -253,7 +255,7 @@ class TestTheDistributionShimStillResolves:
                 sys.executable,
                 "-c",
                 "import logging; logging.basicConfig(level=logging.WARNING)\n"
-                "import lydite.metrics",
+                "import heldtospec.metrics",
             ],
             capture_output=True,
             text=True,

@@ -3,7 +3,7 @@
 The builder offered `outer`, which the schema accepted but Polars deprecated
 in 0.20.29. Rather than re-check that one name forever, this pins the general
 invariant: the wizard must never present a choice that produces a config
-lydite rejects, in either direction.
+heldtospec rejects, in either direction.
 """
 
 import inspect
@@ -11,8 +11,8 @@ import re
 
 import pytest
 
-from lydite.builder.steps import datasource
-from lydite.config import JoinRule
+from heldtospec.builder.steps import datasource
+from heldtospec.config import JoinRule
 
 
 def _offered_join_types() -> list[str]:

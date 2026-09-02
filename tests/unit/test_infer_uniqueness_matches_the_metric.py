@@ -16,14 +16,14 @@ a key candidate.
 import polars as pl
 import pytest
 
-from lydite.infer.uniqueness import analyze_uniqueness
-from lydite.metric_loader import discover_and_load_all_metrics
+from heldtospec.infer.uniqueness import analyze_uniqueness
+from heldtospec.metric_loader import discover_and_load_all_metrics
 
 
 @pytest.fixture(scope="module")
 def uniqueness_metric():
     discover_and_load_all_metrics()
-    from lydite.registry import _REGISTRY
+    from heldtospec.registry import _REGISTRY
 
     return _REGISTRY["column_uniqueness_percentage"].callable
 

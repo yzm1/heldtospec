@@ -1,9 +1,9 @@
-"""Schema inspection must agree with what lydite can actually ingest.
+"""Schema inspection must agree with what heldtospec can actually ingest.
 
 `inspect_file_schema` kept its own hand-written list of formats -
 csv/parquet/jsonl/arrow - and fell back to `pl.scan_csv` for anything else.
 That fallback does not fail on non-tabular input; it parses whatever it is
-given. So a `.json` file, which lydite ingests through `JsonPlugin`, was
+given. So a `.json` file, which heldtospec ingests through `JsonPlugin`, was
 inspected as CSV and reported columns::
 
     ['[{"id": 1', ' "name": "alice"}', ' {"id": 2', ' "name": "bob"}]']
@@ -21,7 +21,7 @@ import json
 import polars as pl
 import pytest
 
-from lydite.builder.utils.inspection import inspect_file_schema
+from heldtospec.builder.utils.inspection import inspect_file_schema
 
 
 @pytest.fixture
@@ -74,8 +74,8 @@ def test_a_directory_is_not_treated_as_a_file(files):
 
 def test_inspection_matches_what_ingest_would_load(files):
     """The invariant behind the fix, asserted directly."""
-    from lydite.config import DataSourceDefinition
-    from lydite.dag import build_dataset
+    from heldtospec.config import DataSourceDefinition
+    from heldtospec.dag import build_dataset
 
     for name in ("t.csv", "t.json", "t.jsonl", "t.parquet", "t.tsv"):
         inspected = inspect_file_schema(str(files / name))

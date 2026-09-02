@@ -4,10 +4,10 @@
 import polars as pl
 import pytest
 
-from lydite.metric_result import MetricResult
+from heldtospec.metric_result import MetricResult
 
 try:
-    from lydite.metrics.stability_checks import (
+    from heldtospec.metrics.stability_checks import (
         CrossRunOutputStability,
         ValueAnomalyZScore,
     )

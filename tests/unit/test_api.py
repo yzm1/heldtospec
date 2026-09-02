@@ -1,11 +1,11 @@
 # tests/unit/test_api.py
-"""Tests for the Lydite Python API."""
+"""Tests for the HeldToSpec Python API."""
 
 import polars as pl
 import pytest
 
-from lydite import ValidationResult, validate, validate_config
-from lydite.errors import ConfigError, ExitCode
+from heldtospec import ValidationResult, validate, validate_config
+from heldtospec.errors import ConfigError, ExitCode
 
 
 class TestValidationResult:
@@ -133,7 +133,7 @@ class TestValidationResult:
             "error": None,
             "metric_identity": {
                 "name": "row_count",
-                "plugin": "lydite",
+                "plugin": "heldtospec",
                 "module": record["metric_identity"]["module"],
             },
         }

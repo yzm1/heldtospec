@@ -20,14 +20,14 @@ from __future__ import annotations
 
 import pytest
 
-from lydite.cli.errors import presentation_for
-from lydite.cli.main import _ERROR_EXIT_CODES, _exit_code_for
-from lydite.errors import (
+from heldtospec.cli.errors import presentation_for
+from heldtospec.cli.main import _ERROR_EXIT_CODES, _exit_code_for
+from heldtospec.errors import (
     ConfigError,
     DataIngestError,
     ExitCode,
     FileNotFoundError_,
-    LyditeError,
+    HeldToSpecError,
     OperationCancelledError,
     PluginError,
     TimeoutExpiredError,
@@ -43,7 +43,7 @@ from lydite.errors import (
         (DataIngestError("unreadable"), "Data Source Error"),
         (FileNotFoundError_("File not found: x.csv"), "Data Source Error"),
         (ConfigError("bad key"), "Configuration Error"),
-        (LyditeError("something else"), "Configuration Error"),
+        (HeldToSpecError("something else"), "Configuration Error"),
     ],
 )
 def test_each_error_kind_gets_its_own_title(error, expected_title):
@@ -79,7 +79,7 @@ def test_every_classified_error_type_has_a_presentation():
 def test_the_fallback_is_still_the_configuration_error():
     """Anything unclassified keeps the previous behaviour, so this only ever
     narrows a wrong answer into a right one."""
-    title, suggestion = presentation_for(LyditeError("unclassified"))
+    title, suggestion = presentation_for(HeldToSpecError("unclassified"))
     assert (title, suggestion) == (
         "Configuration Error",
         "Check your configuration file",

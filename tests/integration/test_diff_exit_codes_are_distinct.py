@@ -1,15 +1,15 @@
-"""`lydite diff --exit-code` must not report a broken path as "data changed".
+"""`heldtospec diff --exit-code` must not report a broken path as "data changed".
 
 `--exit-code` follows `git diff --exit-code`: 0 when the datasets match, 1 when
 they differ, so CI has something to gate on. Failures returned **1 as well**, so
 the two were indistinguishable and
 
-    lydite diff old.parquet new.parquet --exit-code || echo "data changed"
+    heldtospec diff old.parquet new.parquet --exit-code || echo "data changed"
 
 printed "data changed" when the path was simply wrong. The flag exists to be
 branched on, which is exactly what makes the collision costly.
 
-`git` keeps them apart for the same reason, and lydite's own convention already
+`git` keeps them apart for the same reason, and heldtospec's own convention already
 answers what a load failure should be: all six data loaders exit 2 for a missing
 file (finding 464). Failures now exit 2, leaving 1 to mean what the flag says it
 means.
@@ -55,7 +55,7 @@ def _diff(datasets, other, *flags):
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "diff",
             str(datasets / "a.parquet"),
             str(datasets / other),

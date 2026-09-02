@@ -43,7 +43,7 @@ validate:
 
 def _run(tmpdir: Path, config: Path) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config)],
+        [sys.executable, "-m", "heldtospec", "-c", str(config)],
         capture_output=True,
         text=True,
         cwd=tmpdir,
@@ -96,7 +96,7 @@ def test_json_output_uses_versioned_public_result_envelope():
         assert payload["passed"] is True
         assert payload["exit_code"] == 0
         assert payload["total_results"] == len(payload["results"])
-        assert payload["metadata"]["lydite_version"]
+        assert payload["metadata"]["heldtospec_version"]
         assert payload["metadata"]["timestamp"].endswith("+00:00")
 
 
@@ -153,7 +153,14 @@ def test_shipped_examples_with_outputs_parse_and_dispatch(example):
     )
 
     result = subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(example_path), "--validate-config"],
+        [
+            sys.executable,
+            "-m",
+            "heldtospec",
+            "-c",
+            str(example_path),
+            "--validate-config",
+        ],
         capture_output=True,
         text=True,
         cwd=repo_root,

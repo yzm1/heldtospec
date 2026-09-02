@@ -26,9 +26,9 @@ looks real - expressed as something checkable across the whole registry.
 import polars as pl
 import pytest
 
-from lydite.capabilities import MetricInputMode
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.registry import _REGISTRY
+from heldtospec.capabilities import MetricInputMode
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.registry import _REGISTRY
 
 discover_and_load_all_metrics()
 

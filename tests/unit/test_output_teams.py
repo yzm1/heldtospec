@@ -51,7 +51,7 @@ def _result(violations=None, passed=False):
 
 
 def _violation_line(column="col_a", metric="column_null_percentage"):
-    from lydite.output.teams import TeamsOutput
+    from heldtospec.output.teams import TeamsOutput
 
     result = _result(
         [
@@ -79,9 +79,9 @@ class TestTheViolationKeysMatchThePipeline:
         import ast
         from pathlib import Path
 
-        import lydite.api
+        import heldtospec.api
 
-        tree = ast.parse(Path(lydite.api.__file__).read_text(encoding="utf-8"))
+        tree = ast.parse(Path(heldtospec.api.__file__).read_text(encoding="utf-8"))
         built = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.Dict) and node.keys:
@@ -112,7 +112,7 @@ class TestTheViolationKeysMatchThePipeline:
         assert "N/A" not in line
 
     def test_the_actual_and_threshold_appear(self):
-        from lydite.output.teams import TeamsOutput
+        from heldtospec.output.teams import TeamsOutput
 
         blocks = [
             item["text"]
@@ -146,7 +146,7 @@ class TestAdaptiveCardEscaping:
     def test_emphasis_is_deliberately_left_alone(self):
         """Documented, not overlooked: a column name in italics is untidy, a
         column name that is a link is not."""
-        from lydite.output.teams import _card_text
+        from heldtospec.output.teams import _card_text
 
         assert _card_text("**bold**") == "**bold**"
         prose = " ".join(_card_text.__doc__.split())
@@ -155,7 +155,7 @@ class TestAdaptiveCardEscaping:
 
 class TestTheWebhookTokenNeverReachesTheLog:
     def test_both_office_com_forms_are_masked(self):
-        from lydite.output.teams import _mask_webhook_url
+        from heldtospec.output.teams import _mask_webhook_url
 
         for url in (
             "https://tenant.webhook.office.com/webhookb2/a/IncomingWebhook/" + TOKEN,
@@ -166,18 +166,18 @@ class TestTheWebhookTokenNeverReachesTheLog:
     def test_an_arbitrary_relay_host_is_masked(self):
         """The fallback was `_mask_credentials`, a no-op for path-borne
         secrets, so a proxy or relay leaked the token in full."""
-        from lydite.output.teams import _mask_webhook_url
+        from heldtospec.output.teams import _mask_webhook_url
 
         assert TOKEN not in _mask_webhook_url(f"https://relay.internal/teams/{TOKEN}")
 
     def test_mask_credentials_alone_would_not_have_helped(self):
-        from lydite.errors import _mask_credentials
+        from heldtospec.errors import _mask_credentials
 
         assert _mask_credentials(SECRET) == SECRET
 
     def test_a_request_failure_does_not_log_the_token(self, caplog):
         """The mask was computed and then used only for the DEBUG line."""
-        import lydite.output.teams as teams_module
+        import heldtospec.output.teams as teams_module
 
         def boom(url, **kwargs):
             raise requests.exceptions.ConnectionError(
@@ -197,33 +197,33 @@ class TestTheUserAgentIsDerived:
     def test_it_is_not_a_literal(self):
         import inspect
 
-        from lydite import __version__
-        from lydite.output.teams import TeamsOutput
+        from heldtospec import __version__
+        from heldtospec.output.teams import TeamsOutput
 
         source = inspect.getsource(TeamsOutput._send_webhook)
         code = "\n".join(
             line for line in source.splitlines() if not line.lstrip().startswith("#")
         )
         assert "__version__" in code
-        assert f'"Lydite/{__version__}"' not in code
+        assert f'"HeldToSpec/{__version__}"' not in code
 
 
 class TestTheCardIsStillValidJson:
     def test_a_full_payload_serialises(self):
-        from lydite.output.teams import TeamsOutput
+        from heldtospec.output.teams import TeamsOutput
 
         payload = TeamsOutput()._build_message(_result(), {})
         assert json.loads(json.dumps(payload))
 
     def test_a_passing_result_has_no_violations_block(self):
-        from lydite.output.teams import TeamsOutput
+        from heldtospec.output.teams import TeamsOutput
 
         payload = TeamsOutput()._build_message(_result([], passed=True), {})
         assert "Violations" not in json.dumps(payload)
 
 
 def test_teams_is_registered():
-    from lydite.output import output_registry
+    from heldtospec.output import output_registry
 
     assert "teams" in output_registry.list_available()
 
@@ -232,7 +232,7 @@ def test_teams_is_registered():
 def test_a_missing_required_option_is_reported_not_raised(missing, caplog):
     """Consistent with the other webhook plugins: an output failure must not
     fail the validation run."""
-    from lydite.output.teams import TeamsOutput
+    from heldtospec.output.teams import TeamsOutput
 
     with caplog.at_level(logging.ERROR):
         TeamsOutput().write(_result(), {})

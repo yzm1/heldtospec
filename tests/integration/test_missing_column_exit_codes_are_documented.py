@@ -6,7 +6,7 @@ matching nothing is as likely to be a typo as drift. The tool cannot tell
 them apart, so it answers according to which command was asked.
 
 What made this worth pinning is that the split is invisible from the exit-code
-table alone, and it bites hardest for a config produced by `lydite infer` --
+table alone, and it bites hardest for a config produced by `heldtospec infer` --
 which describes data exactly as a contract does, but is run as a config. Schema
 drift there exits 1, not 3, so a CI job branching on 3 to mean "the data moved"
 misses it.
@@ -50,9 +50,9 @@ def data(tmp_path):
     return tmp_path
 
 
-def _lydite(*args, **kwargs):
+def _heldtospec(*args, **kwargs):
     return subprocess.run(
-        [sys.executable, "-m", "lydite", *args],
+        [sys.executable, "-m", "heldtospec", *args],
         capture_output=True,
         text=True,
         timeout=300,
@@ -64,7 +64,7 @@ def test_a_run_calls_a_missing_column_a_config_error(data):
     config = data / "c.yaml"
     config.write_text(CONFIG.format(path=data / "dropped.csv"))
 
-    result = _lydite("--config", str(config))
+    result = _heldtospec("--config", str(config))
 
     assert result.returncode == 1, result.stdout + result.stderr
     assert "matches no resolved column" in result.stdout + result.stderr
@@ -75,20 +75,22 @@ def test_the_same_config_passes_when_the_column_is_there(data):
     config = data / "c.yaml"
     config.write_text(CONFIG.format(path=data / "full.csv"))
 
-    assert _lydite("--config", str(config)).returncode == 0
+    assert _heldtospec("--config", str(config)).returncode == 0
 
 
 def test_contract_verify_calls_the_same_loss_a_violation(data):
     contract = data / "contract.yaml"
     assert (
-        _lydite(
+        _heldtospec(
             "contract", "init", str(data / "full.parquet"), "-o", str(contract)
         ).returncode
         == 0
     )
 
-    intact = _lydite("contract", "verify", str(contract), str(data / "full.parquet"))
-    breached = _lydite(
+    intact = _heldtospec(
+        "contract", "verify", str(contract), str(data / "full.parquet")
+    )
+    breached = _heldtospec(
         "contract", "verify", str(contract), str(data / "dropped.parquet")
     )
 
@@ -101,10 +103,10 @@ def test_the_two_paths_still_disagree(data):
     config = data / "c.yaml"
     config.write_text(CONFIG.format(path=data / "dropped.csv"))
     contract = data / "contract.yaml"
-    _lydite("contract", "init", str(data / "full.parquet"), "-o", str(contract))
+    _heldtospec("contract", "init", str(data / "full.parquet"), "-o", str(contract))
 
-    run = _lydite("--config", str(config)).returncode
-    verify = _lydite(
+    run = _heldtospec("--config", str(config)).returncode
+    verify = _heldtospec(
         "contract", "verify", str(contract), str(data / "dropped.parquet")
     ).returncode
 

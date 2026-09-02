@@ -1,4 +1,4 @@
-"""`lydite plugins` must survive the descriptions it prints.
+"""`heldtospec plugins` must survive the descriptions it prints.
 
 Metric descriptions come from `register(description=...)`, which is public API
 for plugin authors, and were interpolated into Rich markup. A description like
@@ -15,9 +15,9 @@ import io
 import pytest
 from rich.console import Console
 
-import lydite.cli.plugins as plugins_mod
-from lydite import registry
-from lydite.metric_result import MetricResult
+import heldtospec.cli.plugins as plugins_mod
+from heldtospec import registry
+from heldtospec.metric_result import MetricResult
 
 HOSTILE = "checks a[0] < b and a[/b]c"
 
@@ -139,10 +139,10 @@ def test_entrypoint_inventory_includes_every_documented_extension_group(monkeypa
 
     assert observed == list(plugins_mod.PLUGIN_ENTRY_POINT_GROUPS)
     assert set(observed) == {
-        "lydite.metrics",
-        "lydite.loaders",
-        "lydite.outputs",
-        "lydite.ingest",
-        "lydite.scopes",
-        "lydite.hooks",
+        "heldtospec.metrics",
+        "heldtospec.loaders",
+        "heldtospec.outputs",
+        "heldtospec.ingest",
+        "heldtospec.scopes",
+        "heldtospec.hooks",
     }

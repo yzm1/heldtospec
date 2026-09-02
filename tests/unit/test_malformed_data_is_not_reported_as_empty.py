@@ -42,7 +42,7 @@ def _run(tmp_path, csv_text: str) -> subprocess.CompletedProcess:
     config = tmp_path / "c.yaml"
     config.write_text(CONFIG.format(path=csv))
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "--config", str(config)],
+        [sys.executable, "-m", "heldtospec", "--config", str(config)],
         capture_output=True,
         text=True,
     )

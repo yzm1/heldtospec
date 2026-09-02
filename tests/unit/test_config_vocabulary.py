@@ -1,4 +1,4 @@
-from lydite.config.models import RootConfig
+from heldtospec.config.models import RootConfig
 
 
 def test_new_vocabulary_sources():

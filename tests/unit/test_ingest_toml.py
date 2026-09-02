@@ -4,9 +4,9 @@ import sys
 import polars as pl
 import pytest
 
-from lydite.config import FileSource
-from lydite.ingest.core import load_source
-from lydite.ingest.toml import read_toml
+from heldtospec.config import FileSource
+from heldtospec.ingest.core import load_source
+from heldtospec.ingest.toml import read_toml
 
 # Skip tests if tomli is not installed on Python < 3.11
 if sys.version_info < (3, 11):

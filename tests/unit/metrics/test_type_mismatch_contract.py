@@ -27,7 +27,7 @@ import pytest
 
 
 def _check(frame):
-    from lydite.metrics.validity.types import type_mismatch_check
+    from heldtospec.metrics.validity.types import type_mismatch_check
 
     return type_mismatch_check(frame)
 
@@ -59,7 +59,7 @@ class TestTheDirectionIsInverted:
         assert dirty > clean, "higher must mean worse - the rule is `max:`"
 
     def test_the_docstring_says_max_not_min(self):
-        from lydite.metrics.validity.types import type_mismatch_check
+        from heldtospec.metrics.validity.types import type_mismatch_check
 
         assert "max:" in type_mismatch_check.__doc__
 
@@ -83,8 +83,8 @@ class TestAnEmptyDenominatorIsUndefinedNotZero:
 
     def test_the_sibling_regex_match_answers_the_same_input_the_same_way(self):
         """The convention this fix follows, not one invented for this metric."""
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import get_all_metrics
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         frame = pl.DataFrame({"v": [None, None]}, schema={"v": pl.String}).lazy()

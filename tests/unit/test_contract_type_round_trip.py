@@ -6,8 +6,8 @@ time_zone=None)`, `List(Int64)`, `Struct({'a': Int64})`. Nothing writing a
 generic name could match them, and `infer.dtype_mapper.map_polars_dtype` writes
 generic names:
 
-    $ lydite contract init ts.parquet -o c.yaml     # created_at: type: datetime
-    $ lydite contract verify c.yaml ts.parquet
+    $ heldtospec contract init ts.parquet -o c.yaml     # created_at: type: datetime
+    $ heldtospec contract verify c.yaml ts.parquet
     ERROR Threshold violation: schema_match: 0.0 eq 1.0   exit=3
 
 Four of fourteen real column types were affected. Enum and Decimal passed only
@@ -20,8 +20,8 @@ import datetime as dt
 import polars as pl
 import pytest
 
-from lydite.infer.dtype_mapper import map_polars_dtype
-from lydite.metrics.schema_checks import _types_match
+from heldtospec.infer.dtype_mapper import map_polars_dtype
+from heldtospec.metrics.schema_checks import _types_match
 
 
 @pytest.fixture
@@ -119,10 +119,10 @@ class TestTheContractRoundTripEndToEnd:
         )
 
     def test_a_generated_contract_verifies_against_its_own_data(self, tmp_path):
-        from lydite.contracts.generator import generate_contract
-        from lydite.infer.engine import SchemaInferer
-        from lydite.infer.strategy import InferenceStrategy
-        from lydite.metrics.schema_checks import SchemaMatch
+        from heldtospec.contracts.generator import generate_contract
+        from heldtospec.infer.engine import SchemaInferer
+        from heldtospec.infer.strategy import InferenceStrategy
+        from heldtospec.metrics.schema_checks import SchemaMatch
 
         df = self._frame()
         schema = SchemaInferer(strategy=InferenceStrategy.STRICT).infer(df)
@@ -136,7 +136,7 @@ class TestTheContractRoundTripEndToEnd:
 
     def test_a_genuinely_wrong_contract_is_still_rejected(self, tmp_path):
         """The guard against fixing this by accepting everything."""
-        from lydite.metrics.schema_checks import SchemaMatch
+        from heldtospec.metrics.schema_checks import SchemaMatch
 
         df = self._frame()
         result = SchemaMatch()(

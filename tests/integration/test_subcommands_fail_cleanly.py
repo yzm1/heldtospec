@@ -7,7 +7,7 @@ that needs positional arguments reports the usage error and exits 2 with no
 traceback. Nothing crashed and nothing hung.
 
 What the sweep *did* surface is that exit `2` carries two meanings. `argparse`
-uses it for a usage error, which is the long-standing convention, and lydite's
+uses it for a usage error, which is the long-standing convention, and heldtospec's
 own `ExitCode.DATA_ERROR` is also `2`. `docs/CLI.md` documented only the second,
 so a caller routing `2` to whoever owns the data would misattribute a typo in the
 command line.
@@ -46,7 +46,7 @@ SUBCOMMANDS = [
 
 def _run(*args, cwd=None):
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", *args],
+        [sys.executable, "-m", "heldtospec", *args],
         cwd=cwd or REPO_ROOT,
         capture_output=True,
         text=True,
@@ -58,7 +58,7 @@ def _run(*args, cwd=None):
 def test_the_sweep_covers_every_subcommand():
     """Derived from the parser, so a new subcommand is noticed here rather than
     going unswept - findings 449, 462 and 466."""
-    from lydite.cli.parser import create_parser
+    from heldtospec.cli.parser import create_parser
 
     subparsers = [
         action
@@ -139,7 +139,7 @@ def test_the_two_are_distinguishable_on_stderr(tmp_path):
     assert data_code == 2
 
     # A usage error is argparse's own output and stops before the run begins; a
-    # data error goes through the logger. "lydite]" as a discriminator was my
+    # data error goes through the logger. "heldtospec]" as a discriminator was my
     # first attempt and was wrong - argparse's own usage line ends options with
     # "]", so it matched both.
     assert "usage:" not in data_output
@@ -147,7 +147,7 @@ def test_the_two_are_distinguishable_on_stderr(tmp_path):
 
 
 class TestInitNeedsATerminal:
-    """`lydite init` runs an interactive wizard, and it is the first command a
+    """`heldtospec init` runs an interactive wizard, and it is the first command a
     new user runs - frequently from a Dockerfile, a CI step or a script.
 
     With stdin not a terminal, the wizard prompted into a closed stream and the
@@ -164,7 +164,7 @@ class TestInitNeedsATerminal:
 
     def test_a_non_interactive_stdin_gets_a_message_not_a_traceback(self, tmp_path):
         completed = subprocess.run(
-            [sys.executable, "-m", "lydite", "init"],
+            [sys.executable, "-m", "heldtospec", "init"],
             cwd=tmp_path,
             capture_output=True,
             text=True,
@@ -179,7 +179,7 @@ class TestInitNeedsATerminal:
     def test_the_message_names_the_flag_that_solves_it(self, tmp_path):
         """An error that does not say what to do next is only half an error."""
         completed = subprocess.run(
-            [sys.executable, "-m", "lydite", "init"],
+            [sys.executable, "-m", "heldtospec", "init"],
             cwd=tmp_path,
             capture_output=True,
             text=True,
@@ -196,7 +196,7 @@ class TestInitNeedsATerminal:
             [
                 sys.executable,
                 "-m",
-                "lydite",
+                "heldtospec",
                 "init",
                 "--non-interactive",
                 "-o",
@@ -220,7 +220,7 @@ class TestInitNeedsATerminal:
             [
                 sys.executable,
                 "-m",
-                "lydite",
+                "heldtospec",
                 "init",
                 "--non-interactive",
                 "-o",

@@ -22,11 +22,11 @@ import sqlite3
 import polars as pl
 import pytest
 
-from lydite.cli import run_pipeline
-from lydite.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
-from lydite.config.models import ThresholdRule
-from lydite.errors import ExitCode
-from lydite.metric_loader import discover_and_load_all_metrics
+from heldtospec.cli import run_pipeline
+from heldtospec.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
+from heldtospec.config.models import ThresholdRule
+from heldtospec.errors import ExitCode
+from heldtospec.metric_loader import discover_and_load_all_metrics
 
 
 def _config(csv_path, *, threshold=None, metric="column_null_percentage"):
@@ -69,7 +69,7 @@ def _rows(db, query):
 
 class TestTheRunStatusMapCoversEveryExitCode:
     def test_every_exit_code_is_mapped(self):
-        from lydite.cli.runner import RUN_STATUS_BY_EXIT_CODE
+        from heldtospec.cli.runner import RUN_STATUS_BY_EXIT_CODE
 
         codes = {
             getattr(ExitCode, name)
@@ -81,7 +81,7 @@ class TestTheRunStatusMapCoversEveryExitCode:
 
     def test_only_success_maps_to_success(self):
         """Six failure modes used to be stored as successful runs."""
-        from lydite.cli.runner import RUN_STATUS_BY_EXIT_CODE
+        from heldtospec.cli.runner import RUN_STATUS_BY_EXIT_CODE
 
         as_success = [
             code
@@ -91,7 +91,7 @@ class TestTheRunStatusMapCoversEveryExitCode:
         assert as_success == [ExitCode.SUCCESS]
 
     def test_an_unmapped_code_is_unknown_rather_than_success(self):
-        from lydite.cli.runner import RUN_STATUS_BY_EXIT_CODE
+        from heldtospec.cli.runner import RUN_STATUS_BY_EXIT_CODE
 
         assert RUN_STATUS_BY_EXIT_CODE.get(-1, "unknown") == "unknown"
 
@@ -99,7 +99,7 @@ class TestTheRunStatusMapCoversEveryExitCode:
 class TestWhatARunRecords:
     def test_a_failing_run_is_not_recorded_as_success(self, tmp_path):
         """A completed run with a metric error must be stored as a failure."""
-        from lydite import registry as registry_mod
+        from heldtospec import registry as registry_mod
 
         db = tmp_path / "h.db"
         discover_and_load_all_metrics()
@@ -311,7 +311,7 @@ class TestBaselineEnforcement:
 
 class TestTheFlagHelpMatchesTheBehaviour:
     def _help_for(self, option):
-        from lydite.cli.parser import create_parser
+        from heldtospec.cli.parser import create_parser
 
         for action in create_parser()._actions:
             if option in action.option_strings:
@@ -327,7 +327,7 @@ class TestTheFlagHelpMatchesTheBehaviour:
         assert "--baseline-tolerance" in self._help_for("--compare-to-baseline")
 
     def test_the_tolerance_flag_exists_and_is_off_by_default(self):
-        from lydite.cli.parser import create_parser
+        from heldtospec.cli.parser import create_parser
 
         args = create_parser().parse_args(["-c", "x.yaml"])
         assert args.baseline_tolerance is None

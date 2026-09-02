@@ -3,7 +3,7 @@ requires = ["setuptools>=80.3.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lydite"
+name = "heldtospec"
 version = "0.3.0"
 description = "Declarative data-quality validation for Python and Polars pipelines."
 readme = "README.md"
@@ -119,9 +119,9 @@ azure = [
 
 # cloud: All cloud storage connectors
 cloud = [
-    "lydite[s3]",
-    "lydite[gcs]",
-    "lydite[azure]",
+    "heldtospec[s3]",
+    "heldtospec[gcs]",
+    "heldtospec[azure]",
 ]
 
 # observability: Monitoring and metrics export
@@ -141,7 +141,7 @@ memory = [
 # ML and LLM metrics are separate source packages under packages/ and are
 # installed explicitly; including their unpublished distribution names here
 # made `pip install -e ".[all]"` fail in a source checkout.
-all = ["lydite[db]", "lydite[excel]", "lydite[xml]", "lydite[delta]", "lydite[iceberg]", "lydite[duckdb]", "lydite[streaming]", "lydite[stats]", "lydite[s3]", "lydite[gcs]", "lydite[azure]", "lydite[cloud]", "lydite[observability]", "lydite[memory]"]
+all = ["heldtospec[db]", "heldtospec[excel]", "heldtospec[xml]", "heldtospec[delta]", "heldtospec[iceberg]", "heldtospec[duckdb]", "heldtospec[streaming]", "heldtospec[stats]", "heldtospec[s3]", "heldtospec[gcs]", "heldtospec[azure]", "heldtospec[cloud]", "heldtospec[observability]", "heldtospec[memory]"]
 # docs: Documentation building with MkDocs Material
 docs = [
     "mkdocs>=1.5.0",
@@ -155,7 +155,7 @@ dev = [
     "pytest>=8.3.5",
     "pytest-mock>=3.14",
     "pytest-cov",
-    "pytest-asyncio>=0.24",  # For lydite.ratelimit.TokenBucket tests
+    "pytest-asyncio>=0.24",  # For heldtospec.ratelimit.TokenBucket tests
     "hypothesis",
     "ruff",
     "mypy",
@@ -172,63 +172,63 @@ dev = [
     "fastavro",    # Needed by tests/unit/test_ingest_avro.py to author .avro fixtures
     # tests/unit/test_ingest_iceberg.py builds its table with a SQL catalog,
     # which pyiceberg gates behind this extra. Reading Iceberg needs only
-    # `lydite[iceberg]`; without this the test skipped for everyone.
+    # `heldtospec[iceberg]`; without this the test skipped for everyone.
     "pyiceberg[sql-sqlite]>=0.6.0",
-    "lydite[db,excel,xml,delta,iceberg,duckdb,cloud,observability,memory,streaming,stats]",
-    "lydite[docs]",
+    "heldtospec[db,excel,xml,delta,iceberg,duckdb,cloud,observability,memory,streaming,stats]",
+    "heldtospec[docs]",
 ]
 
 [project.urls]
-Homepage = "https://github.com/yzm1/lydite"
-Changelog = "https://github.com/yzm1/lydite/blob/main/CHANGELOG.md"
-Documentation = "https://github.com/yzm1/lydite/tree/main/docs"
-Issues = "https://github.com/yzm1/lydite/issues"
-Repository = "https://github.com/yzm1/lydite"
+Homepage = "https://github.com/yzm1/heldtospec"
+Changelog = "https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/yzm1/heldtospec/tree/main/docs"
+Issues = "https://github.com/yzm1/heldtospec/issues"
+Repository = "https://github.com/yzm1/heldtospec"
 
 [project.scripts]
-lydite = "lydite.__main__:main"
+heldtospec = "heldtospec.__main__:main"
 
 # --- Plugin Entry Points ---
-# These entry point groups allow external packages to extend Lydite functionality
+# These entry point groups allow external packages to extend HeldToSpec functionality
 # by registering custom metrics, data sources, and output targets.
 #
-# API Version: v1 (Lydite 0.3.x)
+# API Version: v1 (HeldToSpec 0.3.x)
 # Plugins should declare API compatibility via metadata in their own pyproject.toml
 #
-# Plugin developers: run `lydite create-plugin <name>`, which writes a working
-# project from src/lydite/cli/templates/plugin
+# Plugin developers: run `heldtospec create-plugin <name>`, which writes a working
+# project from src/heldtospec/cli/templates/plugin
 # Documentation: docs/plugins.md
 
-[project.entry-points."lydite.metrics"]
+[project.entry-points."heldtospec.metrics"]
 # Metrics plugins: Import modules containing @register decorated metric functions
 # Format: "bundle_name" = "module.path"
 # Example: my_metrics = "my_company_metrics.quality"
 
-[project.entry-points."lydite.outputs"]
+[project.entry-points."heldtospec.outputs"]
 # Output plugins: Register OutputTarget implementations
 # Format: "type_name" = "module.path:ClassName"
 # Example: my_output = "my_company.outputs:CustomOutput"
 
-[project.entry-points."lydite.ingest"]
+[project.entry-points."heldtospec.ingest"]
 # Data source plugins: Register DataSourcePlugin implementations
 # Format: "plugin_name" = "module.path:PluginClass"
 # Example: my_source = "my_company.sources:CustomSourcePlugin"
 
-# The three groups above are the ones declared here, but lydite READS six.
-# The other three take no declaration in this file (nothing in lydite itself
+# The three groups above are the ones declared here, but heldtospec READS six.
+# The other three take no declaration in this file (nothing in heldtospec itself
 # registers under them) and were undocumented, including the one the bundled
 # plugin scaffold actually uses:
 #
-#   lydite.loaders  ingest/loaders.py:46   ".xyz" = "pkg.loaders:read_xyz"
-#   lydite.hooks    hooks/manager.py:14    "my_hook" = "pkg.hooks:MyHook"
-#   lydite.scopes   scopes/strategies/registry.py:13
+#   heldtospec.loaders  ingest/loaders.py:46   ".xyz" = "pkg.loaders:read_xyz"
+#   heldtospec.hooks    hooks/manager.py:14    "my_hook" = "pkg.hooks:MyHook"
+#   heldtospec.scopes   scopes/strategies/registry.py:13
 #                                          "my_scope" = "pkg.scopes:MyScope"
 
 # --- Tool Configurations ---
 
 [tool.setuptools.packages.find]
 where = ["./src"]
-include = ["lydite*"]
+include = ["heldtospec*"]
 exclude = ["tests*"]
 
 [tool.ruff]
@@ -252,7 +252,7 @@ lint.ignore = [
 # __all__. Ruff can't trace each __all__ entry back through the wildcard
 # imports, so it flags every entry as F405; the wildcards themselves are
 # already marked `# noqa: F401, F403` a few lines above.
-"src/lydite/testing/__init__.py" = ["F405"]
+"src/heldtospec/testing/__init__.py" = ["F405"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -268,7 +268,7 @@ quote-style = "double"
 # Note: this is deliberately newer than the package's minimum supported runtime
 # (3.10, see requires-python) because numpy's bundled .pyi stubs use PEP 695
 # `type` statements that mypy can only parse when targeting 3.12+; targeting
-# 3.10 here made mypy abort before checking a single lydite file.
+# 3.10 here made mypy abort before checking a single heldtospec file.
 python_version = "3.12"
 warn_return_any = true
 warn_unused_configs = true
@@ -293,8 +293,8 @@ filterwarnings = ["error"]
 [tool.coverage.run]
 source = ["src"]
 omit = [
-    "src/lydite/__main__.py",           # Entry point
-    "src/lydite/cli/__main__.py",       # Entry point
+    "src/heldtospec/__main__.py",           # Entry point
+    "src/heldtospec/cli/__main__.py",       # Entry point
     "*/tests/*",                        # Test files
 ]
 
@@ -358,7 +358,7 @@ skips = [
 # a fast test file is the version that actually gets run. redaction.py is the
 # right first target: it is small, it is security-critical, and a hole in it
 # is silent -- a secret reaching a log looks exactly like one that did not.
-source_paths = ["src/lydite/redaction.py"]
+source_paths = ["src/heldtospec/redaction.py"]
 pytest_add_cli_args_test_selection = ["tests/unit/test_redaction.py"]
 
 # Score at the time of writing: 45 of 47 mutants killed. It started at 13 of

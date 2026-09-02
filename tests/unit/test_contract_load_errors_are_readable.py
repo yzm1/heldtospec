@@ -25,8 +25,8 @@ import textwrap
 
 import pytest
 
-from lydite.contracts.parser import load_contract
-from lydite.errors import ConfigError
+from heldtospec.contracts.parser import load_contract
+from heldtospec.errors import ConfigError
 
 MINIMAL = """
 contract:

@@ -21,7 +21,7 @@ one case known to have the defect proves nothing by reporting zero.
 import ast
 import pathlib
 
-SOURCE_ROOT = pathlib.Path(__file__).resolve().parents[2] / "src" / "lydite"
+SOURCE_ROOT = pathlib.Path(__file__).resolve().parents[2] / "src" / "heldtospec"
 
 #: `expr_check`'s `auto` is a documented default, not an oversight, and
 #: `test_every_declared_mode_is_actually_dispatched` covers the risk it

@@ -1,6 +1,6 @@
 """An exported dbt schema must say which checks did not survive the export.
 
-`export-dbt` maps Lydite metrics onto dbt tests. Some have no equivalent, and
+`export-dbt` maps HeldToSpec metrics onto dbt tests. Some have no equivalent, and
 those were dropped from the output. The warning said
 
     Found 3 unmappable metrics. See output comments for details.
@@ -58,7 +58,7 @@ validate:
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "export-dbt",
             "-c",
             str(config),
@@ -92,12 +92,12 @@ def test_the_dropped_checks_are_named_in_the_file(exported):
 
 def test_the_file_says_dbt_will_not_check_them(exported):
     """Naming them is not enough - a reader needs to know the checks still run
-    in Lydite and simply are not represented here, or they may assume the
+    in HeldToSpec and simply are not represented here, or they may assume the
     coverage is gone entirely."""
     out, _ = exported
     text = out.read_text(encoding="utf-8")
     assert "NOT represented" in text
-    assert "Lydite" in text
+    assert "HeldToSpec" in text
 
 
 def test_the_output_is_still_valid_dbt_yaml(exported):
@@ -143,7 +143,7 @@ validate:
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "export-dbt",
             "-c",
             str(config),

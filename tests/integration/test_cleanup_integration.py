@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from lydite.resources import (
+from heldtospec.resources import (
     CleanupPriority,
     ManagedTempFile,
     cleanup_registry,

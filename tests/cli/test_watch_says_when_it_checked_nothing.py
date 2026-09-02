@@ -39,11 +39,11 @@ def workspace(tmp_path):
 
 def _run(workspace, *args):
     return subprocess.run(
-        [sys.executable, "-m", "lydite", *args],
+        [sys.executable, "-m", "heldtospec", *args],
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
         timeout=600,
     )
 
@@ -64,7 +64,7 @@ def _record(workspace, counts):
         workspace, "watch", "learn", "--history-dir", "history", "--min-samples", "2"
     )
     assert learned.returncode == 0, learned.stderr
-    stored = list((workspace / ".lydite" / "baselines").glob("*.json"))
+    stored = list((workspace / ".heldtospec" / "baselines").glob("*.json"))
     assert stored, "no baseline was written; the rest of this proves nothing"
     held = json.loads(stored[0].read_text())
     return next(iter(held.values()))["stats"]["sample_count"]

@@ -1,13 +1,13 @@
 import pytest
 
-from lydite.config.models import (
+from heldtospec.config.models import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,
     RootConfig,
 )
-from lydite.lineage.analyzer import ImpactAnalyzer
-from lydite.lineage.builder import LineageBuilder
+from heldtospec.lineage.analyzer import ImpactAnalyzer
+from heldtospec.lineage.builder import LineageBuilder
 
 
 @pytest.fixture
@@ -161,9 +161,9 @@ class TestValidateCatchesReferencesTheRunWillReject:
     and nothing downstream notices; and the graph gains a metric node for any
     string at all, so a typo rendered as a perfectly ordinary metric::
 
-        $ lydite lineage validate -c dangling.yaml
+        $ heldtospec lineage validate -c dangling.yaml
         Lineage validation passed. No issues found.          exit 0
-        $ lydite -c dangling.yaml
+        $ heldtospec -c dangling.yaml
         ERROR Task 't2' references unknown data source 'NO_SUCH_DATASET'.
               Defined data sources: ['sales'].                exit 2
 
@@ -250,8 +250,8 @@ class TestValidateCatchesReferencesTheRunWillReject:
         ]
 
     def test_a_real_metric_is_not_reported(self):
-        from lydite.metric_loader import discover_and_load_all_metrics
-        from lydite.registry import get_all_metrics
+        from heldtospec.metric_loader import discover_and_load_all_metrics
+        from heldtospec.registry import get_all_metrics
 
         discover_and_load_all_metrics()
         graph = self._graph(

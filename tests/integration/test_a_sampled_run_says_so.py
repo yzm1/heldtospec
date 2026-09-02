@@ -7,8 +7,8 @@ checked.
 
 It did not. Over a file of 10,000 clean rows followed by 5 bad ones:
 
-    lydite -c s.yaml                              -> exit 3, column_max 9999
-    lydite -c s.yaml --sample --sample-size 100   -> exit 0, column_max 1.0
+    heldtospec -c s.yaml                              -> exit 3, column_max 9999
+    heldtospec -c s.yaml --sample --sample-size 100   -> exit 0, column_max 1.0
 
 and the second wrote `"passed": true` with nothing anywhere in the JSON envelope
 about sampling. `metadata` carried timestamp, duration, version, counts,
@@ -61,7 +61,7 @@ outputs:
         encoding="utf-8",
     )
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config), *flags],
+        [sys.executable, "-m", "heldtospec", "-c", str(config), *flags],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -149,7 +149,7 @@ outputs:
         encoding="utf-8",
     )
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config)],
+        [sys.executable, "-m", "heldtospec", "-c", str(config)],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -185,7 +185,7 @@ validate:
             encoding="utf-8",
         )
         return subprocess.run(
-            [sys.executable, "-m", "lydite", "-c", str(config), *flags],
+            [sys.executable, "-m", "heldtospec", "-c", str(config), *flags],
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,
@@ -221,7 +221,7 @@ validate:
             encoding="utf-8",
         )
         output = subprocess.run(
-            [sys.executable, "-m", "lydite", "-c", str(config)],
+            [sys.executable, "-m", "heldtospec", "-c", str(config)],
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,
@@ -261,7 +261,7 @@ outputs:
             encoding="utf-8",
         )
         subprocess.run(
-            [sys.executable, "-m", "lydite", "-c", str(config), *flags],
+            [sys.executable, "-m", "heldtospec", "-c", str(config), *flags],
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,
@@ -282,8 +282,8 @@ outputs:
             node.get("name"): node.get("value")
             for node in suite.findall("./properties/property")
         }
-        assert properties.get("lydite.sampled") == "true"
-        assert "100 rows" in properties.get("lydite.sampling.run", "")
+        assert properties.get("heldtospec.sampled") == "true"
+        assert "100 rows" in properties.get("heldtospec.sampling.run", "")
 
     def test_a_full_report_carries_no_such_claim(self, clean_then_dirty, tmp_path):
         import xml.etree.ElementTree as ET

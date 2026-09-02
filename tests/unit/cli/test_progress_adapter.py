@@ -22,7 +22,7 @@ import pytest
 from rich.console import Console
 from rich.progress import Progress
 
-from lydite.cli.progress_adapter import RichProgressAdapter, SimpleProgressPrinter
+from heldtospec.cli.progress_adapter import RichProgressAdapter, SimpleProgressPrinter
 
 
 def _render(description: str, updates) -> str:
@@ -94,6 +94,6 @@ class TestSimpleProgressPrinter:
 
 
 def test_progress_flag_is_available():
-    from lydite.cli.parser import create_parser
+    from heldtospec.cli.parser import create_parser
 
     assert create_parser().parse_args(["--progress"]).progress is True

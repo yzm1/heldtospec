@@ -1,6 +1,6 @@
 """What an inferred config does and does not notice.
 
-`lydite infer` is only worth running if the config it writes catches the
+`heldtospec infer` is only worth running if the config it writes catches the
 problems the data later develops. Each drift below is applied to the same
 dataset the config was inferred from, and the run's verdict is asserted -- so
 "infer produces a useful config" is a measurement rather than a claim.
@@ -14,7 +14,7 @@ It does not catch volume. There is no `row_count` check, deliberately: one
 observation cannot say whether five rows tomorrow is a broken upstream job or
 a quiet Sunday, and a bound guessed from a single sample false-alarms on the
 first legitimate change. SCHEMA_INFERENCE.md now says so and points at
-`lydite watch`, which learns volume from history instead of guessing it.
+`heldtospec watch`, which learns volume from history instead of guessing it.
 
 The collapse case is asserted here as *passing*. If it ever starts failing,
 inference has gained a volume check and that documentation is stale.
@@ -28,7 +28,7 @@ import sys
 import polars as pl
 import pytest
 
-from lydite.errors import ExitCode
+from heldtospec.errors import ExitCode
 
 
 @pytest.fixture(scope="module")
@@ -44,11 +44,19 @@ def inferred(tmp_path_factory):
     ).write_csv(workspace / "clean.csv")
 
     generated = subprocess.run(
-        [sys.executable, "-m", "lydite", "infer", "clean.csv", "-o", "inferred.yaml"],
+        [
+            sys.executable,
+            "-m",
+            "heldtospec",
+            "infer",
+            "clean.csv",
+            "-o",
+            "inferred.yaml",
+        ],
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
         timeout=600,
     )
     assert generated.returncode == 0, generated.stderr
@@ -61,11 +69,11 @@ def inferred(tmp_path_factory):
 def _verdict(workspace, frame: pl.DataFrame) -> int:
     frame.write_csv(workspace / "dirty.csv")
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", "check.yaml"],
+        [sys.executable, "-m", "heldtospec", "-c", "check.yaml"],
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
         timeout=600,
     ).returncode
 

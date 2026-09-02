@@ -1,6 +1,6 @@
 import polars as pl
 
-from lydite.infer.patterns import detect_common_pattern
+from heldtospec.infer.patterns import detect_common_pattern
 
 
 def test_detect_uuid():

@@ -58,7 +58,7 @@ def test_the_consequence_is_stated_not_just_the_default(reference):
 
 def test_every_registered_output_is_named(reference):
     """The `type` row lists what may be written there, so it must stay honest."""
-    from lydite.output import output_registry
+    from heldtospec.output import output_registry
 
     section = reference.split("\n## Outputs\n", 1)[1].split("\n## ", 1)[0]
     missing = sorted(

@@ -1,6 +1,6 @@
 """The dbt export must see `column_thresholds`, not only `thresholds`.
 
-Lydite measures percentages where dbt asserts absolutes, so exporting
+HeldToSpec measures percentages where dbt asserts absolutes, so exporting
 `column_uniqueness_percentage` as dbt's `unique` is stricter than the config
 unless the config asked for exactly 100%. `DbtExporter` already warned about
 that -- but it read `task.thresholds` only, and a per-column rule keeps its
@@ -27,8 +27,8 @@ from __future__ import annotations
 import pytest
 import yaml
 
-from lydite.cli.dbt import DbtExporter
-from lydite.config.models import RootConfig
+from heldtospec.cli.dbt import DbtExporter
+from heldtospec.config.models import RootConfig
 
 
 def _config(threshold_block: str) -> RootConfig:

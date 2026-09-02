@@ -14,8 +14,8 @@ import io
 import re
 import warnings
 
-from lydite.validation.formatters import JunitFormatter
-from lydite.validation.models import ConfigValidationReport, ValidationSummary
+from heldtospec.validation.formatters import JunitFormatter
+from heldtospec.validation.models import ConfigValidationReport, ValidationSummary
 
 
 def _summary():
@@ -64,9 +64,9 @@ def test_converter_timestamps_are_aware():
     """The other two construction sites must agree with the default."""
     import polars as pl
 
-    from lydite.config import RootConfig
-    from lydite.errors import ExitCode
-    from lydite.validation.converter import convert_to_report
+    from heldtospec.config import RootConfig
+    from heldtospec.errors import ExitCode
+    from heldtospec.validation.converter import convert_to_report
 
     empty = convert_to_report(pl.DataFrame(), [], ExitCode.SUCCESS, RootConfig())
     assert empty.timestamp.tzinfo is not None

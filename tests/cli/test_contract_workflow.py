@@ -1,7 +1,7 @@
 """The `contract init` -> `contract verify` workflow, end to end.
 
-The documented contract workflow had never worked. Running `lydite contract
-init` on a CSV and then `lydite contract verify` on the contract it produced,
+The documented contract workflow had never worked. Running `heldtospec contract
+init` on a CSV and then `heldtospec contract verify` on the contract it produced,
 against the very data it was generated from, failed at three separate layers::
 
     AttributeError: 'dict' object has no attribute 'name'          # mapper
@@ -34,7 +34,7 @@ def data_csv(tmp_path):
 
 def run_cli(*args, timeout=300):
     return subprocess.run(
-        [sys.executable, "-m", "lydite.cli.main", *map(str, args)],
+        [sys.executable, "-m", "heldtospec.cli.main", *map(str, args)],
         capture_output=True,
         text=True,
         timeout=timeout,

@@ -19,8 +19,8 @@ import uuid
 import polars as pl
 import pytest
 
-import lydite.metrics  # noqa: F401  (registers the metrics)
-from lydite.registry import get_all_metadata
+import heldtospec.metrics  # noqa: F401  (registers the metrics)
+from heldtospec.registry import get_all_metadata
 
 V4 = str(uuid.uuid4())
 FUTURE = dt.datetime(2090, 1, 1)

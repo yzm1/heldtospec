@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from lydite.cli.migrate import migrate_gx, register_migrate_commands
+from heldtospec.cli.migrate import migrate_gx, register_migrate_commands
 
 
 @pytest.fixture
@@ -54,7 +54,7 @@ def test_migrate_gx_cli_basic(sample_gx_suite_file, tmp_path):
     survive with their bounds - so the assertions follow the values to where
     the config language puts them.
     """
-    output_path = tmp_path / "lydite_config.yaml"
+    output_path = tmp_path / "heldtospec_config.yaml"
 
     exit_code = migrate_gx(sample_gx_suite_file, output_path)
 
@@ -87,8 +87,8 @@ def test_migrate_gx_cli_basic(sample_gx_suite_file, tmp_path):
 def test_migrate_gx_every_emitted_parameter_is_accepted(sample_gx_suite_file, tmp_path):
     """The property behind the rewrite above: nothing in `parameters` may be a
     name its metric would reject."""
-    from lydite.metric_loader import discover_and_load_all_metrics
-    from lydite.registry import get_all_metrics, get_metric_metadata
+    from heldtospec.metric_loader import discover_and_load_all_metrics
+    from heldtospec.registry import get_all_metrics, get_metric_metadata
 
     discover_and_load_all_metrics()
     registry = get_all_metrics()
@@ -120,10 +120,10 @@ def test_migrate_gx_every_emitted_parameter_is_accepted(sample_gx_suite_file, tm
 
 
 def test_migrate_gx_output_is_loadable(sample_gx_suite_file, tmp_path):
-    """The migrated config must be one lydite accepts."""
+    """The migrated config must be one heldtospec accepts."""
     import yaml as _yaml
 
-    from lydite.config import RootConfig
+    from heldtospec.config import RootConfig
 
     output_path = tmp_path / "c.yaml"
     assert migrate_gx(sample_gx_suite_file, output_path) == 0

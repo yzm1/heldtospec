@@ -1,11 +1,11 @@
-"""`lydite create-plugin` must produce a project that actually works.
+"""`heldtospec create-plugin` must produce a project that actually works.
 
 The rename step only rewrote `pyproject.toml` and `README.md`, so the
 generated project's own test suite still imported the template package and
 failed to collect::
 
-    tests/test_metrics.py:7: import lydite_example_plugin.metrics
-    ModuleNotFoundError: No module named 'lydite_example_plugin'
+    tests/test_metrics.py:7: import heldtospec_example_plugin.metrics
+    ModuleNotFoundError: No module named 'heldtospec_example_plugin'
 
 The name was also unvalidated, so both of these succeeded and reported
 success while producing something unusable::
@@ -19,16 +19,16 @@ import sys
 
 import pytest
 
-from lydite.cli.create_plugin import create_plugin
+from heldtospec.cli.create_plugin import create_plugin
 
-TEMPLATE_MARKERS = ("lydite_example_plugin", "lydite-example-plugin")
+TEMPLATE_MARKERS = ("heldtospec_example_plugin", "heldtospec-example-plugin")
 
 
 @pytest.fixture
 def made(tmp_path):
     """Generate a plugin and return its path."""
-    assert create_plugin("lydite-my-plugin", output_dir=str(tmp_path)) == 0
-    project = tmp_path / "lydite-my-plugin"
+    assert create_plugin("heldtospec-my-plugin", output_dir=str(tmp_path)) == 0
+    project = tmp_path / "heldtospec-my-plugin"
     assert project.is_dir()
     return project
 
@@ -61,12 +61,12 @@ class TestGeneratedProjectIsUsable:
         assert "ModuleNotFoundError" not in result.stdout + result.stderr
 
     def test_the_package_directory_is_renamed(self, made):
-        assert (made / "src" / "lydite_my_plugin").is_dir()
-        assert not (made / "src" / "lydite_example_plugin").exists()
+        assert (made / "src" / "heldtospec_my_plugin").is_dir()
+        assert not (made / "src" / "heldtospec_example_plugin").exists()
 
     def test_pyproject_names_the_new_project(self, made):
         content = (made / "pyproject.toml").read_text(encoding="utf-8")
-        assert "lydite-my-plugin" in content
+        assert "heldtospec-my-plugin" in content
 
 
 class TestNameValidation:
@@ -93,7 +93,12 @@ class TestNameValidation:
 
     def test_a_good_name_is_still_accepted(self, tmp_path):
         """The risk of validation is rejecting names that were fine."""
-        for name in ("lydite-my-plugin", "lydite_my_plugin", "myplugin", "plugin2"):
+        for name in (
+            "heldtospec-my-plugin",
+            "heldtospec_my_plugin",
+            "myplugin",
+            "plugin2",
+        ):
             target = tmp_path / name
             assert create_plugin(name, output_dir=str(tmp_path)) == 0, name
             assert target.is_dir()
@@ -101,13 +106,13 @@ class TestNameValidation:
 
 class TestExistingDirectory:
     def test_refuses_to_overwrite(self, tmp_path, capsys):
-        (tmp_path / "lydite-my-plugin").mkdir()
-        assert create_plugin("lydite-my-plugin", output_dir=str(tmp_path)) == 1
+        (tmp_path / "heldtospec-my-plugin").mkdir()
+        assert create_plugin("heldtospec-my-plugin", output_dir=str(tmp_path)) == 1
         assert "already exists" in capsys.readouterr().out
 
 
 class TestTheScaffoldTeachesTheRealValidationResult:
-    """`lydite create-plugin` hands every third-party author this code, so a
+    """`heldtospec create-plugin` hands every third-party author this code, so a
     wrong attribute name in it propagates into every plugin written from it.
 
     `ValidationResult` carries `passed, results, violations, exit_code, config,
@@ -127,14 +132,14 @@ class TestTheScaffoldTeachesTheRealValidationResult:
         import importlib.util
         from pathlib import Path
 
-        import lydite.cli
+        import heldtospec.cli
 
         path = (
-            Path(lydite.cli.__file__).parent
+            Path(heldtospec.cli.__file__).parent
             / "templates"
             / "plugin"
             / "src"
-            / "lydite_example_plugin"
+            / "heldtospec_example_plugin"
             / f"{name}.py"
         )
         spec = importlib.util.spec_from_file_location(f"_tpl_{name}", path)
@@ -145,8 +150,8 @@ class TestTheScaffoldTeachesTheRealValidationResult:
     def _result(self):
         import polars as pl
 
-        from lydite.api import ValidationResult
-        from lydite.errors import ExitCode
+        from heldtospec.api import ValidationResult
+        from heldtospec.errors import ExitCode
 
         # This said `passed=False`, which the constructor discarded; the
         # scaffold fixture was therefore a *passing* result. `passed` is
@@ -186,7 +191,7 @@ class TestTheScaffoldTeachesTheRealValidationResult:
         """
         import dataclasses
 
-        from lydite.api import ValidationResult
+        from heldtospec.api import ValidationResult
 
         fields = {f.name for f in dataclasses.fields(ValidationResult)}
 
@@ -283,9 +288,9 @@ class TestEveryConfigSnippetInTheScaffoldLoads:
         import re
         from pathlib import Path
 
-        import lydite.cli
+        import heldtospec.cli
 
-        root = Path(lydite.cli.__file__).parent / "templates" / "plugin"
+        root = Path(heldtospec.cli.__file__).parent / "templates" / "plugin"
         found = []
         for path in sorted(root.rglob("*")):
             if not path.is_file() or path.suffix not in (".py", ".md"):
@@ -309,7 +314,7 @@ class TestEveryConfigSnippetInTheScaffoldLoads:
     def test_each_one_validates(self):
         import yaml
 
-        from lydite.config import RootConfig
+        from heldtospec.config import RootConfig
 
         failures = []
         for name, snippet in self._snippets():
@@ -393,9 +398,9 @@ class TestTheLinksAPluginDeveloperFollows:
         assert not missing, missing
 
     def test_every_entry_point_group_the_code_reads_is_documented(self):
-        """The commented list in pyproject named three of six. `lydite.loaders`
+        """The commented list in pyproject named three of six. `heldtospec.loaders`
         - the one the bundled scaffold uses - was not among them."""
-        from lydite.plugin_contract import PLUGIN_ENTRY_POINT_GROUPS
+        from heldtospec.plugin_contract import PLUGIN_ENTRY_POINT_GROUPS
 
         root = self._repo_root()
         read_by_code = set(PLUGIN_ENTRY_POINT_GROUPS)

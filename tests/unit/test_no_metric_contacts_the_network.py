@@ -1,10 +1,10 @@
 """The privacy policy's central claim, held to the code.
 
-`docs/PRIVACY.md` says Lydite contacts nothing unless a network-backed feature
+`docs/PRIVACY.md` says HeldToSpec contacts nothing unless a network-backed feature
 is explicitly configured, and lists what those are. Two claims in it are the
 kind that rot silently:
 
-* importing Lydite - including full metric discovery, which imports every
+* importing HeldToSpec - including full metric discovery, which imports every
   installed plugin's top-level code - contacts nothing; and
 * `reasoning_quality_assessment_llm`, whose name says otherwise, scores text
   length locally and reaches no provider. A previous audit found that metric
@@ -22,8 +22,8 @@ import socket
 import polars as pl
 import pytest
 
-import lydite.metrics  # noqa: F401  (populates the registry)
-from lydite.metric_loader import discover_and_load_all_metrics
+import heldtospec.metrics  # noqa: F401  (populates the registry)
+from heldtospec.metric_loader import discover_and_load_all_metrics
 
 discover_and_load_all_metrics()
 
@@ -60,7 +60,7 @@ LOCAL_ONLY_METRICS = [
 @pytest.mark.parametrize("metric_name", LOCAL_ONLY_METRICS)
 def test_the_metric_contacts_nothing(metric_name, no_network):
     """Each of these has a name suggesting a remote call and makes none."""
-    from lydite.registry import get_all_metadata
+    from heldtospec.registry import get_all_metadata
 
     metadata = get_all_metadata().get(metric_name)
     if metadata is None:
@@ -76,7 +76,7 @@ def test_the_metric_contacts_nothing(metric_name, no_network):
 def test_the_network_metric_is_still_declared_as_one():
     """Guard: the list above must not quietly swallow the one metric that
     genuinely does reach out, which would make this file a false assurance."""
-    from lydite.registry import get_all_metadata
+    from heldtospec.registry import get_all_metadata
 
     assert "research_source_url_validity" in get_all_metadata()
     assert "research_source_url_validity" not in LOCAL_ONLY_METRICS

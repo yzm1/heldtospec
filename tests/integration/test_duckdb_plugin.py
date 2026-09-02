@@ -2,8 +2,8 @@ import duckdb
 import polars as pl
 import pytest
 
-from lydite.config import DatabaseSource, FileSource
-from lydite.ingest import load_source
+from heldtospec.config import DatabaseSource, FileSource
+from heldtospec.ingest import load_source
 
 
 @pytest.fixture

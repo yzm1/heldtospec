@@ -3,7 +3,7 @@
 `plugin_contract.PLUGIN_ENTRY_POINT_GROUPS` declares six: metrics, loaders,
 outputs, ingest, scopes, hooks. `plugins list` has a section and a filter flag
 for four of them, and its no-filter path shows those same four. A user who
-installed a `lydite.hooks` or `lydite.ingest` plugin and ran `plugins list` to
+installed a `heldtospec.hooks` or `heldtospec.ingest` plugin and ran `plugins list` to
 check it had loaded saw nothing, with no way to distinguish that from the
 plugin not being installed at all.
 
@@ -13,15 +13,20 @@ to say so rather than to build two more registry-backed sections.
 
 import importlib
 
-from lydite.plugin_contract import PLUGIN_ENTRY_POINT_GROUPS
+from heldtospec.plugin_contract import PLUGIN_ENTRY_POINT_GROUPS
 
-plugins_mod = importlib.import_module("lydite.cli.plugins")
+plugins_mod = importlib.import_module("heldtospec.cli.plugins")
 
 #: The groups `plugins list` actually renders.
-RENDERED = {"lydite.metrics", "lydite.loaders", "lydite.outputs", "lydite.scopes"}
+RENDERED = {
+    "heldtospec.metrics",
+    "heldtospec.loaders",
+    "heldtospec.outputs",
+    "heldtospec.scopes",
+}
 
 #: The groups it does not, and therefore must point elsewhere for.
-OMITTED = {"lydite.hooks", "lydite.ingest"}
+OMITTED = {"heldtospec.hooks", "heldtospec.ingest"}
 
 
 def test_the_split_still_matches_the_declared_groups():
@@ -49,7 +54,7 @@ def test_entrypoints_still_covers_all_six():
     given environment decides what a real run prints.
     """
     source = (
-        importlib.resources.files("lydite.cli").joinpath("plugins.py").read_text()
+        importlib.resources.files("heldtospec.cli").joinpath("plugins.py").read_text()
         if hasattr(importlib, "resources")
         else ""
     )

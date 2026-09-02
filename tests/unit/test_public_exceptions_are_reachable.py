@@ -1,8 +1,8 @@
 """Which public exception classes a caller can actually catch.
 
-`lydite.__all__` exports 37 exception classes. Fourteen are raised or caught
+`heldtospec.__all__` exports 37 exception classes. Fourteen are raised or caught
 somewhere in the package. The other 23 are exported, rendered in the API
-reference, and never occur: a caller can write `except lydite.OutputWriteError`
+reference, and never occur: a caller can write `except heldtospec.OutputWriteError`
 around every call they make and it will never fire.
 
 That is not a bug in itself -- an exception hierarchy is often designed ahead
@@ -28,7 +28,7 @@ import re
 
 import pytest
 
-import lydite
+import heldtospec
 
 SRC = pathlib.Path(__file__).resolve().parents[2] / "src"
 
@@ -65,9 +65,9 @@ NEVER_RAISED = {
 def _public_exceptions() -> list[str]:
     return sorted(
         name
-        for name in lydite.__all__
-        if inspect.isclass(getattr(lydite, name, None))
-        and issubclass(getattr(lydite, name), BaseException)
+        for name in heldtospec.__all__
+        if inspect.isclass(getattr(heldtospec, name, None))
+        and issubclass(getattr(heldtospec, name), BaseException)
     )
 
 
@@ -102,7 +102,7 @@ def test_every_public_exception_is_reachable_or_listed():
 
 def test_the_listed_ones_are_still_exported():
     """An entry naming a class that no longer exists hides its replacement."""
-    missing = sorted(name for name in NEVER_RAISED if name not in lydite.__all__)
+    missing = sorted(name for name in NEVER_RAISED if name not in heldtospec.__all__)
     assert missing == [], missing
 
 
@@ -110,7 +110,7 @@ def test_the_listed_ones_are_still_exported():
 def test_a_listed_exception_is_at_least_constructible(name):
     """If it is going to sit in the public surface, it must not be broken:
     a caller who catches it should also be able to raise it themselves."""
-    cls = getattr(lydite, name)
+    cls = getattr(heldtospec, name)
     with pytest.raises(cls):
         raise cls("probe")
 
@@ -121,4 +121,4 @@ def test_the_reachable_ones_are_the_documented_majority_case():
     source = _package_source()
     reachable = [n for n in _public_exceptions() if _is_reachable(n, source)]
     assert len(reachable) + len(NEVER_RAISED) == len(_public_exceptions())
-    assert "LyditeError" in reachable, "the base class must stay catchable"
+    assert "HeldToSpecError" in reachable, "the base class must stay catchable"

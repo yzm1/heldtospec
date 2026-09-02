@@ -25,9 +25,9 @@ its answer was thrown away.
 
 import pytest
 
-from lydite.config.models import ValidatorConfig
-from lydite.validation.thresholds import ThresholdViolation, apply_validators
-from lydite.validation.validators import (
+from heldtospec.config.models import ValidatorConfig
+from heldtospec.validation.thresholds import ThresholdViolation, apply_validators
+from heldtospec.validation.validators import (
     ValidationOutcome,
     get_default_validator_registry,
     register_validator,
@@ -115,7 +115,7 @@ def test_numeric_failures_are_unchanged():
 
 def test_the_violation_survives_serialization():
     """A violation nothing can render is not much better than a dropped one."""
-    from lydite.results import ExecutionStatus, TaskResult
+    from heldtospec.results import ExecutionStatus, TaskResult
 
     violation = _apply(DRIFT)[0]
     assert isinstance(violation, ThresholdViolation)

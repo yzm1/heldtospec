@@ -4,9 +4,9 @@ Three code paths answer "can this config run?" -- `--validate-config`,
 `doctor -c`, and `--plan`. The first two were made to share
 `collect_config_issues`. `--plan` was not, and it disagreed with both:
 
-    lydite -c bad.yaml --plan             exit 0
-    lydite -c bad.yaml                    exit 1
-    lydite -c bad.yaml --validate-config  exit 1
+    heldtospec -c bad.yaml --plan             exit 0
+    heldtospec -c bad.yaml                    exit 1
+    heldtospec -c bad.yaml --validate-config  exit 1
 
 on a config whose task named a scope that does not exist. `DryRunExecutor`
 skipped config-level checks deliberately -- the comment read "implicit in
@@ -44,7 +44,7 @@ validate:
 
 def _exit_code(config: Path, *flags: str) -> int:
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config), *flags],
+        [sys.executable, "-m", "heldtospec", "-c", str(config), *flags],
         capture_output=True,
         timeout=300,
     ).returncode
@@ -53,7 +53,7 @@ def _exit_code(config: Path, *flags: str) -> int:
 @pytest.mark.parametrize("flags", [(), ("--plan",), ("--validate-config",)])
 def test_a_config_naming_an_unknown_scope_is_rejected_by_every_path(flags, tmp_path):
     assert _exit_code(_write(tmp_path, "not_a_scope"), *flags) != 0, (
-        f"lydite {' '.join(flags)} accepted a config the other paths reject"
+        f"heldtospec {' '.join(flags)} accepted a config the other paths reject"
     )
 
 

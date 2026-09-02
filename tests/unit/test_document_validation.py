@@ -7,12 +7,12 @@ import json
 import pytest
 from pydantic import ValidationError
 
-import lydite
-from lydite.config import RootConfig
-from lydite.config.models import DocumentCheck, DocumentValidation
-from lydite.document import load_document, select_document_values, validate_document
-from lydite.errors import ExitCode
-from lydite.results import ExecutionStatus
+import heldtospec
+from heldtospec.config import RootConfig
+from heldtospec.config.models import DocumentCheck, DocumentValidation
+from heldtospec.document import load_document, select_document_values, validate_document
+from heldtospec.errors import ExitCode
+from heldtospec.results import ExecutionStatus
 
 
 @pytest.mark.parametrize(
@@ -128,7 +128,7 @@ def test_failed_assertions_are_normal_validation_violations(tmp_path):
         }
     )
 
-    result = lydite.validate(config)
+    result = heldtospec.validate(config)
 
     assert result.exit_code == ExitCode.THRESHOLD_VIOLATION
     assert result.passed is False
@@ -167,7 +167,7 @@ def test_document_only_config_can_pass_end_to_end(tmp_path):
         }
     )
 
-    result = lydite.validate(config)
+    result = heldtospec.validate(config)
 
     assert result.exit_code == ExitCode.SUCCESS
     assert result.passed is True
@@ -177,17 +177,17 @@ def test_document_only_config_can_pass_end_to_end(tmp_path):
 
 
 def test_dry_run_plans_and_reads_document_sources(tmp_path):
-    from lydite.dry_run import DryRunConfig, DryRunExecutor, DryRunLevel
+    from heldtospec.dry_run import DryRunConfig, DryRunExecutor, DryRunLevel
 
     source = tmp_path / "manifest.json"
-    source.write_text('{"name": "lydite"}', encoding="utf-8")
+    source.write_text('{"name": "heldtospec"}', encoding="utf-8")
     config = RootConfig.model_validate(
         {
             "document": [
                 {
                     "name": "manifest",
                     "source": str(source),
-                    "checks": [{"path": "$.name", "equals": "lydite"}],
+                    "checks": [{"path": "$.name", "equals": "heldtospec"}],
                 }
             ]
         }

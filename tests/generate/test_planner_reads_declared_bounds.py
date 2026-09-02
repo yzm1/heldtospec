@@ -1,4 +1,4 @@
-"""`lydite generate` must honour what `lydite infer` writes.
+"""`heldtospec generate` must honour what `heldtospec infer` writes.
 
 `infer` describes a numeric column with `range_check` (`parameters: min, max`)
 and pins its type with `schema_match`'s `expected_schema`. The planner read
@@ -10,7 +10,7 @@ round-trip `infer -> generate -> validate` could not pass.
 
 import polars as pl
 
-from lydite.config.models import (
+from heldtospec.config.models import (
     AnalysisTask,
     ColumnMetricRule,
     DataSourceDefinition,
@@ -18,9 +18,9 @@ from lydite.config.models import (
     ParameterizedMetric,
     RootConfig,
 )
-from lydite.generate.generators import DataGenerator
-from lydite.generate.models import DataType
-from lydite.generate.planner import GenerationPlanner
+from heldtospec.generate.generators import DataGenerator
+from heldtospec.generate.models import DataType
+from heldtospec.generate.planner import GenerationPlanner
 
 
 def _config(*tasks: AnalysisTask) -> RootConfig:

@@ -24,7 +24,7 @@ import textwrap
 
 import pytest
 
-from lydite.errors import ExitCode
+from heldtospec.errors import ExitCode
 
 
 def _write(tmp_path, name, body):
@@ -35,11 +35,11 @@ def _write(tmp_path, name, body):
 
 def _run(config, *extra):
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config), *extra],
+        [sys.executable, "-m", "heldtospec", "-c", str(config), *extra],
         capture_output=True,
         text=True,
         cwd=config.parent,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
         timeout=300,
     )
 
@@ -88,9 +88,9 @@ def test_a_config_error_found_while_running_exits_one_too(data):
 def test_a_metric_that_raises_is_still_a_metric_error(data, monkeypatch, request):
     """The distinction this rests on: a metric failing on data is not a config
     error, and must keep its own code."""
-    import lydite
-    from lydite import register
-    from lydite.registry import _REGISTRY
+    import heldtospec
+    from heldtospec import register
+    from heldtospec.registry import _REGISTRY
 
     @register
     def a_metric_that_raises_here(lf):
@@ -119,7 +119,7 @@ def test_a_metric_that_raises_is_still_a_metric_error(data, monkeypatch, request
     # The subprocess cases get this from `cwd=config.parent`; in-process the
     # relative `path: d.csv` resolves against the test's directory instead.
     monkeypatch.chdir(data)
-    result = lydite.validate(str(config))
+    result = heldtospec.validate(str(config))
     assert result.exit_code == ExitCode.METRIC_ERROR
 
 

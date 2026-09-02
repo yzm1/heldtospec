@@ -1,6 +1,6 @@
 import pytest
 
-from lydite.config.loader import ConfigLoader
+from heldtospec.config.loader import ConfigLoader
 
 
 @pytest.fixture

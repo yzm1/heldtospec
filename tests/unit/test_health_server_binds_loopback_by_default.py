@@ -19,8 +19,8 @@ import logging
 
 import pytest
 
-from lydite.config.models import HealthConfig
-from lydite.health.server import HealthServer
+from heldtospec.config.models import HealthConfig
+from heldtospec.health.server import HealthServer
 
 
 def test_the_config_default_is_loopback():

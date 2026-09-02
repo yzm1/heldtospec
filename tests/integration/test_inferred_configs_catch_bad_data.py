@@ -1,4 +1,4 @@
-"""A config produced by `lydite infer` has to be able to fail.
+"""A config produced by `heldtospec infer` has to be able to fail.
 
 `tests/cli/test_infer.py` already asserts the generated config loads and defines
 tasks. That is necessary and much weaker than it looks: a config whose every
@@ -69,7 +69,7 @@ def datasets(tmp_path_factory):
 
 def _run(*argv):
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", *argv],
+        [sys.executable, "-m", "heldtospec", *argv],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

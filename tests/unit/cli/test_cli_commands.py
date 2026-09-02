@@ -1,7 +1,7 @@
 # tests/unit/test_config.py
 import yaml
 
-from lydite.config import (
+from heldtospec.config import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,

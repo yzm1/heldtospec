@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pytest
 
-from lydite.errors import ExitCode
+from heldtospec.errors import ExitCode
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ROWS = 2_000_000
@@ -87,7 +87,7 @@ TASK_MARKER = "Running AnalysisTask"
 def _run_and_interrupt(config, signals=1, after=0.4, extra=()):
     """Start a run, wait until it is really working, then SIGINT the group."""
     process = subprocess.Popen(
-        [sys.executable, "-m", "lydite", "-c", str(config), *extra],
+        [sys.executable, "-m", "heldtospec", "-c", str(config), *extra],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -149,7 +149,13 @@ def uninterrupted(tmp_path_factory, data):
     tmp_path = tmp_path_factory.mktemp("baseline")
     started = time.time()
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(_config(tmp_path, data, tasks=1))],
+        [
+            sys.executable,
+            "-m",
+            "heldtospec",
+            "-c",
+            str(_config(tmp_path, data, tasks=1)),
+        ],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -224,7 +230,13 @@ def test_an_uninterrupted_run_is_unaffected(tmp_path, data):
     """Over-eager polling would be its own defect - a run nobody interrupted
     must still finish and report success."""
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(_config(tmp_path, data, tasks=1))],
+        [
+            sys.executable,
+            "-m",
+            "heldtospec",
+            "-c",
+            str(_config(tmp_path, data, tasks=1)),
+        ],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -270,7 +282,7 @@ class TestParallelExecutionIsNotAnException:
             [
                 sys.executable,
                 "-m",
-                "lydite",
+                "heldtospec",
                 "-c",
                 str(_config(tmp_path, data, tasks=1)),
                 "--parallel",
@@ -290,7 +302,7 @@ class TestParallelExecutionIsNotAnException:
             [
                 sys.executable,
                 "-m",
-                "lydite",
+                "heldtospec",
                 "-c",
                 str(_config(tmp_path, data, tasks=1)),
                 "--parallel",

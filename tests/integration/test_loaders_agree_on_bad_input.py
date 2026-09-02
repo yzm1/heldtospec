@@ -46,7 +46,7 @@ def _run(tmp_path, data_path):
         encoding="utf-8",
     )
     completed = subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config)],
+        [sys.executable, "-m", "heldtospec", "-c", str(config)],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -91,7 +91,7 @@ def test_the_sweep_covers_the_loaders_that_exist():
     """Derived from the registry rather than from the list above, so a new file
     plugin is noticed here instead of being silently untested - the lesson of
     findings 449 and 462."""
-    from lydite.ingest import registry
+    from heldtospec.ingest import registry
 
     handled = set()
     for plugin in registry._plugins:

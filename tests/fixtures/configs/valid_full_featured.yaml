@@ -1,8 +1,8 @@
-# Full-featured Lydite configuration
+# Full-featured HeldToSpec configuration
 # Demonstrates all major configuration options
 
 # `metrics.basic_stats` and `metrics.completeness` are not importable; the
-# modules are `lydite.metrics.*`. Declaring them made this config exit 7,
+# modules are `heldtospec.metrics.*`. Declaring them made this config exit 7,
 # PLUGIN_ERROR -- "Metrics package/module 'metrics.basic_stats' was not
 # found". The fixture test never noticed because it loads metrics without
 # passing the config, so the declaration was never attempted. Built-in

@@ -63,7 +63,7 @@ def _write(tmp_path, references: str):
 
 def _run(config, *flags):
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "--config", str(config), *flags],
+        [sys.executable, "-m", "heldtospec", "--config", str(config), *flags],
         capture_output=True,
         text=True,
         timeout=300,

@@ -21,8 +21,8 @@ from __future__ import annotations
 
 import pytest
 
-from lydite.ingest.loaders import list_supported_extensions
-from lydite.ingest.remote_guard import _HTML_SHAPED_EXTENSIONS, _guarded_extensions
+from heldtospec.ingest.loaders import list_supported_extensions
+from heldtospec.ingest.remote_guard import _HTML_SHAPED_EXTENSIONS, _guarded_extensions
 
 
 def _normalised() -> set[str]:

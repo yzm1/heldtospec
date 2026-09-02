@@ -3,10 +3,10 @@
 import ast
 from pathlib import Path
 
-from lydite.dry_run import PlanDiagnostic
-from lydite.planning import ExecutionPlan
+from heldtospec.dry_run import PlanDiagnostic
+from heldtospec.planning import ExecutionPlan
 
-SRC = Path(__file__).resolve().parents[2] / "src" / "lydite"
+SRC = Path(__file__).resolve().parents[2] / "src" / "heldtospec"
 
 
 def test_only_the_runtime_planner_defines_execution_plan():

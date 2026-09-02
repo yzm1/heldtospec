@@ -20,7 +20,7 @@ COMMUNITY_FILES = {
     "CITATION.cff",
 }
 PUBLIC_GUIDES = {
-    "docs/CHOOSING_LYDITE.md",
+    "docs/CHOOSING_HELDTOSPEC.md",
     "docs/MAINTENANCE.md",
     "docs/PRIVACY.md",
 }
@@ -43,7 +43,7 @@ def test_citation_matches_package_identity():
     citation = yaml.safe_load((REPO_ROOT / "CITATION.cff").read_text(encoding="utf-8"))
 
     assert citation["cff-version"] == "1.2.0"
-    assert citation["title"] == "Lydite"
+    assert citation["title"] == "HeldToSpec"
     assert citation["version"] == project["version"]
     assert citation["license"] == project["license"]
     assert citation["repository-code"] == project["urls"]["Repository"]
@@ -89,8 +89,8 @@ def test_issue_entry_points_route_support_and_security_safely():
 
     assert config["blank_issues_enabled"] is False
     contact_urls = {link["url"] for link in config["contact_links"]}
-    assert "https://github.com/yzm1/lydite/security/policy" in contact_urls
-    assert "https://github.com/yzm1/lydite/blob/main/SUPPORT.md" in contact_urls
+    assert "https://github.com/yzm1/heldtospec/security/policy" in contact_urls
+    assert "https://github.com/yzm1/heldtospec/blob/main/SUPPORT.md" in contact_urls
 
 
 def test_issue_forms_are_parseable_and_require_conduct_acknowledgement():

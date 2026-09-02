@@ -28,8 +28,8 @@ import math
 import polars as pl
 import pytest
 
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.registry import _REGISTRY
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.registry import _REGISTRY
 
 #: Defined on deviations from the mean. This is the group where a naive
 #: implementation loses precision, and the reason the sweep exists.

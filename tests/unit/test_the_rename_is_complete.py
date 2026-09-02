@@ -2,8 +2,8 @@
 
 Renaming a project is a mechanical edit over hundreds of files, and the ways it
 goes wrong are quiet. One occurrence in this repo became
-`https://github.com/lydite/lydite` - the right shape, the wrong owner, and a
-real organisation at the other end - sitting in the header that `lydite init`
+`https://github.com/heldtospec/heldtospec` - the right shape, the wrong owner, and a
+real organisation at the other end - sitting in the header that `heldtospec init`
 writes into every scaffolded config.
 
 The remaining risk is the opposite direction: an old name left behind in an
@@ -20,7 +20,7 @@ import subprocess
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
-OLD_NAME = "quivra"
+OLD_NAMES = ("quivra", "lydite")
 
 #: The rename entry names every surface that moved, so it is the one place the
 #: old name belongs.
@@ -61,10 +61,14 @@ def _tracked_files_mentioning(name: str) -> set[str]:
     }
 
 
-def test_only_the_changelog_still_names_the_old_project():
-    stray = sorted(_tracked_files_mentioning(OLD_NAME) - DOCUMENTED_HISTORY)
-    assert stray == [], (
-        f"the previous project name survives in: {stray}. An entry-point group, "
+def test_only_the_changelog_still_names_the_old_projects():
+    stray = {
+        name: sorted(_tracked_files_mentioning(name) - DOCUMENTED_HISTORY)
+        for name in OLD_NAMES
+    }
+    stray = {name: paths for name, paths in stray.items() if paths}
+    assert stray == {}, (
+        f"a previous project name survives in: {stray}. An entry-point group, "
         f"environment variable or cache path left behind stops being found "
         f"rather than failing."
     )
@@ -77,7 +81,9 @@ def test_the_changelog_actually_documents_the_rename():
     rename went undocumented.
     """
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text()
-    assert re.search(r"renamed to Lydite", changelog, re.IGNORECASE)
+    assert re.search(r"renamed.*HeldToSpec", changelog, re.IGNORECASE | re.DOTALL)
+    for old_name in OLD_NAMES:
+        assert re.search(rf"\b{old_name}\b", changelog, re.IGNORECASE)
     # The table naming each moved surface is the substance of the entry.
     for surface in ("entry-point", "Environment variables", "Schema cache"):
         assert surface in changelog, f"the rename entry no longer names {surface}"
@@ -85,4 +91,4 @@ def test_the_changelog_actually_documents_the_rename():
 
 def test_the_search_is_working():
     """`git grep` returning nothing would make the first test vacuous."""
-    assert _tracked_files_mentioning("lydite"), "the search found no files at all"
+    assert _tracked_files_mentioning("heldtospec"), "the search found no files at all"

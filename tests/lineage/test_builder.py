@@ -1,11 +1,11 @@
-from lydite.config.models import (
+from heldtospec.config.models import (
     AnalysisTask,
     DataSourceDefinition,
     FileSource,
     RootConfig,
 )
-from lydite.lineage.builder import LineageBuilder
-from lydite.lineage.models import EdgeType, NodeType
+from heldtospec.lineage.builder import LineageBuilder
+from heldtospec.lineage.models import EdgeType, NodeType
 
 
 def test_builder_basic():
@@ -134,13 +134,13 @@ class TestADatabaseSourceIsInTheGraph:
     """
 
     def _graph(self, uri="postgres://user:sup3rs3cret@db.internal:5432/prod"):
-        from lydite.config.models import (
+        from heldtospec.config.models import (
             AnalysisTask,
             DatabaseSource,
             DataSourceDefinition,
             RootConfig,
         )
-        from lydite.lineage.builder import LineageBuilder
+        from heldtospec.lineage.builder import LineageBuilder
 
         config = RootConfig(
             data_sources=[
@@ -164,7 +164,7 @@ class TestADatabaseSourceIsInTheGraph:
         return LineageBuilder(config).build()
 
     def test_the_database_gets_a_node(self):
-        from lydite.lineage.models import NodeType
+        from heldtospec.lineage.models import NodeType
 
         graph = self._graph()
         databases = [n for n in graph.nodes.values() if n.type == NodeType.DATABASE]
@@ -173,7 +173,7 @@ class TestADatabaseSourceIsInTheGraph:
         assert databases[0].metadata["query"] == "SELECT * FROM orders"
 
     def test_the_dataset_loads_from_it(self):
-        from lydite.lineage.models import EdgeType, NodeType
+        from heldtospec.lineage.models import EdgeType, NodeType
 
         graph = self._graph()
         database = next(n for n in graph.nodes.values() if n.type == NodeType.DATABASE)
@@ -193,8 +193,8 @@ class TestADatabaseSourceIsInTheGraph:
         assert node.label == "postgres://user:****@db.internal:5432/prod"
 
     def test_the_password_is_masked_in_both_rendered_formats(self):
-        from lydite.lineage.renderers.dot import DotRenderer
-        from lydite.lineage.renderers.mermaid import MermaidRenderer
+        from heldtospec.lineage.renderers.dot import DotRenderer
+        from heldtospec.lineage.renderers.mermaid import MermaidRenderer
 
         graph = self._graph()
         for renderer in (DotRenderer(graph), MermaidRenderer(graph)):
@@ -208,13 +208,13 @@ class TestADatabaseSourceIsInTheGraph:
         assert node.label == "sqlite:///local.db"
 
     def test_a_file_source_is_unchanged(self):
-        from lydite.config.models import (
+        from heldtospec.config.models import (
             DataSourceDefinition,
             FileSource,
             RootConfig,
         )
-        from lydite.lineage.builder import LineageBuilder
-        from lydite.lineage.models import NodeType
+        from heldtospec.lineage.builder import LineageBuilder
+        from heldtospec.lineage.models import NodeType
 
         graph = LineageBuilder(
             RootConfig(
@@ -242,13 +242,13 @@ class TestTheColumnsShorthandIsNotWalkedTwice:
     """
 
     def _graph(self):
-        from lydite.config.models import (
+        from heldtospec.config.models import (
             AnalysisTask,
             DataSourceDefinition,
             FileSource,
             RootConfig,
         )
-        from lydite.lineage.builder import LineageBuilder
+        from heldtospec.lineage.builder import LineageBuilder
 
         return LineageBuilder(
             RootConfig(
@@ -297,12 +297,12 @@ class TestTheColumnsShorthandIsNotWalkedTwice:
 
 class TestAddEdgeIgnoresARepeat:
     def _edge(self, source="a", target="b"):
-        from lydite.lineage.models import Edge, EdgeType
+        from heldtospec.lineage.models import Edge, EdgeType
 
         return Edge(source=source, target=target, type=EdgeType.USES)
 
     def test_the_same_edge_twice_is_stored_once(self):
-        from lydite.lineage.models import LineageGraph
+        from heldtospec.lineage.models import LineageGraph
 
         graph = LineageGraph()
         graph.add_edge(self._edge())
@@ -310,7 +310,7 @@ class TestAddEdgeIgnoresARepeat:
         assert len(graph.edges) == 1
 
     def test_a_different_type_is_a_different_edge(self):
-        from lydite.lineage.models import Edge, EdgeType, LineageGraph
+        from heldtospec.lineage.models import Edge, EdgeType, LineageGraph
 
         graph = LineageGraph()
         graph.add_edge(self._edge())
@@ -319,7 +319,7 @@ class TestAddEdgeIgnoresARepeat:
 
     def test_edges_supplied_at_construction_are_indexed(self):
         """A graph built with `edges=[...]` never went through add_edge."""
-        from lydite.lineage.models import LineageGraph
+        from heldtospec.lineage.models import LineageGraph
 
         graph = LineageGraph(edges=[self._edge()])
         graph.add_edge(self._edge())
@@ -329,7 +329,7 @@ class TestAddEdgeIgnoresARepeat:
         """The obvious `any(...)` implementation took 4.5s here."""
         import time
 
-        from lydite.lineage.models import LineageGraph
+        from heldtospec.lineage.models import LineageGraph
 
         graph = LineageGraph()
         started = time.perf_counter()
@@ -355,8 +355,8 @@ class TestNoSourceUriCarriesItsPasswordIntoTheGraph:
     """
 
     def _graph(self, **kwargs):
-        from lydite.config.models import DataSourceDefinition, RootConfig
-        from lydite.lineage.builder import LineageBuilder
+        from heldtospec.config.models import DataSourceDefinition, RootConfig
+        from heldtospec.lineage.builder import LineageBuilder
 
         return LineageBuilder(
             RootConfig(
@@ -366,12 +366,12 @@ class TestNoSourceUriCarriesItsPasswordIntoTheGraph:
         ).build()
 
     def _file_graph(self, path):
-        from lydite.config.models import FileSource
+        from heldtospec.config.models import FileSource
 
         return self._graph(files=[FileSource(alias="f", path=path)])
 
     def _database_graph(self, uri):
-        from lydite.config.models import DatabaseSource
+        from heldtospec.config.models import DatabaseSource
 
         return self._graph(
             files=[DatabaseSource(alias="f", connection_uri=uri, query="SELECT 1")]
@@ -405,8 +405,8 @@ class TestNoSourceUriCarriesItsPasswordIntoTheGraph:
             assert "sup3rs3cret" not in repr(graph.model_dump())
 
     def test_nothing_leaks_through_either_renderer(self):
-        from lydite.lineage.renderers.dot import DotRenderer
-        from lydite.lineage.renderers.mermaid import MermaidRenderer
+        from heldtospec.lineage.renderers.dot import DotRenderer
+        from heldtospec.lineage.renderers.mermaid import MermaidRenderer
 
         for graph in (
             self._file_graph("https://user:sup3rs3cret@host/data.csv"),

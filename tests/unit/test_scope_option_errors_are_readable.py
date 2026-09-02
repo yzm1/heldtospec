@@ -21,8 +21,8 @@ from __future__ import annotations
 
 import pytest
 
-from lydite.errors import ConfigError
-from lydite.scopes.strategies import ALL_SCOPES, get_scope
+from heldtospec.errors import ConfigError
+from heldtospec.scopes.strategies import ALL_SCOPES, get_scope
 
 
 def _options_error(scope_name: str, options: dict) -> str:

@@ -1,4 +1,4 @@
-"""`lydite.testing.helpers` shipped a mock that could never match and a
+"""`heldtospec.testing.helpers` shipped a mock that could never match and a
 parameter that did nothing.
 
 `mock_data_source(...).can_handle(...)` compared `source.type` against the mock's
@@ -20,11 +20,11 @@ import pathlib
 import polars as pl
 import pytest
 
-from lydite.config.models import DatabaseSource, FileSource
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.metric_result import MetricResult
-from lydite.registry import _REGISTRY
-from lydite.testing.helpers import (
+from heldtospec.config.models import DatabaseSource, FileSource
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.metric_result import MetricResult
+from heldtospec.registry import _REGISTRY
+from heldtospec.testing.helpers import (
     mock_data_source,
     mock_output_target,
     register_test_metric,
@@ -122,7 +122,9 @@ class TestRegisterTestMetricCleansUp:
         """It was accepted and never referenced; ARG001 is ignored here, so no
         linter could catch it."""
         tree = ast.parse(
-            pathlib.Path("src/lydite/testing/helpers.py").read_text(encoding="utf-8")
+            pathlib.Path("src/heldtospec/testing/helpers.py").read_text(
+                encoding="utf-8"
+            )
         )
         fn = next(
             n

@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 import yaml
 
-from lydite.cli.infer import handle_infer_command
+from heldtospec.cli.infer import handle_infer_command
 
 
 @pytest.fixture
@@ -50,7 +50,7 @@ def test_infer_command_strictness_relaxed(mock_args, capsys):
 
 # --- Added by the cli/infer.py audit --------------------------------------
 #
-# `lydite infer` produced a config lydite itself refused to load. Checks were
+# `heldtospec infer` produced a config heldtospec itself refused to load. Checks were
 # emitted as `{metric_name: params}`, but the schema requires
 # `{name: ..., parameters: {...}}` - the form every example config uses:
 #
@@ -67,7 +67,7 @@ import argparse
 
 import pytest
 
-from lydite.errors import ExitCode
+from heldtospec.errors import ExitCode
 
 
 def _args(path, tmp_path, **kwargs):
@@ -89,9 +89,9 @@ def dataset(tmp_path):
 class TestGeneratedConfigLoads:
     @pytest.mark.parametrize("strictness", ["strict", "moderate", "relaxed"])
     def test_the_inferred_config_is_loadable(self, dataset, tmp_path, strictness):
-        """The whole point of `infer`: lydite must accept what it produced."""
-        from lydite.cli.config_loader import load_configs_from_paths
-        from lydite.cli.infer import handle_infer_command
+        """The whole point of `infer`: heldtospec must accept what it produced."""
+        from heldtospec.cli.config_loader import load_configs_from_paths
+        from heldtospec.cli.infer import handle_infer_command
 
         out = tmp_path / f"i_{strictness}.yaml"
         assert (
@@ -106,7 +106,7 @@ class TestGeneratedConfigLoads:
     def test_checks_use_the_documented_form(self, dataset, tmp_path):
         import yaml
 
-        from lydite.cli.infer import handle_infer_command
+        from heldtospec.cli.infer import handle_infer_command
 
         out = tmp_path / "i.yaml"
         handle_infer_command(_args(dataset, tmp_path, output=out))
@@ -124,7 +124,7 @@ class TestGeneratedConfigLoads:
     def test_per_column_tasks_use_column_metrics(self, dataset, tmp_path):
         import yaml
 
-        from lydite.cli.infer import handle_infer_command
+        from heldtospec.cli.infer import handle_infer_command
 
         out = tmp_path / "i.yaml"
         handle_infer_command(_args(dataset, tmp_path, output=out))
@@ -149,7 +149,7 @@ class TestGeneratedConfigLoads:
         schema_check = doc["validate"][0]["checks"][0]
         assert schema_check["parameters"]["expected_schema"] == {"small_id": "UInt8"}
 
-        from lydite import validate
+        from heldtospec import validate
 
         result = validate(out)
         assert result.passed, result.to_dict()
@@ -157,7 +157,7 @@ class TestGeneratedConfigLoads:
 
 class TestLoading:
     def test_jsonl_is_supported(self, tmp_path):
-        from lydite.cli.infer import handle_infer_command
+        from heldtospec.cli.infer import handle_infer_command
 
         src = tmp_path / "d.jsonl"
         pl.DataFrame({"id": [1, 2]}).write_ndjson(src)
@@ -168,7 +168,7 @@ class TestLoading:
         assert out.exists()
 
     def test_an_unsupported_file_is_reported(self, tmp_path, capsys):
-        from lydite.cli.infer import handle_infer_command
+        from heldtospec.cli.infer import handle_infer_command
 
         src = tmp_path / "notes.txt"
         src.write_text("just prose\n", encoding="utf-8")
@@ -176,7 +176,7 @@ class TestLoading:
         assert "Unsupported file type" in capsys.readouterr().out
 
     def test_a_failed_write_is_reported(self, dataset, tmp_path, capsys):
-        from lydite.cli.infer import handle_infer_command
+        from heldtospec.cli.infer import handle_infer_command
 
         result = handle_infer_command(
             _args(dataset, tmp_path, output="/nonexistent-dir/x.yaml")

@@ -3,12 +3,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from lydite.cli.log import LOGGER_NAME, configure_logging
+from heldtospec.cli.log import LOGGER_NAME, configure_logging
 
 
 @pytest.fixture
 def mock_logger():
-    with patch("lydite.cli.log.logging.getLogger") as mock_get:
+    with patch("heldtospec.cli.log.logging.getLogger") as mock_get:
         # Create a dict of mocks to distinguish calls to different loggers
         loggers = {}
 
@@ -24,7 +24,7 @@ def mock_logger():
 
 @pytest.fixture
 def mock_basic_config():
-    with patch("lydite.cli.log.logging.basicConfig") as mock_basic:
+    with patch("heldtospec.cli.log.logging.basicConfig") as mock_basic:
         yield mock_basic
 
 
@@ -36,9 +36,9 @@ def test_configure_logging_defaults(mock_basic_config, mock_logger):
     assert call_kwargs["level"] == logging.INFO
     assert call_kwargs["force"] is True
 
-    # Check lydite logger
-    lydite_logger = mock_logger(LOGGER_NAME)
-    lydite_logger.setLevel.assert_called_with(logging.INFO)
+    # Check heldtospec logger
+    heldtospec_logger = mock_logger(LOGGER_NAME)
+    heldtospec_logger.setLevel.assert_called_with(logging.INFO)
 
     # Check polars logger (silenced)
     polars_logger = mock_logger("polars")
@@ -51,8 +51,8 @@ def test_configure_logging_verbose(mock_basic_config, mock_logger):
     call_kwargs = mock_basic_config.call_args.kwargs
     assert call_kwargs["level"] == logging.DEBUG
 
-    lydite_logger = mock_logger(LOGGER_NAME)
-    lydite_logger.setLevel.assert_called_with(logging.DEBUG)
+    heldtospec_logger = mock_logger(LOGGER_NAME)
+    heldtospec_logger.setLevel.assert_called_with(logging.DEBUG)
 
 
 def test_configure_logging_quiet(mock_basic_config, mock_logger):
@@ -61,8 +61,8 @@ def test_configure_logging_quiet(mock_basic_config, mock_logger):
     call_kwargs = mock_basic_config.call_args.kwargs
     assert call_kwargs["level"] == logging.ERROR
 
-    lydite_logger = mock_logger(LOGGER_NAME)
-    lydite_logger.setLevel.assert_called_with(logging.ERROR)
+    heldtospec_logger = mock_logger(LOGGER_NAME)
+    heldtospec_logger.setLevel.assert_called_with(logging.ERROR)
 
 
 def test_configure_logging_explicit_level(mock_basic_config, mock_logger):
@@ -71,8 +71,8 @@ def test_configure_logging_explicit_level(mock_basic_config, mock_logger):
     call_kwargs = mock_basic_config.call_args.kwargs
     assert call_kwargs["level"] == logging.WARNING
 
-    lydite_logger = mock_logger(LOGGER_NAME)
-    lydite_logger.setLevel.assert_called_with(logging.WARNING)
+    heldtospec_logger = mock_logger(LOGGER_NAME)
+    heldtospec_logger.setLevel.assert_called_with(logging.WARNING)
 
 
 def test_configure_logging_explicit_invalid(mock_basic_config, mock_logger):

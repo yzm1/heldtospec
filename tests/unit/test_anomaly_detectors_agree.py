@@ -1,7 +1,7 @@
 """The three anomaly detectors, swept side by side.
 
 `anomaly/detectors.py` is 334 lines implementing the three algorithms that
-decide whether `lydite watch` raises an alert, and nothing imported it: 29.77%
+decide whether `heldtospec watch` raises an alert, and nothing imported it: 29.77%
 of its statements were covered, with IQR and MAD almost untouched. Everything
 asserted here was verified by hand against the module first; the point is to
 stop it drifting, not to propose new behaviour.
@@ -17,8 +17,8 @@ import json
 
 import pytest
 
-from lydite.anomaly.detectors import AnomalyDetector, get_detector
-from lydite.anomaly.models import AnomalyConfig, Baseline, MetricIdentity
+from heldtospec.anomaly.detectors import AnomalyDetector, get_detector
+from heldtospec.anomaly.models import AnomalyConfig, Baseline, MetricIdentity
 
 ALGORITHMS = ["zscore", "iqr", "mad"]
 
@@ -93,7 +93,7 @@ class TestEachDetectorAnswersTheSameFourQuestions:
 def test_the_score_survives_json(algorithm):
     """A flat baseline scores infinity, and JSON has no infinity.
 
-    Pydantic clamps it to a finite number on serialisation; `lydite watch
+    Pydantic clamps it to a finite number on serialisation; `heldtospec watch
     --json` would otherwise emit the `Infinity` token, which Python accepts and
     every strict JSON reader rejects.
     """

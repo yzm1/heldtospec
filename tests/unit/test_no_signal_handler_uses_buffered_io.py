@@ -25,7 +25,7 @@ import pathlib
 
 import pytest
 
-SRC = pathlib.Path(__file__).resolve().parents[2] / "src" / "lydite"
+SRC = pathlib.Path(__file__).resolve().parents[2] / "src" / "heldtospec"
 
 #: Calls that take a lock or write through a buffer. `print` without a file
 #: argument goes to stdout, which has the same problem.
@@ -94,5 +94,5 @@ def test_a_signal_handler_does_no_buffered_io(name):
         f"{name} performs buffered I/O from a signal handler: {offenders}. "
         "It can interrupt the main thread mid-write and raise 'reentrant "
         "call inside <_io.BufferedWriter>', which discards whatever the "
-        "handler was about to do. Use `lydite.signal_safety.write_signal_safe`."
+        "handler was about to do. Use `heldtospec.signal_safety.write_signal_safe`."
     )

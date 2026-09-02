@@ -1,6 +1,6 @@
 import polars as pl
 
-from lydite.metrics.cross_table import composite_key_unique
+from heldtospec.metrics.cross_table import composite_key_unique
 
 
 def test_composite_key_unique_basic():

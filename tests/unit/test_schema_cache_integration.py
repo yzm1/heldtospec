@@ -6,10 +6,10 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from lydite.config import FileSource
-from lydite.ingest import load_source
-from lydite.ingest.csv import read_csv
-from lydite.schema_cache import SchemaCache
+from heldtospec.config import FileSource
+from heldtospec.ingest import load_source
+from heldtospec.ingest.csv import read_csv
+from heldtospec.schema_cache import SchemaCache
 
 
 @pytest.fixture
@@ -31,8 +31,8 @@ def test_schema_cache_lifecycle(temp_cache_dir, tmp_path):
     # with it removed, the CSV loader that actually runs reads SCHEMA_CACHE from
     # `ingest.csv`.
     with (
-        patch("lydite.ingest.core.SCHEMA_CACHE", cache),
-        patch("lydite.ingest.csv.SCHEMA_CACHE", cache),
+        patch("heldtospec.ingest.core.SCHEMA_CACHE", cache),
+        patch("heldtospec.ingest.csv.SCHEMA_CACHE", cache),
     ):
         fs = FileSource(alias="test", path=str(csv_path))
 

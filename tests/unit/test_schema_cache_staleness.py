@@ -21,8 +21,8 @@ import threading
 import polars as pl
 import pytest
 
-import lydite.schema_cache as schema_cache_module
-from lydite.schema_cache import SchemaCache
+import heldtospec.schema_cache as schema_cache_module
+from heldtospec.schema_cache import SchemaCache
 
 
 @pytest.fixture
@@ -165,7 +165,7 @@ def test_corrupt_cache_entry_is_not_fatal(cache, tmp_path):
 
 
 def test_cache_can_be_disabled_by_env(tmp_path, monkeypatch):
-    monkeypatch.setenv("LYDITE_SCHEMA_CACHE", "0")
+    monkeypatch.setenv("HELDTOSPEC_SCHEMA_CACHE", "0")
     disabled = SchemaCache(cache_dir=tmp_path / "off")
     p = tmp_path / "d.csv"
     schema = _write(p, "a,b\n1,2\n")

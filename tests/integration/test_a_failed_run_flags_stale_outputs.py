@@ -6,7 +6,7 @@ fails to load its only data source and exits 2; `stale.json` still says
 same way, and that is the worse half - CI publishes junit, so the test report
 shows the previous green suite.
 
-The failure escapes as a `LyditeError` and is caught at the top of the CLI,
+The failure escapes as a `HeldToSpecError` and is caught at the top of the CLI,
 which is before `execute_result_actions` ever runs. The `--degradation-mode
 allow_partial` path does not have this problem: it produces a result carrying an
 error record, so the outputs are written and describe the run that just
@@ -58,7 +58,7 @@ outputs:
 
 def _run(config):
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config)],
+        [sys.executable, "-m", "heldtospec", "-c", str(config)],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

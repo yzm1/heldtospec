@@ -6,7 +6,7 @@ unparseable file, an unwritable output - every one answered with a clean
 message. One did not. An invalid `regex_match` pattern produced this, which is
 everything the user needs:
 
-    ERROR [lydite] Metric 'regex_match' FAILED: Invalid regex pattern
+    ERROR [heldtospec] Metric 'regex_match' FAILED: Invalid regex pattern
     '[unclosed': unterminated character set at position 0
 
 followed by twenty lines of `re/_parser.py` frames and installation paths,
@@ -49,7 +49,7 @@ def bad_regex_run(tmp_path):
 
     def run(*extra: str):
         return subprocess.run(
-            [sys.executable, "-m", "lydite", "-c", "c.yaml", *extra],
+            [sys.executable, "-m", "heldtospec", "-c", "c.yaml", *extra],
             cwd=tmp_path,
             capture_output=True,
             text=True,

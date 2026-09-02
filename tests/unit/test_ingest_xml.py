@@ -1,9 +1,9 @@
 import polars as pl
 import pytest
 
-from lydite.config import FileSource
-from lydite.ingest.core import load_source
-from lydite.ingest.xml import _element_to_dict, read_xml
+from heldtospec.config import FileSource
+from heldtospec.ingest.core import load_source
+from heldtospec.ingest.xml import _element_to_dict, read_xml
 
 try:
     from lxml import etree

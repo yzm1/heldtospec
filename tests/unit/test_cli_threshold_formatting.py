@@ -5,11 +5,11 @@ from io import StringIO
 
 from rich.console import Console
 
-from lydite.cli.errors import (
+from heldtospec.cli.errors import (
     format_threshold_violation,
     print_threshold_violations,
 )
-from lydite.evaluator import ThresholdViolation
+from heldtospec.evaluator import ThresholdViolation
 
 
 def test_format_threshold_violation_max():
@@ -77,7 +77,7 @@ def test_print_threshold_violations_empty():
     console = Console(file=string_io, stderr=True, force_terminal=True, width=120)
 
     # Temporarily replace the global console
-    import lydite.cli.errors as errors_module
+    import heldtospec.cli.errors as errors_module
 
     original_console = errors_module.console
     errors_module.console = console
@@ -108,7 +108,7 @@ def test_print_threshold_violations_single():
         file=string_io, stderr=True, force_terminal=False, width=120
     )  # force_terminal=False for plain text
 
-    import lydite.cli.errors as errors_module
+    import heldtospec.cli.errors as errors_module
 
     original_console = errors_module.console
     errors_module.console = console
@@ -157,7 +157,7 @@ def test_print_threshold_violations_multiple():
         file=string_io, stderr=True, force_terminal=False, width=120
     )  # force_terminal=False for plain text
 
-    import lydite.cli.errors as errors_module
+    import heldtospec.cli.errors as errors_module
 
     original_console = errors_module.console
     errors_module.console = console

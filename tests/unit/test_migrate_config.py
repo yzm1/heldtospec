@@ -1,6 +1,6 @@
 import yaml
 
-from lydite.cli.migrate import migrate_config
+from heldtospec.cli.migrate import migrate_config
 
 
 def test_migrate_config_v1_to_v2(tmp_path):
@@ -44,7 +44,7 @@ def test_migrate_config_v1_to_v2(tmp_path):
     assert task["checks"] == [{"name": "row_count", "parameters": {}}]
 
     # And the result must actually load.
-    from lydite.cli.config_loader import load_configs_from_paths
+    from heldtospec.cli.config_loader import load_configs_from_paths
 
     assert load_configs_from_paths([config_file]).analysis_tasks
 
@@ -103,5 +103,5 @@ def test_migrate_refuses_a_config_newer_than_supported(tmp_path, caplog):
     with caplog.at_level(logging.ERROR):
         assert migrate_config(config_file) == 1
 
-    assert "newer than this version of lydite supports" in caplog.text
+    assert "newer than this version of heldtospec supports" in caplog.text
     assert config_file.read_text(encoding="utf-8") == original

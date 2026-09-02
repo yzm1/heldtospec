@@ -4,7 +4,7 @@
 import polars as pl
 import pytest
 
-from lydite.scopes.strategies import ColumnGlobalScope
+from heldtospec.scopes.strategies import ColumnGlobalScope
 
 
 @pytest.fixture

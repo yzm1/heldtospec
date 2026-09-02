@@ -1,10 +1,10 @@
-"""`LYDITE_LOG_LEVEL` must reach the CLI, not just library callers.
+"""`HELDTOSPEC_LOG_LEVEL` must reach the CLI, not just library callers.
 
-`lydite.log` reads the variable at import and sets the logger level from it,
+`heldtospec.log` reads the variable at import and sets the logger level from it,
 which made `get_log_level_from_env` easy to unit-test and made the variable
-work for anyone using lydite as a library. The CLI then called
+work for anyone using heldtospec as a library. The CLI then called
 `configure_logging()`, which overwrote that level with a hardcoded
-`logging.INFO`. So `LYDITE_LOG_LEVEL=ERROR lydite -c config.yaml` printed
+`logging.INFO`. So `HELDTOSPEC_LOG_LEVEL=ERROR heldtospec -c config.yaml` printed
 every INFO line, while docs/ENV_REFERENCE.md documented the variable with no
 hint that it did nothing here.
 
@@ -22,10 +22,10 @@ import textwrap
 
 import pytest
 
-from lydite.cli.log import configure_logging
-from lydite.log import LOGGER_NAME
+from heldtospec.cli.log import configure_logging
+from heldtospec.log import LOGGER_NAME
 
-_ENV_VARS = ("LYDITE_LOG_LEVEL", "LOG_LEVEL")
+_ENV_VARS = ("HELDTOSPEC_LOG_LEVEL", "LOG_LEVEL")
 
 
 @pytest.fixture(autouse=True)
@@ -49,7 +49,7 @@ def test_configure_logging_takes_its_level_from_the_environment(
 
 
 def test_the_namespaced_variable_wins_over_the_generic_one(monkeypatch):
-    monkeypatch.setenv("LYDITE_LOG_LEVEL", "ERROR")
+    monkeypatch.setenv("HELDTOSPEC_LOG_LEVEL", "ERROR")
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
     configure_logging()
     assert logging.getLogger(LOGGER_NAME).level == logging.ERROR
@@ -66,13 +66,13 @@ def test_the_namespaced_variable_wins_over_the_generic_one(monkeypatch):
 def test_explicit_flags_still_beat_the_environment(monkeypatch, kwargs, expected):
     """The variable is a default, not an override -- a flag on the command line
     is a more specific statement of intent than the ambient environment."""
-    monkeypatch.setenv("LYDITE_LOG_LEVEL", "CRITICAL")
+    monkeypatch.setenv("HELDTOSPEC_LOG_LEVEL", "CRITICAL")
     configure_logging(**kwargs)
     assert logging.getLogger(LOGGER_NAME).level == expected
 
 
 def test_an_unparseable_level_falls_back_rather_than_crashing(monkeypatch):
-    monkeypatch.setenv("LYDITE_LOG_LEVEL", "not-a-level")
+    monkeypatch.setenv("HELDTOSPEC_LOG_LEVEL", "not-a-level")
     configure_logging()
     assert logging.getLogger(LOGGER_NAME).level == logging.INFO
 
@@ -106,9 +106,9 @@ def test_the_real_cli_is_quiet_when_the_environment_says_so(tmp_path):
     def run(env_level: str | None) -> str:
         env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}
         if env_level:
-            env["LYDITE_LOG_LEVEL"] = env_level
+            env["HELDTOSPEC_LOG_LEVEL"] = env_level
         completed = subprocess.run(
-            [sys.executable, "-m", "lydite", "-c", str(config)],
+            [sys.executable, "-m", "heldtospec", "-c", str(config)],
             capture_output=True,
             text=True,
             env=env,
@@ -123,5 +123,5 @@ def test_the_real_cli_is_quiet_when_the_environment_says_so(tmp_path):
 
     quiet = run("ERROR")
     assert "INFO" not in quiet, (
-        "LYDITE_LOG_LEVEL=ERROR left INFO records on stderr:\n" + quiet
+        "HELDTOSPEC_LOG_LEVEL=ERROR left INFO records on stderr:\n" + quiet
     )

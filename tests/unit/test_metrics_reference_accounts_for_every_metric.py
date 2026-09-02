@@ -2,7 +2,7 @@
 
 The page opened with "a comprehensive reference for all built-in metrics",
 and three registered metrics were absent from it: `linreg_r2` from
-`lydite-ml`, and two reasoning checks from `lydite-llm`. They are documented
+`heldtospec-ml`, and two reasoning checks from `heldtospec-llm`. They are documented
 -- in each package's README and in `FEATURES.md` -- so nothing was undocumented.
 What was wrong is that a reader looking for `linreg_r2`, in a page claiming to
 be comprehensive, would conclude it does not exist.
@@ -17,19 +17,19 @@ import pathlib
 
 import pytest
 
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.registry import _REGISTRY
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.registry import _REGISTRY
 
 METRICS_DOC = pathlib.Path(__file__).parents[2] / "docs" / "METRICS.md"
 
 
 #: The registry is process-global and tests register into it -- one in
 #: `test_execution_runner.py` leaves `demo_scaled_count_for_test` behind. This
-#: sweep must judge what Lydite *ships*, so subjects are filtered by where
+#: sweep must judge what HeldToSpec *ships*, so subjects are filtered by where
 #: their callable was defined rather than by whatever happens to be registered
 #: when this file runs. Without it the result depends on test order, which is
 #: how it first failed: green alone, red in the full suite.
-SHIPPED_ROOTS = ("lydite", "lydite_ml", "lydite_llm")
+SHIPPED_ROOTS = ("heldtospec", "heldtospec_ml", "heldtospec_llm")
 
 
 def _shipped_metrics() -> dict[str, object]:

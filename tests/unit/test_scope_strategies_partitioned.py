@@ -1,10 +1,10 @@
 import polars as pl
 import pytest
 
-from lydite.capabilities import ScopeCapability
-from lydite.config import AnalysisTask
-from lydite.errors import ConfigError
-from lydite.scopes.strategies import PartitionedScope, PartitionedScopeOptions
+from heldtospec.capabilities import ScopeCapability
+from heldtospec.config import AnalysisTask
+from heldtospec.errors import ConfigError
+from heldtospec.scopes.strategies import PartitionedScope, PartitionedScopeOptions
 
 
 # --- Test Data ---

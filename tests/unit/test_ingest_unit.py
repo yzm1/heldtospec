@@ -9,17 +9,17 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from lydite.config import DatabaseSource, FileSource
-from lydite.errors import ConfigError, DataIngestError
-from lydite.ingest import clear_file_cache, load_source
-from lydite.ingest.core import (
+from heldtospec.config import DatabaseSource, FileSource
+from heldtospec.errors import ConfigError, DataIngestError
+from heldtospec.ingest import clear_file_cache, load_source
+from heldtospec.ingest.core import (
     _load_initial_frame,
     _normalize_json_columns,
     _select_requested_columns,
     _validate_file_source_path,
 )
-from lydite.ingest.json import _read_json_base
-from lydite.ingest.utils import (
+from heldtospec.ingest.json import _read_json_base
+from heldtospec.ingest.utils import (
     _apply_data_path,
     _get_extension,
     _is_remote_path,
@@ -36,7 +36,7 @@ def clear_cache():
     clear_file_cache()
 
 
-from lydite.log import logger as lydite_logger
+from heldtospec.log import logger as heldtospec_logger
 
 # --- Tests for _suggest_similar_files ---
 
@@ -103,7 +103,7 @@ def test_validate_column_names_duplicates():
 
 def test_validate_column_names_problematic_characters(caplog):
     """Test warning for columns with problematic characters."""
-    with caplog.at_level(logging.WARNING, logger=lydite_logger.name):
+    with caplog.at_level(logging.WARNING, logger=heldtospec_logger.name):
         _validate_column_names(["good_col", "bad\ncol", "  spaced  "], "test_file")
 
     assert any("problematic characters" in record.message for record in caplog.records)
@@ -111,7 +111,7 @@ def test_validate_column_names_problematic_characters(caplog):
 
 def test_validate_column_names_tab_and_null(caplog):
     """Test detection of tab and null characters."""
-    with caplog.at_level(logging.WARNING, logger=lydite_logger.name):
+    with caplog.at_level(logging.WARNING, logger=heldtospec_logger.name):
         _validate_column_names(["col\t1", "col\x002"], "test")
 
     assert any("problematic characters" in record.message for record in caplog.records)
@@ -148,7 +148,7 @@ def test_read_json_base_empty_list(tmp_path, caplog):
     json_file = tmp_path / "empty.json"
     json_file.write_text("[]")
 
-    with caplog.at_level(logging.WARNING, logger=lydite_logger.name):
+    with caplog.at_level(logging.WARNING, logger=heldtospec_logger.name):
         df = _read_json_base(str(json_file))
 
     assert df.is_empty()
@@ -244,7 +244,7 @@ def test_apply_data_path_empty_dataframe(caplog):
     """Test applying data_path to empty DataFrame."""
     df = pl.DataFrame()
 
-    with caplog.at_level(logging.WARNING, logger=lydite_logger.name):
+    with caplog.at_level(logging.WARNING, logger=heldtospec_logger.name):
         result = _apply_data_path(df, "some.path")
 
     assert result.is_empty()
@@ -365,7 +365,7 @@ def test_load_source_remote_json_s3_missing_dependency():
     source = FileSource(alias="test", path="s3://bucket/data.json")
 
     # Since s3fs is not installed in the test env (or mocked here), it should raise RemoteSourceError
-    from lydite.errors import RemoteSourceError
+    from heldtospec.errors import RemoteSourceError
 
     with pytest.raises(RemoteSourceError) as exc_info:
         load_source(source)
@@ -396,7 +396,7 @@ def test_load_source_cols_selection_missing(tmp_path):
 
     This test ASSERTED THE DEFECT: it checked that `col3` was dropped, a
     warning logged, and loading continued. `cols` is an explicit request, and
-    quietly honouring part of it is the failure lydite exists to catch - a
+    quietly honouring part of it is the failure heldtospec exists to catch - a
     column renamed upstream produced a WARNING and a green run:
 
         WARNING Alias 'main': Specified columns not found: {'revenue'}.
@@ -530,7 +530,7 @@ def test_load_source_database_error(mock_read_db):
 
 def test_local_glob_path_defers_existence_validation(caplog):
     source = FileSource(alias="glob", path="missing-*.csv")
-    caplog.set_level(logging.DEBUG, logger="lydite")
+    caplog.set_level(logging.DEBUG, logger="heldtospec")
 
     _validate_file_source_path(source)
 
@@ -545,7 +545,7 @@ def test_initial_load_checks_cancellation_inside_retry_boundary():
     retry_policy = MagicMock()
 
     with patch(
-        "lydite.ingest.core.execute_with_retry",
+        "heldtospec.ingest.core.execute_with_retry",
         side_effect=lambda operation, _policy, **_kwargs: operation(),
     ) as retry:
         frame = _load_initial_frame(source, plugin, cancellation, retry_policy)

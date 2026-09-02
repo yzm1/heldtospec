@@ -1,7 +1,7 @@
 """`how: outer` must keep working without tripping Polars' deprecation.
 
 Polars renamed `outer` to `full` in 0.20.29 and warns on every use of the old
-name. Lydite's config schema only accepted `outer`, and `dag.py` passed it
+name. HeldToSpec's config schema only accepted `outer`, and `dag.py` passed it
 straight through, so under `-W error::DeprecationWarning` - which CI commonly
 turns on - an outer join failed outright:
 
@@ -21,8 +21,8 @@ import warnings
 import polars as pl
 import pytest
 
-from lydite.config import DataSourceDefinition, JoinRule
-from lydite.dag import build_dataset
+from heldtospec.config import DataSourceDefinition, JoinRule
+from heldtospec.dag import build_dataset
 
 
 @pytest.fixture
@@ -136,7 +136,7 @@ class TestEverySemanticIsPinned:
         a meaning here rather than only a name in TestNormalisation."""
         from typing import get_args
 
-        import lydite.config.models as models
+        import heldtospec.config.models as models
 
         accepted = set(get_args(models.JoinRule.model_fields["how"].annotation))
         covered = {

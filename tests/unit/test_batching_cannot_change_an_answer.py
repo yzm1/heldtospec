@@ -14,8 +14,8 @@ The result, on a column mixing `+inf` and `-inf`:
 
 and end to end, with `thresholds: {column_mean: {max: 10}}` over the same file:
 
-    $ lydite -c g.yaml                      -> exit 0
-    $ lydite -c g.yaml --no-batch-metrics   -> exit 6
+    $ heldtospec -c g.yaml                      -> exit 0
+    $ heldtospec -c g.yaml --no-batch-metrics   -> exit 6
 
 An optimisation flag decided whether a failure was reported. Worse, the silent
 answer was the default one.
@@ -31,10 +31,10 @@ import math
 import polars as pl
 import pytest
 
-from lydite.evaluator import _evaluate_batched_metrics, _process_metric_result
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.metric_result import MetricResult
-from lydite.registry import _REGISTRY, _reject_silent_nan
+from heldtospec.evaluator import _evaluate_batched_metrics, _process_metric_result
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.metric_result import MetricResult
+from heldtospec.registry import _REGISTRY, _reject_silent_nan
 
 #: Columns whose aggregates are undefined, alongside ordinary ones.
 #: Parameters a batchable metric needs before its expression is well defined.

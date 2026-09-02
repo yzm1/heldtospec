@@ -2,9 +2,9 @@
 
 import polars as pl
 
-from lydite.api import ValidationResult
-from lydite.evaluator import ThresholdViolation
-from lydite.results import ExecutionStatus, RunResult, TaskResult
+from heldtospec.api import ValidationResult
+from heldtospec.evaluator import ThresholdViolation
+from heldtospec.results import ExecutionStatus, RunResult, TaskResult
 
 
 class TestValidationResultRepr:
@@ -26,7 +26,7 @@ class TestValidationResultRepr:
 
         # Check basic structure
         assert "<div" in html
-        assert "Lydite Validation Result" in html
+        assert "HeldToSpec Validation Result" in html
         assert "PASSED" in html
         assert "2 metrics evaluated" in html
         assert "Exit Code" in html

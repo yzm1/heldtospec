@@ -1,9 +1,9 @@
 import polars as pl
 import pytest
 
-from lydite import registry
-from lydite.config import AnalysisTask
-from lydite.evaluator import _evaluate_iterative_column_metrics, _metrics_for_col
+from heldtospec import registry
+from heldtospec.config import AnalysisTask
+from heldtospec.evaluator import _evaluate_iterative_column_metrics, _metrics_for_col
 
 
 @pytest.fixture(autouse=True)

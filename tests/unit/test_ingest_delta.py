@@ -6,10 +6,10 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from lydite.config import FileSource
-from lydite.errors import DataIngestError
-from lydite.ingest.core import load_source
-from lydite.ingest.delta import read_delta
+from heldtospec.config import FileSource
+from heldtospec.errors import DataIngestError
+from heldtospec.ingest.core import load_source
+from heldtospec.ingest.delta import read_delta
 
 
 @pytest.fixture
@@ -65,8 +65,8 @@ def test_remote_delta_uri_is_not_rejected_by_a_local_exists_check():
     read_delta.cache_clear()
 
     with (
-        patch("lydite.ingest.delta.os.path.exists") as exists,
-        patch("lydite.ingest.delta.pl.scan_delta", return_value=expected) as scan,
+        patch("heldtospec.ingest.delta.os.path.exists") as exists,
+        patch("heldtospec.ingest.delta.pl.scan_delta", return_value=expected) as scan,
     ):
         actual = read_delta("s3://bucket/table.delta")
 

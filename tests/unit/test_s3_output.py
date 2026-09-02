@@ -4,8 +4,8 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from lydite import ValidationResult
-from lydite.output.s3 import S3Output
+from heldtospec import ValidationResult
+from heldtospec.output.s3 import S3Output
 
 
 @pytest.fixture
@@ -87,7 +87,7 @@ def test_s3_output_compression(mock_fs):
 
 class TestTheOptionalDependencyGuardIsOnTheRightImport:
     """The careful `try/except ImportError` was wrapped around `import fsspec`,
-    with a message naming `lydite[s3]`. But `fsspec` is a **core** dependency -
+    with a message naming `heldtospec[s3]`. But `fsspec` is a **core** dependency -
     it is in `[project] dependencies`, not in the extra - so that guard could
     essentially never fire.
 
@@ -96,7 +96,7 @@ class TestTheOptionalDependencyGuardIsOnTheRightImport:
     message::
 
         ImportError: Install s3fs to access S3
-        mentions lydite[s3]: False
+        mentions heldtospec[s3]: False
 
     So the one error a user in a bare install actually hits was the one with no
     instructions.
@@ -139,7 +139,7 @@ class TestTheOptionalDependencyGuardIsOnTheRightImport:
 
             import polars as pl
 
-            from lydite.output.s3 import S3Output
+            from heldtospec.output.s3 import S3Output
 
             class Result:
                 results = pl.DataFrame({"metric": ["m"], "value": [1.0]})
@@ -166,7 +166,7 @@ class TestTheOptionalDependencyGuardIsOnTheRightImport:
             None,
         )
         assert message is not None, result.stdout + result.stderr[-400:]
-        assert "lydite[s3]" in message, message
+        assert "heldtospec[s3]" in message, message
         assert "s3fs" in message, message
 
 
@@ -179,7 +179,7 @@ class TestS3FailuresAreMasked:
         import polars as pl
         import pytest
 
-        from lydite.output.s3 import S3Output
+        from heldtospec.output.s3 import S3Output
 
         class Result:
             results = pl.DataFrame({"metric": ["m"], "value": [1.0]})
@@ -208,7 +208,7 @@ class TestS3FailuresAreMasked:
     def test_the_masker_is_called_by_this_module(self):
         import inspect
 
-        import lydite.output.s3 as module
+        import heldtospec.output.s3 as module
 
         code = "\n".join(
             line
@@ -232,7 +232,7 @@ class TestCompressionKeepsTheKeyTheUserWrote:
         import fsspec
         import polars as pl
 
-        from lydite.output.s3 import S3Output
+        from heldtospec.output.s3 import S3Output
 
         real_fs = fsspec.filesystem("file")  # captured before patching
 
@@ -266,7 +266,7 @@ class TestCompressionKeepsTheKeyTheUserWrote:
         import polars as pl
         import pytest
 
-        from lydite.output.s3 import S3Output
+        from heldtospec.output.s3 import S3Output
 
         real_fs = fsspec.filesystem("file")
 

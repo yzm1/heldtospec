@@ -3,10 +3,10 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from lydite.config import AnalysisTask, DataSourceDefinition
-from lydite.errors import DataIngestError
-from lydite.registry import MetricMetadata
-from lydite.validator import validate_analysis_task, validate_data_source
+from heldtospec.config import AnalysisTask, DataSourceDefinition
+from heldtospec.errors import DataIngestError
+from heldtospec.registry import MetricMetadata
+from heldtospec.validator import validate_analysis_task, validate_data_source
 
 
 @pytest.fixture
@@ -14,7 +14,7 @@ def mock_schema():
     return pl.Schema({"col1": pl.Int64, "col2": pl.Utf8})
 
 
-@patch("lydite.validator.build_dataset")
+@patch("heldtospec.validator.build_dataset")
 def test_validate_data_source_success(mock_build, mock_schema):
     # Setup
     ds = DataSourceDefinition(name="ds1", files=[])
@@ -30,7 +30,7 @@ def test_validate_data_source_success(mock_build, mock_schema):
     mock_build.assert_called_once_with(ds)
 
 
-@patch("lydite.validator.build_dataset")
+@patch("heldtospec.validator.build_dataset")
 def test_validate_data_source_failure(mock_build):
     # Setup
     ds = DataSourceDefinition(name="ds1", files=[])
@@ -43,8 +43,8 @@ def test_validate_data_source_failure(mock_build):
     assert result is None
 
 
-@patch("lydite.validator.get_all_metrics")
-@patch("lydite.validator.get_metric_metadata")
+@patch("heldtospec.validator.get_all_metrics")
+@patch("heldtospec.validator.get_metric_metadata")
 def test_validate_analysis_task_success(
     mock_get_metadata, mock_get_metrics, mock_schema
 ):
@@ -70,7 +70,7 @@ def test_validate_analysis_task_success(
     assert result is True
 
 
-@patch("lydite.validator.get_all_metrics")
+@patch("heldtospec.validator.get_all_metrics")
 def test_validate_analysis_task_unknown_dataset(mock_get_metrics):
     # Setup
     task = AnalysisTask(
@@ -91,8 +91,8 @@ def test_validate_analysis_task_unknown_dataset(mock_get_metrics):
     assert result is False
 
 
-@patch("lydite.validator.get_all_metrics")
-@patch("lydite.validator.get_metric_metadata")
+@patch("heldtospec.validator.get_all_metrics")
+@patch("heldtospec.validator.get_metric_metadata")
 def test_validate_analysis_task_unknown_metric(
     mock_get_metadata, mock_get_metrics, mock_schema
 ):
@@ -115,8 +115,8 @@ def test_validate_analysis_task_unknown_metric(
     assert result is False
 
 
-@patch("lydite.validator.get_all_metrics")
-@patch("lydite.validator.get_metric_metadata")
+@patch("heldtospec.validator.get_all_metrics")
+@patch("heldtospec.validator.get_metric_metadata")
 def test_validate_analysis_task_missing_column(
     mock_get_metadata, mock_get_metrics, mock_schema
 ):

@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=80.3.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "heldtospec-llm"
+version = "0.1.0"
+description = "LLM-based metrics for HeldToSpec data quality validation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [
+    {name = "HeldToSpec Contributors"}
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+
+dependencies = [
+    "heldtospec>=0.2.0",
+    "polars>=0.19.0",
+]
+
+[project.optional-dependencies]
+# OpenAI provider and token counting
+openai = [
+    "openai>=1.0.0",
+    "tiktoken>=0.5.0",
+]
+
+# Sentence transformers for embeddings
+embeddings = [
+    "sentence-transformers>=2.2.0",
+]
+
+# All bundled features
+all = [
+    "heldtospec-llm[openai,embeddings]",
+]
+
+# Development dependencies
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+    "mypy>=1.0.0",
+]
+
+[project.entry-points."heldtospec.metrics"]
+heldtospec_llm = "heldtospec_llm"

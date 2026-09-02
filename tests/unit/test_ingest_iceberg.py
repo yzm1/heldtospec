@@ -4,18 +4,18 @@ import tempfile
 import polars as pl
 import pytest
 
-from lydite.errors import DataIngestError
-from lydite.ingest.iceberg import read_iceberg
+from heldtospec.errors import DataIngestError
+from heldtospec.ingest.iceberg import read_iceberg
 
 # The reason has to name what is actually missing. It said "pyiceberg not
-# installed" while pyiceberg was installed and importable - `lydite doctor`
+# installed" while pyiceberg was installed and importable - `heldtospec doctor`
 # reported it present in the same environment where this test skipped. What is
 # missing is `sqlalchemy`, which `pyiceberg.catalog.sql` needs and which arrives
 # with pyiceberg's own `sql-sqlite` extra. A contributor reading the old reason
 # installed a package that was already there and saw the test skip again.
 #
-# It is a fixture dependency, not a runtime one: `lydite.ingest.iceberg` imports
-# `pyiceberg` alone, so `lydite[iceberg]` reads Iceberg tables without it. Only
+# It is a fixture dependency, not a runtime one: `heldtospec.ingest.iceberg` imports
+# `pyiceberg` alone, so `heldtospec[iceberg]` reads Iceberg tables without it. Only
 # authoring the table under test needs a SQL catalog.
 try:
     import pyarrow as pa

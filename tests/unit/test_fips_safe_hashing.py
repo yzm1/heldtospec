@@ -19,8 +19,8 @@ import re
 import pytest
 
 MODULES = [
-    "lydite.cli.runner",
-    "lydite.schema_cache",
+    "heldtospec.cli.runner",
+    "heldtospec.schema_cache",
 ]
 
 
@@ -53,7 +53,7 @@ def test_schema_cache_still_round_trips(tmp_path):
     """The hash change must not alter cache behaviour."""
     import polars as pl
 
-    from lydite.schema_cache import SchemaCache
+    from heldtospec.schema_cache import SchemaCache
 
     data = tmp_path / "d.csv"
     data.write_text("a,b\n1,2\n", encoding="utf-8")
@@ -65,7 +65,7 @@ def test_schema_cache_still_round_trips(tmp_path):
 
 
 def test_cache_keys_are_stable_and_distinct(tmp_path):
-    from lydite.schema_cache import SchemaCache
+    from heldtospec.schema_cache import SchemaCache
 
     cache = SchemaCache(cache_dir=tmp_path / "cache")
     a, b = tmp_path / "a.csv", tmp_path / "b.csv"
@@ -76,7 +76,7 @@ def test_cache_keys_are_stable_and_distinct(tmp_path):
 
 # `MODULES` above is kept by hand, and a hand-kept list of places to look is
 # only as good as someone's memory of adding to it. It already lists
-# `lydite.cli.runner`, which no longer makes such a call, and it would not
+# `heldtospec.cli.runner`, which no longer makes such a call, and it would not
 # notice a new module that does. These sweep the tracked tree instead, so the
 # invariant covers wherever the next call is written rather than wherever the
 # last one was.
@@ -90,7 +90,7 @@ _CALL = re.compile(r"hashlib\.(md5|sha1)\s*\(")
 
 def _source_files() -> list[Path]:
     listing = subprocess.run(
-        ["git", "ls-files", "src/lydite", "packages"],
+        ["git", "ls-files", "src/heldtospec", "packages"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

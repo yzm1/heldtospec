@@ -28,14 +28,14 @@ recursive-include docs *.md
 # The plugin scaffold is package data, including its own tests. Keep this
 # directive before the global exclusions so local bytecode can never leak into
 # an sdist when a developer has executed the generated scaffold in place.
-recursive-include src/lydite/cli/templates *
+recursive-include src/heldtospec/cli/templates *
 
 # The project's own test suite is not part of a source distribution. Without
 # this, setuptools' defaults shipped exactly one of the 377 files -
 # `tests/test_cli_doctor.py`, the only one sitting at the top level of `tests/`
 # rather than in a subdirectory - which is wrong whichever way the question is
 # answered. `prune` is relative to the project root, so the plugin scaffold's
-# own tests under `src/lydite/cli/templates/` are untouched by it.
+# own tests under `src/heldtospec/cli/templates/` are untouched by it.
 prune tests
 
 # Exclude development and build artifacts

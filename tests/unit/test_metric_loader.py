@@ -8,16 +8,16 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from lydite import registry
-from lydite.config import RootConfig
-from lydite.errors import PluginLoadError, PluginRegistrationError
-from lydite.metric_loader import (
+from heldtospec import registry
+from heldtospec.config import RootConfig
+from heldtospec.errors import PluginLoadError, PluginRegistrationError
+from heldtospec.metric_loader import (
     _load_metrics_from_package_or_module,
     _optional_dependency,
     _walk_metric_package,
     discover_and_load_all_metrics,
 )
-from lydite.plugin_contract import DiscoveredPlugin
+from heldtospec.plugin_contract import DiscoveredPlugin
 
 
 @pytest.fixture(autouse=True)
@@ -39,7 +39,7 @@ def clear_registry_fixture():
     # unloads native extensions such as NumPy, which CPython cannot safely load
     # a second time in the same process.
     owned_prefixes = (
-        "lydite.metrics",
+        "heldtospec.metrics",
         "my_loader_test_plugin",
         "direct_load_pkg_v2",
         "collision_plugin",
@@ -54,7 +54,7 @@ def clear_registry_fixture():
 
 @pytest.fixture
 def setup_test_environment_for_loader(tmp_path_factory, monkeypatch):
-    test_env_dir = tmp_path_factory.mktemp("lydite_loader_env_v2")
+    test_env_dir = tmp_path_factory.mktemp("heldtospec_loader_env_v2")
     src_dir = test_env_dir / "src_dummy_metrics"
 
     core_metrics_pkg_dir = src_dir / "metrics"  # This is the dummy 'metrics' package
@@ -62,8 +62,8 @@ def setup_test_environment_for_loader(tmp_path_factory, monkeypatch):
     (core_metrics_pkg_dir / "__init__.py").write_text("# Dummy core metrics __init__")
     (core_metrics_pkg_dir / "core_defs.py").write_text(
         """
-from lydite.registry import register
-from lydite.capabilities import ScopeCapability
+from heldtospec.registry import register
+from heldtospec.capabilities import ScopeCapability
 @register
 class CoreMetricInLoaderTest: # Changed name for clarity
     name = "core_metric_loader_test_v2"
@@ -79,8 +79,8 @@ class CoreMetricInLoaderTest: # Changed name for clarity
     )
     (plugin_pkg_dir / "plugin_metric_defs.py").write_text(
         """
-from lydite.registry import register
-from lydite.capabilities import ScopeCapability
+from heldtospec.registry import register
+from heldtospec.capabilities import ScopeCapability
 @register
 class PluginMetricInLoaderTest: # Changed name
     name = "plugin_metric_loader_test_v2"
@@ -89,28 +89,30 @@ class PluginMetricInLoaderTest: # Changed name
 """
     )
 
-    monkeypatch.syspath_prepend(str(src_dir))  # For 'import lydite.metrics'
+    monkeypatch.syspath_prepend(str(src_dir))  # For 'import heldtospec.metrics'
     monkeypatch.syspath_prepend(str(test_env_dir))  # For 'import my_loader_test_plugin'
 
     def mock_discovery(*args, **kwargs):
         ep = EntryPoint(
             name="loader_test_plugin_ep",
             value="my_loader_test_plugin.plugin_metric_defs",
-            group="lydite.metrics",
+            group="heldtospec.metrics",
         )
         return (
             DiscoveredPlugin(
-                group="lydite.metrics",
+                group="heldtospec.metrics",
                 name=ep.name,
                 value=ep.value,
                 distribution="test-plugin",
                 distribution_version="1.0",
-                lydite_requirement="lydite>=0.3,<0.4",
+                heldtospec_requirement="heldtospec>=0.3,<0.4",
                 entry_point=ep,
             ),
         )
 
-    monkeypatch.setattr("lydite.metric_loader.discover_entry_points", mock_discovery)
+    monkeypatch.setattr(
+        "heldtospec.metric_loader.discover_entry_points", mock_discovery
+    )
 
     # Ensure dummy 'metrics' is freshly importable if a real one was cached
     if "metrics" in sys.modules and str(src_dir / "metrics") not in str(
@@ -130,14 +132,14 @@ class PluginMetricInLoaderTest: # Changed name
 def test_discover_and_load_all_metrics_full_flow(
     setup_test_environment_for_loader, caplog, monkeypatch
 ):
-    caplog.set_level(logging.DEBUG, logger="lydite")
+    caplog.set_level(logging.DEBUG, logger="heldtospec")
     env_details = setup_test_environment_for_loader
     config = RootConfig(metric_packages=[env_details["plugin_module_path"]])
 
-    # Built-ins live at the dotted name lydite.metrics, so the loader walks the
-    # override path with a "lydite.metrics." prefix. Point the real package's
+    # Built-ins live at the dotted name heldtospec.metrics, so the loader walks the
+    # override path with a "heldtospec.metrics." prefix. Point the real package's
     # __path__ at the dummy directory so those submodules actually resolve.
-    import lydite.metrics as builtin_metrics_pkg
+    import heldtospec.metrics as builtin_metrics_pkg
 
     monkeypatch.setattr(
         builtin_metrics_pkg, "__path__", [str(env_details["core_path"])]
@@ -154,10 +156,10 @@ def test_discover_and_load_all_metrics_full_flow(
 
 def test_discovery_restores_metrics_from_cached_builtin_modules():
     """Clearing the registry must not make cached imports undiscoverable."""
-    import lydite.metrics  # noqa: F401 - populate the import cache first
+    import heldtospec.metrics  # noqa: F401 - populate the import cache first
 
     registry.clear_registry()
-    assert "lydite.metrics.basic_stats" in sys.modules
+    assert "heldtospec.metrics.basic_stats" in sys.modules
     assert registry.get_all_metrics() == {}
 
     discover_and_load_all_metrics()
@@ -168,13 +170,13 @@ def test_discovery_restores_metrics_from_cached_builtin_modules():
 
 
 def test_load_metrics_from_package_or_module_direct(tmp_path, monkeypatch, caplog):
-    caplog.set_level(logging.DEBUG, logger="lydite")
+    caplog.set_level(logging.DEBUG, logger="heldtospec")
     metric_module_dir = tmp_path / "direct_load_pkg_v2"
     metric_module_dir.mkdir()
     (metric_module_dir / "__init__.py").touch()
     (metric_module_dir / "defs.py").write_text(
         """
-from lydite.registry import register
+from heldtospec.registry import register
 @register
 class DirectMetricV2:
     name = "direct_metric_test_v2"
@@ -187,20 +189,20 @@ class DirectMetricV2:
 
 
 def test_load_non_existent_module_gracefully(caplog):
-    caplog.set_level(logging.WARNING, logger="lydite.metric_loader")
+    caplog.set_level(logging.WARNING, logger="heldtospec.metric_loader")
     _load_metrics_from_package_or_module("non.existent.module.v2")
     assert "Metrics package/module 'non.existent.module.v2' not found" in caplog.text
 
 
 def test_discover_no_metrics_found_robust(monkeypatch, caplog, tmp_path):
-    caplog.set_level(logging.INFO, logger="lydite.metric_loader")
+    caplog.set_level(logging.INFO, logger="heldtospec.metric_loader")
     monkeypatch.setattr(
-        "lydite.metric_loader.discover_entry_points", lambda *args, **kwargs: ()
+        "heldtospec.metric_loader.discover_entry_points", lambda *args, **kwargs: ()
     )
 
     # Use lambda with underscore for unused arguments to satisfy Ruff ARG005
     monkeypatch.setattr(
-        "lydite.metric_loader.pkgutil.walk_packages",
+        "heldtospec.metric_loader.pkgutil.walk_packages",
         lambda path, prefix="", onerror=None: iter([]),
     )
     dummy_empty_metrics_dir = tmp_path / "dummy_empty_metrics_v2"
@@ -224,7 +226,7 @@ def test_metric_plugin_cannot_replace_a_registered_name_by_default(
     plugin_dir.mkdir()
     (plugin_dir / "__init__.py").write_text("")
     (plugin_dir / "metrics.py").write_text(
-        "from lydite.registry import register\n"
+        "from heldtospec.registry import register\n"
         "@register\n"
         "def claimed_name(frame): return 'replacement'\n"
     )
@@ -232,19 +234,19 @@ def test_metric_plugin_cannot_replace_a_registered_name_by_default(
     ep = EntryPoint(
         name="collision",
         value="collision_plugin.metrics",
-        group="lydite.metrics",
+        group="heldtospec.metrics",
     )
     plugin = DiscoveredPlugin(
-        group="lydite.metrics",
+        group="heldtospec.metrics",
         name=ep.name,
         value=ep.value,
         distribution="collision-plugin",
         distribution_version="1.0",
-        lydite_requirement="lydite>=0.3,<0.4",
+        heldtospec_requirement="heldtospec>=0.3,<0.4",
         entry_point=ep,
     )
     monkeypatch.setattr(
-        "lydite.metric_loader.discover_entry_points",
+        "heldtospec.metric_loader.discover_entry_points",
         lambda *args, **kwargs: (plugin,),
     )
     empty_builtin_path = tmp_path / "empty_builtin"
@@ -259,8 +261,11 @@ def test_metric_plugin_cannot_replace_a_registered_name_by_default(
 @pytest.mark.parametrize(
     ("message", "dependency"),
     [
-        ("No module named 'sklearn'", "scikit-learn (install packages/lydite-ml)"),
-        ("No module named 'openai'", "openai (install packages/lydite-llm[openai])"),
+        ("No module named 'sklearn'", "scikit-learn (install packages/heldtospec-ml)"),
+        (
+            "No module named 'openai'",
+            "openai (install packages/heldtospec-llm[openai])",
+        ),
         ("No module named 'ordinary_dependency'", None),
     ],
 )
@@ -278,10 +283,10 @@ def test_package_walk_skips_packages_and_tolerates_optional_import_failures(
         SimpleNamespace(name="plugin.good_metric", ispkg=False),
     ]
     monkeypatch.setattr(
-        "lydite.metric_loader.pkgutil.walk_packages", lambda **_kwargs: modules
+        "heldtospec.metric_loader.pkgutil.walk_packages", lambda **_kwargs: modules
     )
     load = MagicMock(side_effect=[ImportError("No module named 'sklearn'"), None])
-    monkeypatch.setattr("lydite.metric_loader._import_metric_module", load)
+    monkeypatch.setattr("heldtospec.metric_loader._import_metric_module", load)
 
     _walk_metric_package("plugin", imported, ["plugin"], set(), False, strict=False)
 
@@ -301,11 +306,11 @@ def test_strict_package_walk_translates_import_and_registration_failures(
 ):
     imported = ModuleType("plugin")
     monkeypatch.setattr(
-        "lydite.metric_loader.pkgutil.walk_packages",
+        "heldtospec.metric_loader.pkgutil.walk_packages",
         lambda **_kwargs: [SimpleNamespace(name="plugin.metric", ispkg=False)],
     )
     monkeypatch.setattr(
-        "lydite.metric_loader._import_metric_module", MagicMock(side_effect=failure)
+        "heldtospec.metric_loader._import_metric_module", MagicMock(side_effect=failure)
     )
 
     with pytest.raises(PluginLoadError, match="plugin.metric"):
@@ -317,26 +322,26 @@ def test_cached_plain_module_restores_registration_without_package_walk(monkeypa
     module = ModuleType(module_name)
     monkeypatch.setitem(sys.modules, module_name, module)
     monkeypatch.setattr(
-        "lydite.metric_loader._has_registered_metrics", lambda _name: False
+        "heldtospec.metric_loader._has_registered_metrics", lambda _name: False
     )
     restore = MagicMock()
-    monkeypatch.setattr("lydite.metric_loader._restore_or_reload", restore)
+    monkeypatch.setattr("heldtospec.metric_loader._restore_or_reload", restore)
 
     # Replace the `importlib` *binding inside metric_loader*, not
     # `importlib.import_module` itself.
     #
-    # `lydite.metric_loader.importlib` is the one shared `importlib` module
+    # `heldtospec.metric_loader.importlib` is the one shared `importlib` module
     # object, so patching its `import_module` attribute swaps the function
     # process-wide - including for pytest's own monkeypatch machinery. The next
-    # `setattr` then resolved "lydite" through the stub, got this test's fake
+    # `setattr` then resolved "heldtospec" through the stub, got this test's fake
     # module back, and failed with
-    #   AttributeError: 'module' object at lydite.metric_loader
+    #   AttributeError: 'module' object at heldtospec.metric_loader
     #                   has no attribute 'metric_loader'
     # which reads as a problem with metric_loader and is really this test
     # sawing off the branch it is sitting on. Patching the attribute on the
     # module under test confines the stub to it, and is order-independent.
     monkeypatch.setattr(
-        "lydite.metric_loader.importlib",
+        "heldtospec.metric_loader.importlib",
         SimpleNamespace(import_module=lambda _name: module, reload=importlib.reload),
     )
 
@@ -348,10 +353,10 @@ def test_cached_plain_module_restores_registration_without_package_walk(monkeypa
 def test_invalid_config_metric_package_is_reported_without_loading(monkeypatch, caplog):
     config = RootConfig.model_construct(metric_packages=[None])
     monkeypatch.setattr(
-        "lydite.metric_loader.discover_entry_points", lambda *_args, **_kwargs: ()
+        "heldtospec.metric_loader.discover_entry_points", lambda *_args, **_kwargs: ()
     )
     monkeypatch.setattr(
-        "lydite.metric_loader._load_metrics_from_package_or_module", MagicMock()
+        "heldtospec.metric_loader._load_metrics_from_package_or_module", MagicMock()
     )
 
     discover_and_load_all_metrics(config)

@@ -10,10 +10,10 @@ import logging
 import numpy as np
 import pytest
 
-from lydite.generate.models import ColumnSpec, DataType, DistributionType
-from lydite.generate.strategies.numeric import NumericGenerator
-from lydite.generate.strategies.string import StringGenerator
-from lydite.generate.strategies.temporal import TemporalGenerator
+from heldtospec.generate.models import ColumnSpec, DataType, DistributionType
+from heldtospec.generate.strategies.numeric import NumericGenerator
+from heldtospec.generate.strategies.string import StringGenerator
+from heldtospec.generate.strategies.temporal import TemporalGenerator
 
 
 def _ints(distribution: DistributionType, *, unique: bool, count: int = 400):
@@ -79,7 +79,7 @@ def test_string_column_announces_a_distribution_it_cannot_honour(caplog):
         data_type=DataType.STRING,
         distribution=DistributionType.NORMAL,
     )
-    with caplog.at_level(logging.WARNING, logger="lydite"):
+    with caplog.at_level(logging.WARNING, logger="heldtospec"):
         StringGenerator(spec, seed=1).generate(3)
 
     warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
@@ -101,7 +101,7 @@ def test_string_categorical_stays_quiet():
     records: list[logging.LogRecord] = []
     handler = logging.Handler()
     handler.emit = records.append  # type: ignore[method-assign]
-    logger = logging.getLogger("lydite")
+    logger = logging.getLogger("heldtospec")
     logger.addHandler(handler)
     try:
         values = StringGenerator(spec, seed=1).generate(5)

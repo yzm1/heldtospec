@@ -1,10 +1,10 @@
 import pytest
 
-from lydite import registry
-from lydite.capabilities import ScopeCapability
-from lydite.config import AnalysisTask
-from lydite.errors import ConfigError
-from lydite.validator import validate_metric_capabilities
+from heldtospec import registry
+from heldtospec.capabilities import ScopeCapability
+from heldtospec.config import AnalysisTask
+from heldtospec.errors import ConfigError
+from heldtospec.validator import validate_metric_capabilities
 
 
 @pytest.fixture(autouse=True)

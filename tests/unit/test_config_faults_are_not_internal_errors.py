@@ -1,7 +1,7 @@
 """A wrong `rename:` or `row_filter:` is the user's mistake, not a crash.
 
 Both reached the CLI's top-level handler, which reports "Unexpected critical
-error", prints a traceback, and exits 5 - the code reserved for Lydite itself
+error", prints a traceback, and exits 5 - the code reserved for HeldToSpec itself
 going wrong. To a CI system that is the difference between "your config is
 wrong" and "this tool is broken".
 
@@ -36,7 +36,7 @@ def _run(tmp_path, extra: str):
     pl.DataFrame({"a": [1, 2], "b": [3, 4]}).write_csv(tmp_path / "d.csv")
     (tmp_path / "c.yaml").write_text(CONFIG.format(extra=extra))
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", "c.yaml"],
+        [sys.executable, "-m", "heldtospec", "-c", "c.yaml"],
         cwd=tmp_path,
         capture_output=True,
         text=True,
@@ -54,7 +54,7 @@ def test_it_is_reported_as_a_data_error_not_an_internal_one(fault, tmp_path):
     completed = _run(tmp_path, FAULTS[fault])
     assert completed.returncode == 2, (
         f"expected DATA_ERROR (2), got {completed.returncode}; "
-        f"5 means Lydite reported its own failure for a config fault"
+        f"5 means HeldToSpec reported its own failure for a config fault"
     )
 
 
@@ -133,7 +133,7 @@ def _run_battery(tmp_path, task: str):
     pl.DataFrame({"a": [1, 2, 3], "t": ["x", "y", "z"]}).write_csv(tmp_path / "d.csv")
     (tmp_path / "c.yaml").write_text(BATTERY_CONFIG.format(task=task))
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", "c.yaml"],
+        [sys.executable, "-m", "heldtospec", "-c", "c.yaml"],
         cwd=tmp_path,
         capture_output=True,
         text=True,
@@ -142,7 +142,7 @@ def _run_battery(tmp_path, task: str):
 
 @pytest.mark.parametrize("fault", sorted(FAULT_BATTERY))
 def test_a_config_fault_never_reports_an_internal_error(fault, tmp_path):
-    """Exit 5 means Lydite failed. A wrong config is not that.
+    """Exit 5 means HeldToSpec failed. A wrong config is not that.
 
     Two paths used to land here - a bad `rename:` and a bad `row_filter:` -
     and the code a CI system sees is the difference between "your config is

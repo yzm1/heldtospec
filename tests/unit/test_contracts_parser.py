@@ -1,8 +1,8 @@
 import pytest
 import yaml
 
-from lydite.contracts.parser import load_contract
-from lydite.errors import ConfigError
+from heldtospec.contracts.parser import load_contract
+from heldtospec.errors import ConfigError
 
 
 def test_load_contract_from_dict():
@@ -67,8 +67,8 @@ def test_load_contract_validation_error():
 
 class TestUnusableFilesAreReportedClearly:
     def test_an_empty_file(self, tmp_path):
-        from lydite.contracts.parser import load_contract
-        from lydite.errors import ConfigError
+        from heldtospec.contracts.parser import load_contract
+        from heldtospec.errors import ConfigError
 
         path = tmp_path / "empty.yaml"
         path.write_text("", encoding="utf-8")
@@ -76,8 +76,8 @@ class TestUnusableFilesAreReportedClearly:
             load_contract(path)
 
     def test_a_comments_only_file(self, tmp_path):
-        from lydite.contracts.parser import load_contract
-        from lydite.errors import ConfigError
+        from heldtospec.contracts.parser import load_contract
+        from heldtospec.errors import ConfigError
 
         path = tmp_path / "c.yaml"
         path.write_text("# nothing here\n", encoding="utf-8")
@@ -85,8 +85,8 @@ class TestUnusableFilesAreReportedClearly:
             load_contract(path)
 
     def test_a_list_at_the_top_level(self, tmp_path):
-        from lydite.contracts.parser import load_contract
-        from lydite.errors import ConfigError
+        from heldtospec.contracts.parser import load_contract
+        from heldtospec.errors import ConfigError
 
         path = tmp_path / "c.yaml"
         path.write_text("- a\n- b\n", encoding="utf-8")
@@ -95,8 +95,8 @@ class TestUnusableFilesAreReportedClearly:
         assert "argument after **" not in str(exc.value)
 
     def test_the_error_names_the_file(self, tmp_path):
-        from lydite.contracts.parser import load_contract
-        from lydite.errors import ConfigError
+        from heldtospec.contracts.parser import load_contract
+        from heldtospec.errors import ConfigError
 
         path = tmp_path / "typo.yaml"
         path.write_text(
@@ -109,7 +109,7 @@ class TestUnusableFilesAreReportedClearly:
         assert "typo.yaml" in str(exc.value)
 
     def test_a_valid_contract_still_loads_from_a_dict(self):
-        from lydite.contracts.parser import load_contract
+        from heldtospec.contracts.parser import load_contract
 
         data = {
             "contract": {

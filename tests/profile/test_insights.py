@@ -1,6 +1,6 @@
 import polars as pl
 
-from lydite.profile.core import profile_table
+from heldtospec.profile.core import profile_table
 
 
 def test_insights_empty_table():
@@ -88,7 +88,7 @@ class TestNullsDoNotHideAConstantColumn:
     def _warnings(values):
         import polars as pl
 
-        from lydite.profile.core import profile_table
+        from heldtospec.profile.core import profile_table
 
         profile = profile_table(pl.DataFrame({"c": values}))
         return profile.columns["c"].warnings
@@ -122,7 +122,7 @@ class TestTheZeroPercentageUsesTheSamePopulationAsItsNumerator:
     def _warnings(values):
         import polars as pl
 
-        from lydite.profile.core import profile_table
+        from heldtospec.profile.core import profile_table
 
         return profile_table(pl.DataFrame({"c": values})).columns["c"].warnings
 

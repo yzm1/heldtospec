@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 import yaml
 
-from lydite.cli.contract_init import handle_contract_init
+from heldtospec.cli.contract_init import handle_contract_init
 
 
 @pytest.fixture

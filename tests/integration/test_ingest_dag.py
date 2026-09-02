@@ -5,9 +5,9 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from lydite.config import DataSourceDefinition, FileSource, JoinRule
-from lydite.dag import build_dataset
-from lydite.errors import DataJoinError
+from heldtospec.config import DataSourceDefinition, FileSource, JoinRule
+from heldtospec.dag import build_dataset
+from heldtospec.errors import DataJoinError
 
 
 # --- Basic Tests ---

@@ -2,8 +2,8 @@ import sqlite3
 
 import polars as pl
 
-from lydite.config import FileSource
-from lydite.ingest.core import load_source
+from heldtospec.config import FileSource
+from heldtospec.ingest.core import load_source
 
 
 def test_file_source_row_filter(tmp_path):

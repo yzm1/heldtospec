@@ -3,13 +3,13 @@
 import subprocess
 import sys
 
-from lydite.errors import ExitCode
+from heldtospec.errors import ExitCode
 
 
 def test_list_metrics_exit_code():
     """Test that --list-metrics returns exit code 0."""
     result = subprocess.run(
-        [sys.executable, "-m", "lydite.cli", "--list-metrics"],
+        [sys.executable, "-m", "heldtospec.cli", "--list-metrics"],
         capture_output=True,
         text=True,
     )
@@ -22,7 +22,7 @@ def test_list_metrics_exit_code():
 def test_list_metrics_shows_metric_names():
     """Test that --list-metrics displays metric names."""
     result = subprocess.run(
-        [sys.executable, "-m", "lydite.cli", "--list-metrics"],
+        [sys.executable, "-m", "heldtospec.cli", "--list-metrics"],
         capture_output=True,
         text=True,
     )
@@ -40,7 +40,7 @@ def test_list_metrics_shows_metric_names():
 def test_list_metrics_shows_descriptions():
     """Test that --list-metrics displays metric descriptions."""
     result = subprocess.run(
-        [sys.executable, "-m", "lydite.cli", "--list-metrics"],
+        [sys.executable, "-m", "heldtospec.cli", "--list-metrics"],
         capture_output=True,
         text=True,
     )
@@ -56,7 +56,7 @@ def test_list_metrics_shows_descriptions():
 def test_list_metrics_shows_total_count():
     """Test that --list-metrics displays total metric count."""
     result = subprocess.run(
-        [sys.executable, "-m", "lydite.cli", "--list-metrics"],
+        [sys.executable, "-m", "heldtospec.cli", "--list-metrics"],
         capture_output=True,
         text=True,
     )
@@ -75,7 +75,7 @@ def test_list_metrics_shows_total_count():
 def test_list_metrics_shows_capabilities():
     """Test that --list-metrics displays capability information."""
     result = subprocess.run(
-        [sys.executable, "-m", "lydite.cli", "--list-metrics"],
+        [sys.executable, "-m", "heldtospec.cli", "--list-metrics"],
         capture_output=True,
         text=True,
     )
@@ -90,7 +90,7 @@ def test_list_metrics_shows_capabilities():
 
 def test_list_metrics_shows_metric_input_shapes():
     result = subprocess.run(
-        [sys.executable, "-m", "lydite.cli", "--list-metrics"],
+        [sys.executable, "-m", "heldtospec.cli", "--list-metrics"],
         capture_output=True,
         text=True,
     )
@@ -105,7 +105,7 @@ def test_list_metrics_no_config_required():
     """Test that --list-metrics works without config file."""
     # Should not require -c flag
     result = subprocess.run(
-        [sys.executable, "-m", "lydite.cli", "--list-metrics"],
+        [sys.executable, "-m", "heldtospec.cli", "--list-metrics"],
         capture_output=True,
         text=True,
     )
@@ -120,7 +120,7 @@ def test_list_metrics_no_config_required():
 def test_list_metrics_rich_formatting():
     """Test that --list-metrics uses rich formatting (table borders)."""
     result = subprocess.run(
-        [sys.executable, "-m", "lydite.cli", "--list-metrics"],
+        [sys.executable, "-m", "heldtospec.cli", "--list-metrics"],
         capture_output=True,
         text=True,
     )
@@ -137,7 +137,7 @@ def test_list_metrics_rich_formatting():
 def test_list_metrics_sorted_alphabetically():
     """Test that metrics are listed in alphabetical order."""
     result = subprocess.run(
-        [sys.executable, "-m", "lydite.cli", "--list-metrics"],
+        [sys.executable, "-m", "heldtospec.cli", "--list-metrics"],
         capture_output=True,
         text=True,
     )

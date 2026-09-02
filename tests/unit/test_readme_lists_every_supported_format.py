@@ -1,7 +1,7 @@
 """The shop window must name what the tool can actually read.
 
 `README.md`'s "Supported Data Sources" is where someone deciding whether to try
-Lydite looks. It named eleven formats and omitted four the loader registry
+HeldToSpec looks. It named eleven formats and omitted four the loader registry
 already handles: Avro, Delta Lake, Iceberg and DuckDB. All four were documented
 under `docs/`, so this was not a missing feature - it was a reader concluding
 from the front page that a capability is absent.
@@ -20,7 +20,7 @@ import re
 
 import pytest
 
-from lydite.ingest import list_supported_extensions
+from heldtospec.ingest import list_supported_extensions
 
 README = pathlib.Path(__file__).resolve().parents[2] / "README.md"
 

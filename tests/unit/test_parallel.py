@@ -5,9 +5,9 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from lydite.config import AnalysisTask, DataSourceDefinition, FileSource
-from lydite.dag import build_dataset
-from lydite.evaluator import yield_analysis_task_results
+from heldtospec.config import AnalysisTask, DataSourceDefinition, FileSource
+from heldtospec.dag import build_dataset
+from heldtospec.evaluator import yield_analysis_task_results
 
 
 @pytest.fixture
@@ -29,7 +29,7 @@ def test_build_dataset_parallel(executor):
 
     mock_lf = pl.LazyFrame({"col": [1]})
 
-    with patch("lydite.dag.load_source", return_value=mock_lf) as mock_load:
+    with patch("heldtospec.dag.load_source", return_value=mock_lf) as mock_load:
         # We need to mock the join logic or ensure it works with the mock_lf
         # Since join is empty, it should just return the first frame.
 
@@ -63,7 +63,7 @@ def test_yield_analysis_task_results_parallel(executor):
 
     # Mock _process_slice_safe instead of run_analysis_task
     with patch(
-        "lydite.evaluator._process_slice_safe", return_value=mock_result
+        "heldtospec.evaluator._process_slice_safe", return_value=mock_result
     ) as mock_run:
         results = list(yield_analysis_task_results(task, iterator, executor=executor))
 
@@ -107,7 +107,7 @@ def test_yield_analysis_task_results_parallel_exception(executor):
             return [{"metric": "error", "error": "Test Error", "slice_value": "A"}]
         return [{"metric": "result", "slice_value": "B"}]
 
-    with patch("lydite.evaluator._process_slice_safe", side_effect=side_effect):
+    with patch("heldtospec.evaluator._process_slice_safe", side_effect=side_effect):
         results = list(yield_analysis_task_results(task, iterator, executor=executor))
 
         # Should get 2 results: one success, one error (returned as result)
@@ -150,7 +150,7 @@ def test_parallel_slice_results_preserve_configured_order(executor):
         return [{"position": meta_info["position"]}]
 
     with patch(
-        "lydite.evaluator._process_slice_safe", side_effect=finish_in_reverse_order
+        "heldtospec.evaluator._process_slice_safe", side_effect=finish_in_reverse_order
     ):
         results = list(yield_analysis_task_results(task, iterator, executor=executor))
 

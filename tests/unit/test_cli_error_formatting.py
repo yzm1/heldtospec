@@ -1,7 +1,7 @@
 """Tests for rich error formatting module."""
 
-from lydite.cli.errors import (
-    LyditeUserError,
+from heldtospec.cli.errors import (
+    HeldToSpecUserError,
     format_config_error,
     format_data_error,
     format_metric_error,
@@ -111,7 +111,7 @@ def test_format_data_error():
 
 def test_print_error_basic(capsys):
     """Test print_error outputs formatted panel."""
-    error = LyditeUserError(
+    error = HeldToSpecUserError(
         title="Test Error",
         message="Something went wrong",
     )
@@ -128,7 +128,7 @@ def test_print_error_basic(capsys):
 
 def test_print_error_with_all_fields(capsys):
     """Test print_error with location, suggestion, and options."""
-    error = LyditeUserError(
+    error = HeldToSpecUserError(
         title="Config Error",
         message="Invalid value",
         location="config.yaml:10",
@@ -151,7 +151,7 @@ def test_print_error_many_options(capsys):
     """Test print_error truncates long option lists."""
     many_options = [f"metric_{i}" for i in range(20)]
 
-    error = LyditeUserError(
+    error = HeldToSpecUserError(
         title="Error",
         message="Test",
         available_options=many_options,

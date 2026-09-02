@@ -6,9 +6,9 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from lydite.config import FileSource
-from lydite.errors import RemoteSourceError
-from lydite.ingest import load_source
+from heldtospec.config import FileSource
+from heldtospec.errors import RemoteSourceError
+from heldtospec.ingest import load_source
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def test_load_source_s3_json(mock_fsspec_open):
     assert df["col1"].to_list() == [1, 2]
 
     # Verify fsspec.open was called correctly.
-    # lydite.ingest.json routes remote reads through ManagedFsspecFile, which
+    # heldtospec.ingest.json routes remote reads through ManagedFsspecFile, which
     # calls fsspec.open(path, mode=..., **kwargs) with mode as a keyword arg.
     mock_fsspec_open.assert_called_with(
         "s3://bucket/data.json", mode="r", encoding="utf-8"

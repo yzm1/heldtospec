@@ -1,17 +1,17 @@
 """Every `:::` in the docs must name a module that actually imports.
 
 `docs/api/metrics.md` pointed at a top-level `metrics` package that has not
-existed since the code moved under `lydite/`, and `mkdocs.yml` listed a
+existed since the code moved under `heldtospec/`, and `mkdocs.yml` listed a
 `src/metrics` path for it that is not a directory. The whole documentation
 build aborted on it - not a degraded page, a hard failure::
 
-    ERROR - mkdocstrings: With sys.path = ['/workspaces/lydite/src', ...],
+    ERROR - mkdocstrings: With sys.path = ['/workspaces/heldtospec/src', ...],
             accessing 'metrics' raises ModuleNotFoundError: No module named 'metrics'
     ERROR - Error reading page 'api/metrics.md':
     ERROR - Could not collect 'metrics.stats'
     Aborted with a BuildError!
 
-Six references were broken and one (`::: lydite.registry.register`, the first
+Six references were broken and one (`::: heldtospec.registry.register`, the first
 one on the page) was correct, which is why nobody noticed the file was half
 migrated.
 
@@ -44,7 +44,7 @@ def _references() -> list[tuple[Path, str]]:
 
 
 def _module_of(target: str) -> str:
-    """`lydite.registry.register` documents a function - the module is its parent."""
+    """`heldtospec.registry.register` documents a function - the module is its parent."""
     try:
         importlib.import_module(target)
         return target
@@ -109,13 +109,13 @@ class TestEveryMkdocstringsReferenceResolves:
             )
 
     def test_no_reference_uses_the_pre_migration_top_level_path(self):
-        """`metrics.x` rather than `lydite.metrics.x` - the exact defect."""
+        """`metrics.x` rather than `heldtospec.metrics.x` - the exact defect."""
         stale = [
             (str(p.relative_to(DOCS.parent)), t)
             for p, t in _references()
-            if t.split(".")[0] not in ("lydite",)
+            if t.split(".")[0] not in ("heldtospec",)
         ]
-        assert not stale, f"references outside the lydite package: {stale}"
+        assert not stale, f"references outside the heldtospec package: {stale}"
 
     @pytest.mark.parametrize(
         "path,target,member",
@@ -149,14 +149,14 @@ class TestTheValidityChecksShim:
     shim carrying every name is what makes that section non-empty."""
 
     def test_every_exported_name_is_importable_from_the_shim(self):
-        import lydite.metrics.validity_checks as shim
+        import heldtospec.metrics.validity_checks as shim
 
         missing = [n for n in shim.__all__ if not hasattr(shim, n)]
         assert not missing, f"in __all__ but not importable: {missing}"
 
     def test_the_shim_matches_the_package_it_re_exports(self):
-        import lydite.metrics.validity as package
-        import lydite.metrics.validity_checks as shim
+        import heldtospec.metrics.validity as package
+        import heldtospec.metrics.validity_checks as shim
 
         assert set(shim.__all__) == set(package.__all__)
 
@@ -164,7 +164,7 @@ class TestTheValidityChecksShim:
         """Five dead imports survived while F401 was globally ignored."""
         import ast
 
-        source = Path(lydite_shim_path()).read_text(encoding="utf-8")
+        source = Path(heldtospec_shim_path()).read_text(encoding="utf-8")
         tree = ast.parse(source)
         imported = {
             (alias.asname or alias.name).split(".")[0]
@@ -172,13 +172,13 @@ class TestTheValidityChecksShim:
             if isinstance(node, (ast.Import, ast.ImportFrom))
             for alias in node.names
         }
-        import lydite.metrics.validity_checks as shim
+        import heldtospec.metrics.validity_checks as shim
 
         unused = sorted(imported - set(shim.__all__))
         assert not unused, f"imported but neither used nor re-exported: {unused}"
 
 
-def lydite_shim_path() -> str:
-    import lydite.metrics.validity_checks as shim
+def heldtospec_shim_path() -> str:
+    import heldtospec.metrics.validity_checks as shim
 
     return shim.__file__

@@ -1,7 +1,7 @@
 import os
 from unittest.mock import MagicMock
 
-from lydite.resources import (
+from heldtospec.resources import (
     ManagedDBConnection,
     ManagedFileHandle,
     ManagedTempFile,

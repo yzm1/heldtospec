@@ -20,8 +20,8 @@ import polars as pl
 import pytest
 from rich.console import Console
 
-from lydite.cli.diff_renderer import render_diff
-from lydite.diff.models import (
+from heldtospec.cli.diff_renderer import render_diff
+from heldtospec.diff.models import (
     ColumnChange,
     ColumnStatsDiff,
     DiffResult,
@@ -161,8 +161,8 @@ class TestJsonOutputIsValid:
 
     def test_end_to_end_with_an_infinite_value_in_the_data(self, tmp_path):
         """The reachable path: a column holding inf."""
-        from lydite.diff.schema import compare_schemas
-        from lydite.diff.stats import compare_stats
+        from heldtospec.diff.schema import compare_schemas
+        from heldtospec.diff.stats import compare_stats
 
         old = pl.DataFrame({"v": [1.0, 2.0, 3.0]})
         new = pl.DataFrame({"v": [1.0, 2.0, float("inf")]})

@@ -6,8 +6,8 @@ nothing executed any of them. The test job ran `tests/` only; the lint job
 type-checks `packages/*/src/` without running anything. They were all green,
 but nothing would have noticed if they stopped being.
 
-`[dev]` already pulls scipy through `lydite[...,stats]`, so scikit-learn for
-lydite-ml is the only dependency this added.
+`[dev]` already pulls scipy through `heldtospec[...,stats]`, so scikit-learn for
+heldtospec-ml is the only dependency this added.
 
 This asserts the arrangement rather than the outcome: a workflow that installs
 the packages and a step that runs their tests. A test cannot verify what a
@@ -35,7 +35,9 @@ def test_there_are_shipped_packages_to_run():
     assert len(shipped) >= 3, shipped
 
 
-@pytest.mark.parametrize("package", ["lydite-llm", "lydite-ml", "lydite-stats"])
+@pytest.mark.parametrize(
+    "package", ["heldtospec-llm", "heldtospec-ml", "heldtospec-stats"]
+)
 def test_each_package_is_installed_by_ci(package):
     steps = " ".join(str(step.get("run", "")) for step in _test_job()["steps"])
 
@@ -59,7 +61,9 @@ def test_the_documented_gate_covers_them_too():
     assert "pytest packages/*/tests" in text
 
 
-@pytest.mark.parametrize("package", ["lydite-llm", "lydite-ml", "lydite-stats"])
+@pytest.mark.parametrize(
+    "package", ["heldtospec-llm", "heldtospec-ml", "heldtospec-stats"]
+)
 def test_each_package_actually_has_tests(package):
     """Guard: installing and running a package with no tests proves nothing."""
     found = list((PACKAGES / package / "tests").glob("test_*.py"))

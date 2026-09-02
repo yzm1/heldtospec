@@ -19,7 +19,7 @@ from __future__ import annotations
 import polars as pl
 import pytest
 
-from lydite.profile.core import profile_table
+from heldtospec.profile.core import profile_table
 
 
 def _warnings(values: list, kind: str) -> list[str]:

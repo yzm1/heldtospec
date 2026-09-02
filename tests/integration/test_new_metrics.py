@@ -3,10 +3,10 @@
 import polars as pl
 import pytest
 
-from lydite.metric_result import MetricResult
-from lydite.metrics.basic_stats import ColumnPercentile
-from lydite.metrics.completeness import DuplicateRowCount
-from lydite.metrics.validity_checks import (
+from heldtospec.metric_result import MetricResult
+from heldtospec.metrics.basic_stats import ColumnPercentile
+from heldtospec.metrics.completeness import DuplicateRowCount
+from heldtospec.metrics.validity_checks import (
     enum_check,
     range_check,
     regex_match,

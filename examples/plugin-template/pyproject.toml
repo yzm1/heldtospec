@@ -1,6 +1,6 @@
-# Example Lydite Plugin Package Template
+# Example HeldToSpec Plugin Package Template
 # 
-# This is a minimal template for creating a Lydite plugin package.
+# This is a minimal template for creating a HeldToSpec plugin package.
 # Copy this directory and customize for your organization.
 #
 # To install locally for development:
@@ -16,9 +16,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "lydite-example-plugin"
+name = "heldtospec-example-plugin"
 version = "0.1.0"
-description = "Example Lydite plugin with custom metrics, loaders, and outputs"
+description = "Example HeldToSpec plugin with custom metrics, loaders, and outputs"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -34,13 +34,13 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
 ]
-keywords = ["lydite", "plugin", "data-quality", "validation"]
+keywords = ["heldtospec", "plugin", "data-quality", "validation"]
 
-# Core dependency on lydite
-# Pin to the Lydite minor version series tested by this template
+# Core dependency on heldtospec
+# Pin to the HeldToSpec minor version series tested by this template
 # See docs/PLUGIN_API_VERSIONING.md for versioning strategy
 dependencies = [
-    "lydite>=0.3.0,<0.4.0",
+    "heldtospec>=0.3.0,<0.4.0",
 ]
 
 # Optional dependencies for development
@@ -50,29 +50,29 @@ dev = [
     "pytest-cov",
 ]
 
-# Entry points register your plugin components with Lydite
-[project.entry-points."lydite.metrics"]
+# Entry points register your plugin components with HeldToSpec
+[project.entry-points."heldtospec.metrics"]
 # Format: "bundle_name" = "module.path"
 # The module is imported, and @register decorated functions are discovered
-example_metrics = "lydite_example_plugin.metrics"
+example_metrics = "heldtospec_example_plugin.metrics"
 
-[project.entry-points."lydite.loaders"]
+[project.entry-points."heldtospec.loaders"]
 # Format: ".extension" = "module.path:function_name"
 # The function receives a file path and returns a pl.LazyFrame
-".xyz" = "lydite_example_plugin.loaders:read_xyz"
+".xyz" = "heldtospec_example_plugin.loaders:read_xyz"
 
-[project.entry-points."lydite.outputs"]
+[project.entry-points."heldtospec.outputs"]
 # Format: "type_name" = "module.path:ClassName"
 # The class must implement the OutputTarget protocol
-"example_webhook" = "lydite_example_plugin.outputs:ExampleWebhookOutput"
+"example_webhook" = "heldtospec_example_plugin.outputs:ExampleWebhookOutput"
 
 [project.urls]
-Homepage = "https://github.com/yourorg/lydite-example-plugin"
-Documentation = "https://github.com/yourorg/lydite-example-plugin#readme"
-Repository = "https://github.com/yourorg/lydite-example-plugin"
+Homepage = "https://github.com/yourorg/heldtospec-example-plugin"
+Documentation = "https://github.com/yourorg/heldtospec-example-plugin#readme"
+Repository = "https://github.com/yourorg/heldtospec-example-plugin"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/lydite_example_plugin"]
+packages = ["src/heldtospec_example_plugin"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

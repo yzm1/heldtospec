@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from lydite.config.models import HealthConfig, LoggingConfig, RuntimeConfig
-from lydite.memory import MemoryConfig
+from heldtospec.config.models import HealthConfig, LoggingConfig, RuntimeConfig
+from heldtospec.memory import MemoryConfig
 
 
 @pytest.mark.parametrize("port", [-1, 65536])
@@ -40,7 +40,7 @@ def test_runtime_rejects_unenforced_safety_controls(field):
 
 
 def test_source_rejects_unenforced_rate_limit():
-    from lydite.config.models import DataSourceDefinition
+    from heldtospec.config.models import DataSourceDefinition
 
     with pytest.raises(ValidationError, match="rate_limit"):
         DataSourceDefinition.model_validate(

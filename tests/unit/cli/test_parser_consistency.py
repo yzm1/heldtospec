@@ -9,7 +9,7 @@ Three `--help` strings stated defaults the parser did not have::
 The `--format` one was self-inflicted: Finding 102 changed the parser default
 without updating HELP_FORMAT. The retry pair was worse than a stale string -
 with neither flag given, `retry_policy` stays None and `ingest/core.py` calls
-the loader once, so "default: 3" told users lydite retried three times when it
+the loader once, so "default: 3" told users heldtospec retried three times when it
 did not retry at all.
 
 These check the invariants rather than the three instances, so the next
@@ -20,7 +20,7 @@ import re
 
 import pytest
 
-from lydite.cli.parser import create_parser
+from heldtospec.cli.parser import create_parser
 
 
 def test_secret_redaction_is_enabled_by_default_and_can_be_disabled():
@@ -84,7 +84,7 @@ class TestEverySubcommandIsWired:
         """A subcommand with no handler parses and then does nothing."""
         from importlib import import_module
 
-        main_mod = import_module("lydite.cli.main")
+        main_mod = import_module("heldtospec.cli.main")
 
         parser = create_parser()
         subparsers = next(

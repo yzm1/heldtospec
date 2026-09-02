@@ -26,9 +26,9 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
-from lydite.api import ValidationResult
-from lydite.config.models import DatabaseSource, DataSourceDefinition, RootConfig
-from lydite.output import output_registry
+from heldtospec.api import ValidationResult
+from heldtospec.config.models import DatabaseSource, DataSourceDefinition, RootConfig
+from heldtospec.output import output_registry
 
 DB_PASSWORD = "sUp3rS3cr3tP4ss"  # noqa: S105  # nosec B105 - synthetic fixture
 WEBHOOK_SECRET = "T00KEN000SECRET"  # noqa: S105  # nosec B105 - synthetic fixture
@@ -109,9 +109,9 @@ def test_the_output_does_not_write_the_database_password(
     caplog.set_level(0)
 
     with (
-        patch("lydite.output.slack.requests.post") as slack_post,
-        patch("lydite.output.teams.requests.post") as teams_post,
-        patch("lydite.output.plugins.requests.request") as webhook_request,
+        patch("heldtospec.output.slack.requests.post") as slack_post,
+        patch("heldtospec.output.teams.requests.post") as teams_post,
+        patch("heldtospec.output.plugins.requests.request") as webhook_request,
         patch("smtplib.SMTP") as smtp,
         patch("smtplib.SMTP_SSL") as smtp_ssl,
         patch("fsspec.filesystem") as fs,
@@ -179,9 +179,11 @@ def test_the_output_does_not_echo_its_own_destination_credential(
         raise OSError(f"Max retries exceeded with url: {target}")
 
     with (
-        patch("lydite.output.slack.requests.post", side_effect=_realistic_failure),
-        patch("lydite.output.teams.requests.post", side_effect=_realistic_failure),
-        patch("lydite.output.plugins.requests.request", side_effect=_realistic_failure),
+        patch("heldtospec.output.slack.requests.post", side_effect=_realistic_failure),
+        patch("heldtospec.output.teams.requests.post", side_effect=_realistic_failure),
+        patch(
+            "heldtospec.output.plugins.requests.request", side_effect=_realistic_failure
+        ),
         # A real SMTP rejection quotes the server's response and does not
         # contain the password. Planting the secret in this message instead
         # would test whether a pattern-based redactor can recognise an opaque
@@ -202,7 +204,7 @@ def test_the_output_does_not_echo_its_own_destination_credential(
         # assertion held over an empty haystack. A real push failure repeats
         # the URL it could not reach, basic-auth credentials and all.
         patch(
-            "lydite.output.prometheus.push_to_gateway",
+            "heldtospec.output.prometheus.push_to_gateway",
             side_effect=_realistic_failure,
         ),
     ):

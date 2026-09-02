@@ -40,7 +40,7 @@ def _dev_distributions() -> set[str]:
     names: set[str] = set()
     while pending:
         requirement = pending.pop()
-        own = re.match(r"^lydite\[([^\]]+)\]", requirement)
+        own = re.match(r"^heldtospec\[([^\]]+)\]", requirement)
         if own:
             for extra in own.group(1).split(","):
                 pending.extend(extras.get(extra.strip(), []))

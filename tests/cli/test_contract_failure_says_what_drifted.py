@@ -26,7 +26,7 @@ import sys
 
 import pytest
 
-from lydite.errors import ExitCode
+from heldtospec.errors import ExitCode
 
 BASELINE = "id,name,amount\n1,alice,10.5\n2,bob,20.5\n"
 
@@ -38,7 +38,7 @@ def contract(tmp_path):
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "contract",
             "init",
             "v1.csv",
@@ -57,11 +57,11 @@ def contract(tmp_path):
 def _verify(workspace, csv: str):
     (workspace / "v2.csv").write_text(csv)
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "contract", "verify", "c.yaml", "v2.csv"],
+        [sys.executable, "-m", "heldtospec", "contract", "verify", "c.yaml", "v2.csv"],
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "LYDITE_LOG_LEVEL": "CRITICAL"},
+        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
         timeout=300,
     )
 

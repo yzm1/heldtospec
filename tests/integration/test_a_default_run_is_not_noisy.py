@@ -5,7 +5,7 @@ characters** to stderr to produce a six-line table. Two thirds of that was a
 single line listing all 86 registered metric names, emitted at INFO on every
 run — including runs that use one of them.
 
-The names are `lydite plugins list`'s job, and that command answers on stdout
+The names are `heldtospec plugins list`'s job, and that command answers on stdout
 where it can be piped. They are still logged, at DEBUG, so `-v` recovers them.
 
 This test guards the volume rather than the exact lines, because the wording
@@ -49,7 +49,7 @@ validate:
 
 def _run(config: Path, *flags: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, "-m", "lydite", "-c", str(config), *flags],
+        [sys.executable, "-m", "heldtospec", "-c", str(config), *flags],
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
@@ -86,7 +86,7 @@ def test_a_default_run_does_not_list_every_registered_metric(config):
 
     assert "column_kurtosis" not in result.stderr, (
         "a default run is listing every registered metric name again. That is "
-        "`lydite plugins list`'s job, and it put 2KB on stderr for a run using "
+        "`heldtospec plugins list`'s job, and it put 2KB on stderr for a run using "
         "one metric."
     )
 

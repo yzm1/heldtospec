@@ -20,8 +20,8 @@ from __future__ import annotations
 
 import pytest
 
-import lydite
-from lydite.evaluator import ThresholdViolation
+import heldtospec
+from heldtospec.evaluator import ThresholdViolation
 
 
 @pytest.fixture
@@ -38,7 +38,7 @@ def result(tmp_path):
         "    checks: [row_count]\n"
         "    thresholds: {row_count: {min: 999}}\n"
     )
-    return lydite.validate(str(config))
+    return heldtospec.validate(str(config))
 
 
 def test_the_run_actually_produced_a_violation(result):
@@ -79,7 +79,7 @@ def test_the_converter_accepts_the_objects_and_rejects_the_dicts(result):
     A type error is the better failure, but nothing stops a caller without a
     type checker, so the boundary is asserted here too.
     """
-    from lydite.validation.converter import convert_to_report
+    from heldtospec.validation.converter import convert_to_report
 
     report = convert_to_report(
         result.results, result._raw_violations, result.exit_code, result.config

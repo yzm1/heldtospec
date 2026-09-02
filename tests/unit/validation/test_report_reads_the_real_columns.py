@@ -25,9 +25,9 @@ from __future__ import annotations
 import polars as pl
 import pytest
 
-from lydite.config.models import RootConfig
-from lydite.errors import ExitCode
-from lydite.validation.converter import convert_to_report
+from heldtospec.config.models import RootConfig
+from heldtospec.errors import ExitCode
+from heldtospec.validation.converter import convert_to_report
 
 #: The columns `results_to_dataframe` actually produces.
 RESULT_COLUMNS = [
@@ -91,10 +91,10 @@ def test_the_frame_really_has_these_columns_and_not_the_old_ones():
     If the results frame ever grows a `source` or `execution_time_ms` column,
     the comments explaining this fix become wrong and this is what says so.
     """
-    import lydite
-    from lydite.output.processing import results_to_dataframe
+    import heldtospec
+    from heldtospec.output.processing import results_to_dataframe
 
-    assert lydite  # imported for the side effect of registering builtins
+    assert heldtospec  # imported for the side effect of registering builtins
     frame = results_to_dataframe(
         [
             {
@@ -143,7 +143,7 @@ def test_the_sources_the_run_covered_are_listed(report):
 
     Every structured report carried `sources: []` however many sources the run
     read, and `SourceValidationInfo` -- exported in
-    `lydite.validation.__all__` -- was a public type no code path ever
+    `heldtospec.validation.__all__` -- was a public type no code path ever
     constructed.
     """
     assert [s.name for s in report.sources] == ["orders", "customers"]

@@ -1,6 +1,6 @@
 # Configuration Fixtures
 
-This directory contains sample YAML configuration files for testing Lydite's configuration loading, validation, and error handling.
+This directory contains sample YAML configuration files for testing HeldToSpec's configuration loading, validation, and error handling.
 
 ## Structure
 
@@ -29,7 +29,7 @@ The simplest valid configuration with required fields only:
 - 1 estimator with 1 metric
 
 ### Full-Featured Config
-Demonstrates all Lydite features:
+Demonstrates all HeldToSpec features:
 - Multiple datasets with joins
 - Column selection, renaming, row filtering
 - Multiple estimators with different view strategies
@@ -77,9 +77,9 @@ Multi-source data integration:
 ```python
 import pytest
 from pathlib import Path
-from lydite.cli.config_loader import load_configs_from_paths
-from lydite.metric_loader import discover_and_load_all_metrics
-from lydite.validator import validate_config
+from heldtospec.cli.config_loader import load_configs_from_paths
+from heldtospec.metric_loader import discover_and_load_all_metrics
+from heldtospec.validator import validate_config
 
 FIXTURES = Path(__file__).parent / "fixtures" / "configs"
 

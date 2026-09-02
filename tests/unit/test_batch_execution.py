@@ -4,9 +4,9 @@ import polars as pl
 import pytest
 
 # Force import of basic metrics to register them
-import lydite.metrics.basic_stats  # noqa: F401
-from lydite.config import AnalysisTask
-from lydite.evaluator import (
+import heldtospec.metrics.basic_stats  # noqa: F401
+from heldtospec.config import AnalysisTask
+from heldtospec.evaluator import (
     _evaluate_batched_metrics,
     _evaluate_iterative_column_metrics,
 )
@@ -95,7 +95,7 @@ class TestBatchExecution:
         # re-export would leave the real function running and this assertion
         # would be checking a mock nothing calls.
         with patch(
-            "lydite.evaluation_strategies._evaluate_batched_metrics",
+            "heldtospec.evaluation_strategies._evaluate_batched_metrics",
             wraps=_evaluate_batched_metrics,
         ) as mock_batch:
             results = _evaluate_iterative_column_metrics(
@@ -144,7 +144,7 @@ class TestNoBatchMetricsReachesTheSequentialPath:
     """
 
     def _config(self):
-        from lydite.config.models import (
+        from heldtospec.config.models import (
             AnalysisTask,
             DataSourceDefinition,
             FileSource,
@@ -167,9 +167,9 @@ class TestNoBatchMetricsReachesTheSequentialPath:
     def _observed_flag(self, tmp_path, monkeypatch, requested):
         import polars as pl
 
-        import lydite.evaluator as evaluator
-        from lydite.cli.runner import run_pipeline
-        from lydite.metric_loader import discover_and_load_all_metrics
+        import heldtospec.evaluator as evaluator
+        from heldtospec.cli.runner import run_pipeline
+        from heldtospec.metric_loader import discover_and_load_all_metrics
 
         discover_and_load_all_metrics()
         pl.DataFrame({"a": [1, 2, 3]}).write_csv(tmp_path / "d.csv")

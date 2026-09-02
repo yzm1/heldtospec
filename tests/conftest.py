@@ -21,7 +21,7 @@ from hypothesis import strategies as st
 def test_data_dir_session(tmp_path_factory):
     """Session-scoped temporary directory for generating test data."""
     return tmp_path_factory.mktemp(
-        "lydite_test_data_session"
+        "heldtospec_test_data_session"
     )  # Added _session for clarity
 
 
@@ -303,7 +303,7 @@ def registry_cleanup():
             # Test will automatically clean up after
     """
     # Import here to avoid circular dependencies
-    from lydite.registry import _REGISTRY
+    from heldtospec.registry import _REGISTRY
 
     # Save current state
     original_registry = _REGISTRY.copy()
@@ -442,7 +442,7 @@ def sample_config_with_views() -> dict:
 @pytest.fixture
 def mock_metric_result():
     """Factory for creating mock MetricResult objects."""
-    from lydite.metric_result import MetricResult
+    from heldtospec.metric_result import MetricResult
 
     def _create(
         value: float | int | str | bool = 1.0,
@@ -584,7 +584,7 @@ def st_valid_config(draw):
 def _restore_logging_state():
     """Undo any logging reconfiguration a test performs.
 
-    Importing `lydite.log` sets `logger.propagate = False` and installs its own
+    Importing `heldtospec.log` sets `logger.propagate = False` and installs its own
     handler - at module scope, not in `configure_logging`, which is why nothing
     has to call anything for this to happen. That is correct for the CLI
     - it stops double-logging through root - and poisonous for a test session:
@@ -598,13 +598,13 @@ def _restore_logging_state():
     test fixes the whole class rather than whichever test happened to be the
     poisoner today.
     """
-    lydite_logger = logging.getLogger("lydite")
+    heldtospec_logger = logging.getLogger("heldtospec")
     root = logging.getLogger()
     saved = (
-        lydite_logger.handlers[:],
-        lydite_logger.propagate,
-        lydite_logger.level,
-        lydite_logger.disabled,
+        heldtospec_logger.handlers[:],
+        heldtospec_logger.propagate,
+        heldtospec_logger.level,
+        heldtospec_logger.disabled,
         root.handlers[:],
         root.level,
     )
@@ -617,7 +617,7 @@ def _restore_logging_state():
     # Both of these are forced, not merely restored. A save-and-restore fixture
     # preserves whatever state it first observed, and by the time any fixture
     # runs the damage is already done - test modules are all imported during
-    # collection, and importing `lydite.log` is enough. Verified directly:
+    # collection, and importing `heldtospec.log` is enough. Verified directly:
     # `propagate` is True before the import and False after.
     #
     # Measured across a full run: `propagate` was False and, more subtly, the
@@ -626,17 +626,17 @@ def _restore_logging_state():
     # came back empty and 35 assertions about warnings that *were* emitted
     # failed. Level and propagation both have to be permissive; `caplog` and its
     # `at_level` then decide what is actually captured.
-    lydite_logger.propagate = True
-    lydite_logger.setLevel(logging.DEBUG)
-    lydite_logger.disabled = False
+    heldtospec_logger.propagate = True
+    heldtospec_logger.setLevel(logging.DEBUG)
+    heldtospec_logger.disabled = False
     try:
         yield
     finally:
         (
-            lydite_logger.handlers[:],
-            lydite_logger.propagate,
-            lydite_logger.level,
-            lydite_logger.disabled,
+            heldtospec_logger.handlers[:],
+            heldtospec_logger.propagate,
+            heldtospec_logger.level,
+            heldtospec_logger.disabled,
             root.handlers[:],
             root.level,
         ) = saved

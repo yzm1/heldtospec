@@ -21,7 +21,7 @@ def _create_plugin_into(destination):
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "create-plugin",
             "zzz",
             "--output-dir",

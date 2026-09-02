@@ -11,7 +11,7 @@ Every config model declares `forbid` today. Nothing enforced it, so a model
 added without a `model_config` would inherit Pydantic's silent default and no
 test would notice.
 
-Scoped to the two modules holding models parsed from user YAML, `lydite.config.models` and `lydite.config.runtime_models`. Fifteen other models in the
+Scoped to the two modules holding models parsed from user YAML, `heldtospec.config.models` and `heldtospec.config.runtime_models`. Fifteen other models in the
 package carry no explicit policy, and were checked one by one: all but
 `anomaly.models.Baseline` are constructed in code rather than validated from
 external data, so `extra` never comes into play. `Baseline` *is* read back from
@@ -25,8 +25,8 @@ import inspect
 import pytest
 from pydantic import BaseModel, ValidationError
 
-import lydite.config.models as config_models
-import lydite.config.runtime_models as runtime_models
+import heldtospec.config.models as config_models
+import heldtospec.config.runtime_models as runtime_models
 
 #: Both modules hold models parsed from the user's YAML. `runtime_models` was
 #: split out of `models` when the latter reached the maintainability gate's

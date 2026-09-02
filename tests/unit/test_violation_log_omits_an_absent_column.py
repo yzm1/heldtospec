@@ -6,7 +6,7 @@ The log line read:
 
 `row_count` is table-scoped and has no column, so `v.column` is None and the
 f-string interpolated it. In a CI log, where this line is the whole report,
-`on None` reads as a defect in Lydite rather than a fact about the data.
+`on None` reads as a defect in HeldToSpec rather than a fact about the data.
 
 The three other renderers of a violation already handled it -- `results.py`
 substitutes "table", `cli/errors.py` guards it in two places. The log line,
@@ -20,7 +20,7 @@ import logging
 import polars as pl
 import pytest
 
-import lydite
+import heldtospec
 
 
 @pytest.fixture
@@ -63,8 +63,8 @@ def test_a_table_scoped_violation_names_no_column(tmp_path, data, caplog):
     config = _config(
         tmp_path, data, "table", "row_count", "      row_count:\n        min: 1000"
     )
-    with caplog.at_level(logging.ERROR, logger="lydite.evaluator"):
-        result = lydite.validate(config)
+    with caplog.at_level(logging.ERROR, logger="heldtospec.evaluator"):
+        result = heldtospec.validate(config)
 
     assert not result.passed
     lines = _violation_lines(caplog)
@@ -84,8 +84,8 @@ def test_a_column_scoped_violation_still_names_its_column(tmp_path, data, caplog
         "column_null_percentage",
         "      column_null_percentage:\n        max: 0.0",
     )
-    with caplog.at_level(logging.ERROR, logger="lydite.evaluator"):
-        result = lydite.validate(config)
+    with caplog.at_level(logging.ERROR, logger="heldtospec.evaluator"):
+        result = heldtospec.validate(config)
 
     assert not result.passed
     lines = _violation_lines(caplog)
@@ -99,8 +99,8 @@ def test_the_value_and_threshold_survive_the_change(tmp_path, data, caplog):
     config = _config(
         tmp_path, data, "table", "row_count", "      row_count:\n        min: 1000"
     )
-    with caplog.at_level(logging.ERROR, logger="lydite.evaluator"):
-        lydite.validate(config)
+    with caplog.at_level(logging.ERROR, logger="heldtospec.evaluator"):
+        heldtospec.validate(config)
 
     lines = _violation_lines(caplog)
     assert any("2.0 min 1000.0" in line for line in lines), lines

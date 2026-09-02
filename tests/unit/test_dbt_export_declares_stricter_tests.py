@@ -7,7 +7,7 @@ docstring calls the mapping deliberately approximate and it is -- dbt has no
 
 What was missing is saying so. A config asking `min: 90.0` produced a dbt
 `unique` test with nothing to indicate the exported suite is stricter than its
-source, so data at 95% passed lydite and failed dbt with no explanation. The
+source, so data at 95% passed heldtospec and failed dbt with no explanation. The
 exporter already had that mechanism for metrics it could not map at all;
 metrics it mapped *too strongly* went unremarked.
 
@@ -57,7 +57,7 @@ def _export(directory, unique, nulls, name):
         [
             sys.executable,
             "-m",
-            "lydite",
+            "heldtospec",
             "export-dbt",
             "-c",
             str(config),
