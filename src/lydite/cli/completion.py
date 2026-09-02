@@ -346,7 +346,10 @@ def show_completion(shell: str | None = None) -> int:
 
     try:
         script = get_completion_script(shell)
-        print(script)
+        # The script already ends in a newline; `print` would add a second one,
+        # so `--show-completion > file` and `--install-completion` -- which
+        # writes the same string verbatim -- produced different bytes.
+        sys.stdout.write(script)
         return 0
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)

@@ -3,37 +3,37 @@
 _lydite() {
     local -a commands
     commands=(
-        'run:Run validation pipeline'
-        'validate:Validate data against config'
-        'infer:Infer validation config from data'
-        'profile:Profile dataset statistics'
-        'diff:Compare two datasets'
-        'generate:Generate synthetic test data'
-        'lineage:Analyze data lineage'
-        'migrate:Migrate configs from other tools'
         'contract:Manage data contracts'
-        'init:Initialize new config interactively'
-        'watch:Watch files and rerun validation'
-        'plugins:List available plugins'
-        'create-plugin:Create a new plugin template'
+        'create-plugin:Create a new Lydite plugin project from template'
+        'diff:Compare two datasets'
+        'doctor:Diagnose environment and configuration issues.'
+        'export-dbt:Export Lydite config to dbt schema.yml format'
+        'generate:Generate synthetic test data'
+        'infer:Infer schema and generate config from data'
+        'init:Interactive config scaffolding - create a new validation config'
+        'lineage:Lineage and impact analysis'
+        'migrate:Migrate configurations'
+        'plugins:List registered plugins (metrics, loaders, outputs, scopes)'
+        'profile:Profile a dataset'
+        'watch:Anomaly detection commands'
     )
-    
+
     local -a options
     options=(
         '(-c --config)'{-c,--config}'[Config file path]:config:_files -g "*.yaml *.yml"'
         '--out[Output file path]:output:_files'
-        '--format[Output format]:format:(yaml json markdown csv parquet junit)'
+        '--format[Output format]:format:(table markdown json csv parquet yaml junit)'
         '--no-cache[Disable file caching]'
         '--streaming[Enable streaming mode]'
         '--sample[Sample data]:strategy:(head tail random)'
         '--help[Show help message]'
         '--version[Show version]'
     )
-    
+
     _arguments -C \
         '1: :->command' \
         '*:: :->args' && return 0
-    
+
     case $state in
         command)
             _describe -t commands 'lydite commands' commands
@@ -41,7 +41,22 @@ _lydite() {
             ;;
         args)
             case $words[1] in
-                run|validate|infer|profile|diff|generate|lineage|migrate|contract|init|watch)
+                contract)
+                    _values 'contract command' docs init lint verify
+                    ;;
+                lineage)
+                    _values 'lineage command' deps impact show validate
+                    ;;
+                migrate)
+                    _values 'migrate command' config gx
+                    ;;
+                plugins)
+                    _values 'plugins command' entrypoints list
+                    ;;
+                watch)
+                    _values 'watch command' learn run status
+                    ;;
+                *)
                     _arguments $options
                     ;;
             esac
@@ -50,4 +65,3 @@ _lydite() {
 }
 
 _lydite "$@"
-
