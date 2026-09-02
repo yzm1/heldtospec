@@ -18,9 +18,9 @@
 </p>
 
 HeldToSpec turns version-controlled YAML into explainable pass/fail decisions.
-Run the same rules on a laptop, in CI, or from an orchestrator—without sending
-data to a hosted HeldToSpec control plane. Polars powers supported lazy and
-columnar execution paths.
+The validator runs in your environment, so the same rules work on a laptop, in
+CI, or from an orchestrator. Polars powers supported lazy and columnar
+execution paths.
 
 It is built for the gap between scattered dataframe assertions and a full data
 observability platform: more structure around the decision, without another

@@ -2,7 +2,7 @@
   <title id="title">HeldToSpec</title>
   <desc id="description">HeldToSpec logo with the descriptor Open-source data quality gates.</desc>
   <g transform="translate(6 6) scale(1.875)">
-    <rect x="2" y="2" width="60" height="60" rx="15" fill="#121826"/>
+    <rect x="2" y="2" width="60" height="60" rx="15" fill="#121826" stroke="#2B354C"/>
     <path d="M24 15H16v34h8" fill="none" stroke="#7180FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M40 15h8v34h-8" fill="none" stroke="#7180FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="m23 32 6.5 6.5L42 24" fill="none" stroke="#35D0A0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>

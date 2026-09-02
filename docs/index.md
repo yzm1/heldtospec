@@ -1,7 +1,7 @@
 <div class="hts-hero" markdown>
 
 <img class="hts-hero__mark" src="assets/brand/heldtospec-mark.svg" alt="HeldToSpec logo">
-<p class="hts-eyebrow">OPEN SOURCE · LOCAL FIRST · POLARS POWERED</p>
+<p class="hts-eyebrow">OPEN SOURCE · LOCAL FIRST · AUTOMATION READY</p>
 
 # Define what good data looks like. Hold every run to it.
 
@@ -16,8 +16,8 @@ explainable pass/fail decisions wherever Python batch pipelines run.</p>
 </div>
 
 **Open-source data quality gates for Python pipelines.** This local-first CLI
-and library runs the same rules on a laptop, in CI, or from an orchestrator—
-without sending data to a hosted HeldToSpec control plane.
+and library runs in your environment and applies the same rules on a laptop,
+in CI, or from an orchestrator.
 
 !!! note "Pre-1.0 project"
     HeldToSpec is under active development and has not been published as a

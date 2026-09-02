@@ -145,7 +145,7 @@ body {
     letter-spacing: -0.045em;
     line-height: 1.04;
     margin: 0;
-    max-width: 15ch;
+    max-width: 19ch;
 }
 
 .hts-hero__lede {
@@ -153,7 +153,7 @@ body {
     font-size: 1.05rem;
     line-height: 1.65;
     margin: 1.25rem 0 1.8rem;
-    max-width: 42rem;
+    max-width: 39rem;
 }
 
 .hts-hero .md-button:not(.md-button--primary) {
