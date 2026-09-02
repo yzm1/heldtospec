@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "heldtospec-ml"
 version = "0.1.0"
-description = "Machine Learning metrics for HeldToSpec"
+description = "Machine-learning metrics for HeldToSpec validation specs"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"

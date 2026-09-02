@@ -5,11 +5,16 @@
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://www.python.org/)
 [![Status](https://img.shields.io/badge/status-development-orange)](https://github.com/yzm1/heldtospec)
 
-*Declare checks. Measure data. Automate decisions.*
+**Spec-driven data validation for Python pipelines.**
 
-> **HeldToSpec** is a pre-1.0 Python CLI and library for data engineers who
-> want reproducible data-quality checks defined in YAML and executed locally
-> with [Polars](https://www.pola.rs/).
+HeldToSpec turns data expectations into reviewable YAML and repeatable quality
+decisions. Define the sources, checks, thresholds, and outputs that make a
+dataset acceptable, then run the same validation spec locally, in CI, or inside
+an orchestrated Python batch job.
+
+It is a local-first, open-source CLI and library for data engineers. Structured
+results and documented exit codes make validation straightforward to automate,
+while [Polars](https://www.pola.rs/) powers supported lazy and columnar paths.
 
 > HeldToSpec is pre-1.0 software under active development. Install it from source
 > using the quick start below and expect compatibility changes to be documented
@@ -46,6 +51,9 @@ validate:
       - row_count
       - column_null_percentage
       - column_uniqueness_percentage
+    thresholds:
+      column_null_percentage:
+        max: 0.0
 ```
 
 ```bash
@@ -53,31 +61,52 @@ validate:
 heldtospec -c my_config.yaml
 ```
 
-The default table contains the task name, dataset, metric, column, value,
-scope, and duration for each emitted metric result. The process exit code and any
-threshold violations express the overall pass/fail decision.
+This spec requires every checked column to contain no null values. The default
+table explains what HeldToSpec measured; a threshold violation and the process
+exit code express the overall pass/fail decision.
 
 For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
 
 ---
 
+## From an expectation to an enforceable spec
+
+A data expectation is useful only when people can review it, the pipeline can
+enforce it, and a failure explains what broke. HeldToSpec keeps those concerns
+together:
+
+| Step | HeldToSpec makes it concrete |
+|------|------------------------------|
+| **Declare** | Put sources, scopes, checks, thresholds, and outputs in version-controlled YAML. |
+| **Enforce** | Run the same definition through the CLI or Python API in development, CI, and orchestrated jobs. |
+| **Explain** | Emit metric records, violations, structured results, and documented exit codes instead of a bare boolean. |
+
+“Spec” has two concrete forms in HeldToSpec. A **validation configuration**
+defines an executable metric-and-threshold pipeline. A [**data
+contract**](docs/CONTRACTS.md) defines dataset schema, constraints, ownership,
+consumers, and selected service-level checks, then maps supported declarations
+to executable validation. They are separate artifacts for separate workflows;
+both are reviewable YAML.
+
 ## Why HeldToSpec?
 
 | What you get | How it helps |
 |--------------|--------------|
-| **One-file config** | Review and reuse source, metric, threshold, and output choices without changing application code. |
-| **Lazy, columnar engine** | Execute supported file and metric paths with Polars lazy frames. |
-| **Extensible plug-ins** | Add metrics, sources, scopes, hooks, and outputs without patching core. |
-| **Flexible scopes** | Run per-column, grouped, row, table, range, window, sample, partition, and correlation checks. |
-| **Automation contract** | Use versioned structured results and documented exit codes in CI and orchestrated jobs. |
-| **Measured regressions** | Compare base and proposed commits on the same CI runner; scheduled suites retain longitudinal histories. |
+| **Reviewable definitions** | Change quality policy in YAML without burying it in application code or CI glue. |
+| **One enforcement path** | Use the same planner, evaluator, and result model from the CLI and Python library. |
+| **Automation contract** | Gate a job with documented exit codes and consume versioned structured results. |
+| **Local-first operation** | Keep execution and data in infrastructure you control; no hosted service is required. |
+| **Polars-powered engine** | Use lazy, columnar execution on supported file and metric paths. |
+| **Python extension points** | Add metrics, sources, scopes, hooks, and outputs without patching core. |
 
 ## Is HeldToSpec a fit?
 
-Use HeldToSpec for local or CI batch validation when YAML configuration, Polars
-execution, machine-readable results, and Python extension points match your
-workflow. It is not a hosted observability service, transformation engine,
-catalog, scheduler, distributed compute engine, or continuous stream processor.
+HeldToSpec is designed for data engineers who own correctness in Python batch
+pipelines and want enforceable quality gates without adopting a hosted control
+plane. It fits when reviewable YAML, single-host execution, machine-readable
+results, and Python extension points match your workflow. It is not a
+transformation engine, catalog, scheduler, distributed compute engine, or
+continuous stream processor.
 
 See [Choosing HeldToSpec](docs/CHOOSING_HELDTOSPEC.md) for the tradeoffs, alternative
 operating models, and current limitations. Benchmark claims are scoped by the

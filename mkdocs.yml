@@ -3,7 +3,7 @@
 # Markdown-first documentation built with MkDocs and mkdocstrings.
 
 site_name: HeldToSpec Documentation
-site_description: Declarative data quality validation with Polars
+site_description: Spec-driven data validation for Python pipelines.
 site_author: HeldToSpec Contributors
 
 repo_name: yzm1/heldtospec

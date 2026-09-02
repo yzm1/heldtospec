@@ -1,118 +1,121 @@
-# Welcome to HeldToSpec
+# HeldToSpec
 
-**Declarative Data Quality Validation with Polars**
+**Spec-driven data validation for Python pipelines.**
 
-HeldToSpec is a pre-1.0 Python CLI and library for reproducible data-quality checks
-defined in YAML and executed locally with Polars.
+HeldToSpec turns explicit data expectations into reviewable YAML and
+repeatable quality decisions. Define what acceptable data means, then enforce
+the same validation spec locally, in CI, or inside an orchestrated Python batch
+job.
 
-## Why HeldToSpec?
+It is a local-first, open-source CLI and library. Your data and execution stay
+in infrastructure you control; structured results and documented exit codes
+make the decision easy to automate. Polars powers supported lazy and columnar
+paths.
 
-- **⚡ Polars-native** - Lazy, columnar execution for data-quality workloads
-- **📋 Declarative** - Define validations in simple YAML files
-- **🔌 Extensible** - Custom metrics, sources, and outputs via plugins
-- **🎯 Type-Safe** - Strong typing with Pydantic models
-- **🚀 Automation-Friendly** - Numeric exit codes and machine-readable output for CI/CD and pipelines
+!!! note "Pre-1.0 project"
+    HeldToSpec is under active development and has not been published as a
+    public package release. Install it from a source checkout and expect
+    compatibility changes to be documented in the changelog.
 
-## Quick Start
+## Hold data to the rules your team reviewed
+
+Data expectations often begin as dataframe assertions, notebook cells, and CI
+scripts. As a pipeline grows, those checks also need stable configuration,
+clear pass/fail behavior, useful failure evidence, and integration points.
+HeldToSpec gives those concerns one operating model:
+
+| Step | What it means |
+|------|---------------|
+| **Declare** | Put sources, scopes, checks, thresholds, and outputs in version-controlled YAML. |
+| **Enforce** | Run the same definition through the CLI or Python API wherever the batch job runs. |
+| **Explain** | Emit metric records, violations, structured results, and documented exit codes. |
+
+## Two kinds of specification
+
+HeldToSpec uses “spec” as a concrete, reviewable definition—not as a claim that
+every workflow must use one document shape.
+
+| Artifact | Use it to |
+|----------|-----------|
+| **Validation configuration** | Define sources, joins, scopes, metrics, thresholds, runtime behavior, and outputs for an executable validation pipeline. |
+| **Data contract** | Define dataset schema, constraints, ownership, consumers, and selected service-level checks, then verify supported declarations against data. |
+
+See [Configuration Reference](CONFIG_REFERENCE.md) and [Data Contracts](CONTRACTS.md)
+for their distinct schemas and enforcement semantics.
+
+## Quick start
 
 ```bash
-# Install from a source checkout
+git clone https://github.com/yzm1/heldtospec.git
+cd heldtospec
 pip install -e .
+```
 
-# Create a configuration
-cat > config.yaml <<EOF
-version: "v0.2"
+Create `config.yaml`:
 
+```yaml
 sources:
-  - name: sales_data
+  - name: example_data
     files:
-      - alias: daily
-        path: "sales_*.csv"
+      - alias: main
+        path: examples/infer/data.csv
 
 validate:
-  - name: check_completeness
-    dataset: sales_data
+  - name: required_values
+    dataset: example_data
     scope: each_column
-    column_metrics:
-      - cols: [revenue]
-        metrics: [column_null_percentage, column_mean, column_stddev]
-    column_thresholds:
-      revenue:
-        column_null_percentage:
-          max: 1.0  # At most 1% nulls
-        column_mean:
-          min: 1000  # Minimum average revenue
-EOF
+    checks:
+      - row_count
+      - column_null_percentage
+    thresholds:
+      column_null_percentage:
+        max: 0.0
+```
 
-# Run validation
+Then enforce it:
+
+```bash
 heldtospec -c config.yaml
 ```
 
-## Key Features
+The command reports what it measured and exits nonzero if the threshold is
+violated. The same run can emit JSON, JUnit, CSV, Parquet, Markdown, or YAML for
+the next tool in your pipeline.
 
-### 🎯 Comprehensive Metrics Library
+## Why HeldToSpec
 
-- **Statistical**: mean, median, standard deviation, min, max, entropy,
-  skewness, and kurtosis
-- **Null Analysis**: null counts, null percentage, and completeness
-- **String Validation**: email format, URL format, regex patterns, length checks
-- **Temporal**: freshness checks, gap detection, date ranges
-- **Cross-Table**: referential integrity, orphan detection, join quality
-- **Custom**: Easily add your own metrics
+- **Reviewable definitions** keep quality policy out of scattered application
+  code and CI glue.
+- **CLI and library parity** use the same planner, evaluator, and result model.
+- **Automation-ready decisions** combine documented exit codes with versioned
+  structured results.
+- **Local-first operation** requires no hosted control plane or telemetry
+  service.
+- **Polars-powered execution** provides lazy, columnar paths where the source
+  and metric support them.
+- **Python extension points** add metrics, sources, scopes, hooks, and outputs
+  without patching core.
 
-### 📦 Multiple Data Sources
+## Where it fits
 
-- **Local Files**: CSV, TSV, Parquet, JSON, JSONL, Excel (xlsx/xls), XML
-- **Databases**: PostgreSQL and MySQL via ConnectorX; SQLite and DuckDB files
-  through dedicated loaders
-- **Cloud Storage**: S3, GCS, Azure Blob (via fsspec)
-- **Data Lakehouses**: Delta Lake and Apache Iceberg
-- **Custom**: Implement your own data source connectors
+HeldToSpec is designed for data engineers who own correctness in Python batch
+pipelines. It is a strong fit for local validation, CI quality gates, and
+orchestrated tasks on a single host.
 
-### 🔄 Flexible Output Formats
+It is not a hosted observability service, transformation engine, catalog,
+scheduler, distributed compute engine, or continuous stream processor. See
+[Choosing HeldToSpec](CHOOSING_HELDTOSPEC.md) for operating-model comparisons,
+tradeoffs, and current limits.
 
-- Rich terminal tables and Markdown
-- JSON, CSV, Parquet, YAML, and JUnit XML (CI integration)
-- Custom output plugins for additional reporting systems
+## Explore
 
-### 🧩 Plugin Ecosystem
+- [Getting Started](GETTING_STARTED.md) — complete first-run tutorial
+- [Features](FEATURES.md) — implemented capabilities and formats
+- [Metrics Library](METRICS.md) — built-in validation metrics
+- [Data Contracts](CONTRACTS.md) — contract structure and verification behavior
+- [Examples](examples.md) — configurations for representative workflows
+- [Privacy and Network Access](PRIVACY.md) — local behavior and opt-in integrations
+- [Maintenance Policy](MAINTENANCE.md) — runtime and compatibility support
 
-Extend HeldToSpec with:
-
-- **Custom Metrics** - Domain-specific validation logic
-- **Data Sources** - New file formats or databases
-- **Output Plugins** - Send results anywhere
-
-## Use Cases
-
-- **Data Quality Gates** - Fail fast in CI/CD pipelines
-- **ETL Validation** - Verify data transformations
-- **Monitoring** - Track data quality over time
-- **Compliance** - Ensure data meets regulatory requirements
-- **Observability** - Export validation metrics in Prometheus format
-
-## Documentation
-
-- [Getting Started](GETTING_STARTED.md) - Complete tutorial
-- [Choosing HeldToSpec](CHOOSING_HELDTOSPEC.md) - Fit, non-goals, and tradeoffs
-- [Configuration Reference](CONFIG_REFERENCE.md) - YAML schema
-- [Metrics Library](METRICS.md) - Built-in validation metrics
-- [CLI Reference](CLI.md) - Command-line interface
-- [API Reference](api/core.md) - Programmatic usage
-- [Examples](examples.md) - Real-world configurations
-- [Privacy and Network Access](PRIVACY.md) - Telemetry and network behavior
-- [Maintenance Policy](MAINTENANCE.md) - Runtime and compatibility support
-
-## Community
-
-- [GitHub Repository](https://github.com/yzm1/heldtospec) - Source code and issues
-- [Contributing Guide](https://github.com/yzm1/heldtospec/blob/main/CONTRIBUTING.md) - How to contribute
-- [Code of Conduct](https://github.com/yzm1/heldtospec/blob/main/CODE_OF_CONDUCT.md) - Community guidelines
-
-## License
-
-HeldToSpec is open-source software released under the [Apache 2.0 License](https://github.com/yzm1/heldtospec/blob/main/LICENSE).
-
----
-
-**Ready to get started?** Check out the [Getting Started Guide](GETTING_STARTED.md) or explore [example configurations](examples.md).
+HeldToSpec is released under the [Apache 2.0
+License](https://github.com/yzm1/heldtospec/blob/main/LICENSE).

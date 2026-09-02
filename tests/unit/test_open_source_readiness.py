@@ -24,6 +24,7 @@ PUBLIC_GUIDES = {
     "docs/MAINTENANCE.md",
     "docs/PRIVACY.md",
 }
+POSITIONING_LINE = "Spec-driven data validation for Python pipelines."
 
 
 def _pyproject() -> dict:
@@ -53,12 +54,31 @@ def test_public_project_metadata_names_maintainer_and_help_urls():
     project = _pyproject()["project"]
 
     assert project["maintainers"]
-    assert project["description"] == (
-        "Declarative data-quality validation for Python and Polars pipelines."
-    )
+    assert project["description"] == POSITIONING_LINE
     assert {"Changelog", "Documentation", "Issues", "Repository"} <= set(
         project["urls"]
     )
+
+
+def test_positioning_is_consistent_across_public_entry_points():
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    docs_home = (REPO_ROOT / "docs" / "index.md").read_text(encoding="utf-8")
+    mkdocs = yaml.load(
+        (REPO_ROOT / "mkdocs.yml").read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
+    )
+    repository_metadata = (REPO_ROOT / ".github" / "REPOSITORY_METADATA.md").read_text(
+        encoding="utf-8"
+    )
+
+    assert POSITIONING_LINE in readme
+    assert POSITIONING_LINE in docs_home
+    assert mkdocs["site_description"] == POSITIONING_LINE
+    assert POSITIONING_LINE.removesuffix(".") in repository_metadata
+
+    for text in (readme, docs_home, repository_metadata):
+        assert "local-first" in text
+        assert "hosted" in text
 
 
 def test_source_manifest_includes_community_files():

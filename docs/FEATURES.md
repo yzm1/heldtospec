@@ -1,6 +1,9 @@
 # HeldToSpec Feature List
 
-A comprehensive overview of all features available in HeldToSpec v0.3.0.
+A comprehensive overview of the features available in HeldToSpec v0.3.0. These
+capabilities support one operating model: define a reviewable validation spec,
+enforce it where a Python batch pipeline runs, and emit an automation-ready
+decision.
 
 ---
 

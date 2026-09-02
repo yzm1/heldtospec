@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "heldtospec-llm"
 version = "0.1.0"
-description = "LLM-based metrics for HeldToSpec data quality validation"
+description = "LLM evaluation metrics for HeldToSpec validation specs"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"

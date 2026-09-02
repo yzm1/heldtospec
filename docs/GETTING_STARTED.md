@@ -4,7 +4,10 @@ Welcome! This guide will get you up and running with HeldToSpec in less than 10 
 
 ## What is HeldToSpec?
 
-HeldToSpec is a **declarative data quality pipeline** powered by Polars. Define your quality checks in YAML, run the CLI, and get structured results—perfect for CI/CD integration.
+HeldToSpec provides **spec-driven data validation for Python pipelines**. Define
+what acceptable data means in reviewable YAML, enforce it with the CLI or
+Python library, and use structured results and exit codes in CI or orchestrated
+batch jobs. Polars powers supported lazy and columnar execution paths.
 
 ## Prerequisites
 
