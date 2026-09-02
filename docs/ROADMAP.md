@@ -125,6 +125,24 @@ audit and recorded here so they are not lost.
 | Backward-compatibility cleanup for a clean first release | **Open.** Deprecated view-strategy names, v0.1 config support, deprecated metric aliases. Cheaper to remove before there are users than after. |
 | `pre-commit install` in this checkout | **Open.** The hooks are configured and not installed, which is how formatting debt reached two commits. |
 
+### Design decisions awaiting a call
+
+Each of these was found by auditing, has its evidence recorded, and is a
+judgement rather than a defect — which is why none has been changed. They are
+here because a decision nobody wrote down is indistinguishable from an
+oversight six months later.
+
+| Item | What is true now, and what the call is |
+|---|---|
+| `watch run` exits 0 when nothing was checked | A baseline below `min_samples` is skipped, and the run now **says so** rather than printing "No anomalies detected" — three outcomes that used to be two. The exit code is still 0. "Nothing was checked" is not success, and a CI job branching on the code alone cannot tell it from a clean run; a third code would fix that and is a contract change, not a message fix. |
+| `eq` on one bound in `generate` is respected but not attained | `column_min: {eq: 5}` now reaches the planner and bounds the column, but a generator drawing from a range does not place a row *on* the bound: thirty rows inside [5, 100] came out with a minimum of 6.67, so `min(col) == 5` still fails. Fixing it changes how values are produced rather than how they are planned. Pinned as current behaviour, with a test that says the note is stale if it starts passing. |
+| A contract cannot be closed | There is no way to reject an unexpected column. `no_extra_columns` exists as a metric, but a `checks:` entry takes only `name`, `expr` and `metric` — no `parameters:`, no `thresholds:` — so it cannot be given its `allowed_columns` list, and an `expr` is row-level so it cannot assert about the column set. Either `ContractCheck` gains those fields (general) or `SchemaDefinition` gains `closed: true` (declarative, simpler for the common case). Documented in CONTRACTS.md as a limitation meanwhile. |
+| A hook may be told a different verdict than the process reports | `pipeline_executor.py:85` is on neither exit-code path — changing it to `CANCELLED` left both the library and the CLI reporting 3. It is not dead: it builds the `ValidationResult` handed to `on_pipeline_end`, computed independently of the run's own code. Whether the two can actually diverge is **unverified**; wiring a hook needs more of the executor's API than the investigation warranted. |
+| `lydite --version` takes 2.3 seconds | Measured best-of-five on an idle machine (`min` of repeated `python -c 'import ...'`, which is the least-interfered sample): bare interpreter 0.03s, `import lydite` 0.67s for 37 modules, `import lydite.cli.main` 2.23s — the CLI layer adding 1.56s. Re-measure on a quiet machine: the same three numbers read 40% higher under a loaded one, which is how these figures first appeared to have drifted. The library is lean; the CLI layer eagerly imports every subcommand's implementation, so `--version` pays for the Great Expectations migrator, the diff engine and the profiler. No single hotspot — roughly thirty modules at 100–200ms. Lazy subcommand dispatch across the CLI package. Note while doing it: `lydite/cli/__init__.py` does `from .main import main`, so `lydite.cli.main` names the function or the submodule depending on import order. |
+| `--format json` and `--format yaml` produce different documents | JSON is a bare array of result rows; YAML is a structured report with `validation_id`, `timestamp`, `summary` and per-metric status. `JsonFormatter` exists and is used — on the `--plan` path, not on a run. Two coherent readings: JSON as a tabular dump beside `csv` and `parquet`, or as a report beside `yaml` and `junit`. Unifying breaks anyone parsing the array, so it needs a decision rather than a fix. |
+| Two report fields are never populated | `ConfigValidationReport.metadata` and `ValidationIssue.suggestion` are set by no code path and read by no formatter — the same state `SourceValidationInfo` was in before it was filled. Populate, remove, or leave with a comment; all three are defensible, and public model fields that do nothing are a liability in a first release. |
+
+
 ## Conventions
 
 An item is **Done** only when something in the repository demonstrates it — a
