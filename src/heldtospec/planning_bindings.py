@@ -1,9 +1,9 @@
 """Whether a metric can bind to the scope and columns it was given.
 
 Split out of `planning.py`, which the maintainability gate caps at 900 lines
-and which reached 908 when the project was renamed: `heldtospec` is four
-characters longer than `lydite`, and the formatter rewrapped enough call sites
-to cross the limit. Trimming eight lines back would have left the module
+and which reached 908 when the project was renamed: the final package name is
+longer than its predecessor, and the formatter rewrapped enough call sites to
+cross the limit. Trimming eight lines back would have left the module
 sitting on the cap, so this takes the seam that was already there.
 
 These six are the preflight compatibility checks -- the ones that reject a
