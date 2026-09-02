@@ -224,3 +224,58 @@ class TestXmlEscapingIsHandledByTheBuilder:
         assert hostile not in text
         assert "&lt;/testcase&gt;" in text
         assert len(ET.fromstring(text).findall(".//testcase")) == 1
+
+
+def _write(results_df: pl.DataFrame) -> ET.Element:
+    with tempfile.TemporaryDirectory() as directory:
+        target = Path(directory) / "results.xml"
+        JunitOutput().write(
+            MockValidationResult(results=results_df, violations=[]),
+            {"path": str(target)},
+        )
+        return ET.fromstring(target.read_text(encoding="utf-8"))
+
+
+def test_a_measured_duration_becomes_the_junit_time():
+    """`time` is what Jenkins, GitLab and the GitHub reporters display.
+
+    The pipeline measures a duration per metric and puts `duration_ms` in the
+    frame. The JUnit writer never read it, so every case was reported as
+    instantaneous to every CI system consuming the file.
+    """
+    root = _write(
+        pl.DataFrame(
+            {
+                "task_name": ["t", "t"],
+                "metric": ["row_count", "column_null_percentage"],
+                "column": [None, "email"],
+                "value": [3.0, 0.0],
+                "duration_ms": [1500.0, 500.0],
+            }
+        )
+    )
+
+    times = [case.get("time") for case in root.iter("testcase")]
+    assert times == ["1.500", "0.500"], times
+
+    suite = next(iter(root.iter("testsuite")))
+    assert suite.get("time") == "2.000", suite.attrib
+
+
+def test_an_unmeasured_duration_is_omitted_rather_than_reported_as_zero():
+    """A missing attribute means "not measured"; `0.000` is a measurement."""
+    root = _write(
+        pl.DataFrame(
+            {
+                "task_name": ["t"],
+                "metric": ["row_count"],
+                "column": [None],
+                "value": [3.0],
+            }
+        )
+    )
+
+    case = next(iter(root.iter("testcase")))
+    suite = next(iter(root.iter("testsuite")))
+    assert case.get("time") is None, case.attrib
+    assert suite.get("time") is None, suite.attrib

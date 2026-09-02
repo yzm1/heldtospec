@@ -88,6 +88,17 @@ def _violation_message(violation: dict[str, Any]) -> str:
     return message
 
 
+def _duration_seconds(row: dict[str, Any]) -> float | None:
+    """The row's measured duration in seconds, or None if it has none."""
+    raw = row.get("duration_ms")
+    if raw is None:
+        return None
+    try:
+        return float(raw) / 1000.0
+    except (TypeError, ValueError):  # pragma: no cover - non-numeric duration
+        return None
+
+
 def _result_testcase(
     row: dict[str, Any],
     violations: dict[tuple[str, str | None], list[dict[str, Any]]],
@@ -106,6 +117,14 @@ def _result_testcase(
     testcase = ET.Element(
         "testcase", classname=_xml_safe(classname), name=_xml_safe(name)
     )
+    # `time` is what Jenkins, GitLab and the GitHub test reporters display as
+    # a test's duration. The pipeline already measures it per metric and puts
+    # it in the frame; it was simply never written here, so every case showed
+    # as instantaneous. Omitted rather than zeroed when the column is absent:
+    # a missing attribute means "not measured", and `0.000` is a measurement.
+    seconds = _duration_seconds(row)
+    if seconds is not None:
+        testcase.set("time", f"{seconds:.3f}")
 
     value = row.get("value")
     error_text = row.get("error")
@@ -155,6 +174,8 @@ class JunitOutput(OutputTarget):
         tests_count = 0
         failures_count = 0
         errors_count = 0
+        measured_seconds = 0.0
+        any_measured = False
         violations = _index_violations(result.violations)
         for row in result.results.iter_rows(named=True):
             rendered = _result_testcase(row, violations)
@@ -165,7 +186,13 @@ class JunitOutput(OutputTarget):
             tests_count += 1
             failures_count += int(failed)
             errors_count += int(errored)
+            seconds = _duration_seconds(row)
+            if seconds is not None:
+                measured_seconds += seconds
+                any_measured = True
 
+        if any_measured:
+            testsuite.set("time", f"{measured_seconds:.3f}")
         testsuite.set("tests", str(tests_count))
         testsuite.set("failures", str(failures_count))
         testsuite.set("errors", str(errors_count))
