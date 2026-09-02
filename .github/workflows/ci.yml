@@ -148,9 +148,7 @@ jobs:
         # /metrics on every interface by default -- the kind of default nobody
         # re-reads once written, which is the argument for running it every
         # time rather than once.
-        run: |
-          pip install bandit
-          bandit -c pyproject.toml -r src/ packages/*/src -q
+        run: bandit -c pyproject.toml -r src/ packages/*/src -q
 
       - name: Enforce maintainability limits
         run: python tools/check_maintainability.py

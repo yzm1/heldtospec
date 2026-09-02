@@ -159,6 +159,8 @@ dev = [
     "hypothesis",
     "ruff",
     "mypy",
+    "bandit",     # Step 4 of the CONTRIBUTING gate; pinned for CI in
+                  # requirements/quality-tools.txt
     "types-PyYAML",
     "types-tabulate",
     "tox",
