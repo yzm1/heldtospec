@@ -131,6 +131,44 @@ def map_unique(kwargs: dict[str, Any]) -> LyditeCheckDef:
     )
 
 
+# --- Patterns ---
+
+
+@ExpectationMapper.register("expect_column_values_to_match_regex")
+def map_matches_regex(kwargs: dict[str, Any]) -> LyditeCheckDef:
+    """`regex_match` reports the percentage of values matching the pattern.
+
+    This was reported as unsupported while `regex_match` sat in the registry
+    doing exactly this. Regex validation of emails, identifiers and phone
+    numbers is among the commonest things a GX suite asserts, so a migration
+    that dropped it understated its own success rate and left the user to
+    rewrite by hand what the tool could already express.
+
+    GX's `mostly` is a fraction of rows allowed to fail; the metric is a
+    percentage that must be met, which is the same conversion every other
+    mapping here makes.
+    """
+    return LyditeCheckDef(
+        name="regex_match",
+        params={"pattern": kwargs["regex"]},
+        thresholds={"min": _mostly(kwargs)},
+    )
+
+
+@ExpectationMapper.register("expect_column_values_to_not_match_regex")
+def map_does_not_match_regex(kwargs: dict[str, Any]) -> LyditeCheckDef:
+    """The negation: no more than `1 - mostly` of values may match.
+
+    Expressed as a maximum on the same metric rather than a second one, so a
+    suite mixing both directions produces two checks of the same shape.
+    """
+    return LyditeCheckDef(
+        name="regex_match",
+        params={"pattern": kwargs["regex"]},
+        thresholds={"max": PERCENT - _mostly(kwargs)},
+    )
+
+
 # --- Sets ---
 
 

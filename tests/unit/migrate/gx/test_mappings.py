@@ -135,6 +135,15 @@ class TestRangeCheckEmitsOnlyDeclaredParameters:
             "expect_column_values_to_not_be_null": {"column": "a", "mostly": 0.9},
             "expect_column_values_to_be_null": {"column": "a", "mostly": 0.9},
             "expect_column_values_to_be_unique": {"column": "a", "mostly": 0.9},
+            "expect_column_values_to_match_regex": {
+                "column": "a",
+                "regex": "^x",
+                "mostly": 0.9,
+            },
+            "expect_column_values_to_not_match_regex": {
+                "column": "a",
+                "regex": "^x",
+            },
             "expect_column_values_to_be_in_set": {
                 "column": "a",
                 "value_set": ["x"],
