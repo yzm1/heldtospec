@@ -23,6 +23,14 @@ form a baseline.
 lydite watch learn --history-dir history --min-samples 2
 ```
 
+`--min-samples` here is the minimum for *learning* a baseline. Detection has
+its own minimum, `min_samples`, which defaults to **10**: `watch run` skips
+any metric whose baseline holds fewer samples than that, and says so rather
+than reporting a clean result. Learning from two runs and detecting with the
+default therefore checks nothing -- record at least ten runs, or lower
+`min_samples` in the task's `anomaly_detection` settings to match the history
+you have.
+
 Lydite aggregates matching metric identities, calculates their descriptive
 statistics, and writes baseline JSON under `.lydite/baselines/`. Use a larger
 sample history for meaningful production thresholds. The command

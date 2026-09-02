@@ -259,6 +259,7 @@ def run_detection(args: Namespace) -> NoReturn:
     # 3. Detect anomalies
     store = BaselineStore()
     anomalies: list[AnomalyResult] = []
+    skipped: list[tuple[object, int, int]] = []
 
     # Create lookup for task configs
     task_configs = {t.name: t for t in config.analysis_tasks}
@@ -333,6 +334,7 @@ def run_detection(args: Namespace) -> NoReturn:
                 sample_count,
                 effective_config.min_samples,
             )
+            skipped.append((baseline, sample_count, effective_config.min_samples))
             continue
 
         detector = get_detector(effective_config.algorithm)
@@ -356,6 +358,22 @@ def run_detection(args: Namespace) -> NoReturn:
 
             print(f"{key:<50} | {a.current_value:<10.2f} | {exp:<20} | {a.severity:<8}")
         sys.exit(1)  # Exit with error if anomalies found
+    elif skipped:
+        # "No anomalies detected" was printed here too, which is a different
+        # statement from the truth: nothing was compared. `watch learn
+        # --min-samples 2` -- the example in ANOMALY_DETECTION.md -- produces
+        # baselines that `watch run` skips by its own default of 10, so the
+        # documented workflow ends in a clean bill of health from a check that
+        # never ran.
+        shortest = min(count for _, count, _ in skipped)
+        required = max(need for _, _, need in skipped)
+        print(
+            f"\nNothing was checked: {len(skipped)} metric(s) have baselines "
+            f"below the {required}-sample minimum (the smallest has "
+            f"{shortest}). Record more history and re-run `watch learn`, or "
+            f"lower `min_samples`. This is not the same as no anomalies."
+        )
+        sys.exit(0)
     else:
         print("\nNo anomalies detected.")
         sys.exit(0)
