@@ -1,6 +1,6 @@
 # Inference Example
 
-This example demonstrates how to bootstrap a Lydite configuration from a raw CSV file.
+This example demonstrates how to bootstrap a HeldToSpec configuration from a raw CSV file.
 
 ## Files
 
@@ -15,13 +15,13 @@ This example demonstrates how to bootstrap a Lydite configuration from a raw CSV
 2. **Infer Schema**:
    Run the inference command:
    ```bash
-   python -m lydite infer data.csv -o config.yaml --strictness moderate
+   python -m heldtospec infer data.csv -o config.yaml --strictness moderate
    ```
 
 3. **Validate**:
    Run validation using the generated config:
    ```bash
-   python -m lydite -c config.yaml
+   python -m heldtospec -c config.yaml
    ```
 
 ## Try it yourself

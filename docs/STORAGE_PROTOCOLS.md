@@ -1,6 +1,6 @@
 # Storage Protocols and Cloud Sources
 
-Lydite accepts local paths and the remote URI schemes `s3://`, `gs://`,
+HeldToSpec accepts local paths and the remote URI schemes `s3://`, `gs://`,
 `abfs://`, `http://`, and `https://` in a file source's `path` field. Install
 the matching optional dependency for object storage:
 
@@ -30,7 +30,7 @@ validate:
     checks: [row_count]
 ```
 
-Lydite's file-source schema does not accept inline `storage_options` or
+HeldToSpec's file-source schema does not accept inline `storage_options` or
 credentials. Configure authentication through the provider's standard
 environment variables or credential files.
 
@@ -108,9 +108,9 @@ such as CSV or Parquet for large remote datasets.
 Run with debug logging to see protocol and ingest details:
 
 ```bash
-LYDITE_LOG_LEVEL=DEBUG lydite -c config.yaml
+HELDTOSPEC_LOG_LEVEL=DEBUG heldtospec -c config.yaml
 ```
 
 Typical failures are missing optional dependencies, invalid credentials, a
-wrong bucket/region, or insufficient object-read/list permissions. Lydite adds
+wrong bucket/region, or insufficient object-read/list permissions. HeldToSpec adds
 provider-specific hints to common protocol errors.

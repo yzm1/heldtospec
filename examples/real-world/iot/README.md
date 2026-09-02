@@ -1,6 +1,6 @@
 # IoT Sensor Data Validation Example
 
-This example demonstrates data quality validation for IoT/sensor time-series data using Lydite.
+This example demonstrates data quality validation for IoT/sensor time-series data using HeldToSpec.
 
 ## Overview
 
@@ -41,10 +41,10 @@ From the repository root:
 
 ```bash
 # Run validation
-lydite -c examples/real-world/iot/config.yaml
+heldtospec -c examples/real-world/iot/config.yaml
 
 # Output as JSON
-lydite -c examples/real-world/iot/config.yaml --format json --out results.json
+heldtospec -c examples/real-world/iot/config.yaml --format json --out results.json
 ```
 
 ## Expected Results

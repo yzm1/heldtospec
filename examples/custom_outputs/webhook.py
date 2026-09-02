@@ -3,11 +3,11 @@ from typing import Any
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-from lydite.log import logger
-from lydite.output import OutputTarget, register_output
+from heldtospec.log import logger
+from heldtospec.output import OutputTarget, register_output
 
 
-# Registered under `example_webhook` rather than `webhook`: Lydite ships an
+# Registered under `example_webhook` rather than `webhook`: HeldToSpec ships an
 # output of that name, and `register_output` refuses a duplicate unless
 # `override=True`. This example is about writing a *new* output, so it takes
 # a name of its own instead of replacing a built-in.

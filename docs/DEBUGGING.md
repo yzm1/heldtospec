@@ -1,11 +1,11 @@
 # Debugging Guide
 
-This guide lists common Lydite problems and the fastest ways to diagnose them.
+This guide lists common HeldToSpec problems and the fastest ways to diagnose them.
 
 ## Quick Checklist
 
-- Confirm you can import Lydite: `python -c "import lydite; print(lydite.__version__ if hasattr(lydite,'__version__') else 'ok')"`
-- Validate your config first: `lydite -c path/to/config.yaml --validate`
+- Confirm you can import HeldToSpec: `python -c "import heldtospec; print(heldtospec.__version__ if hasattr(heldtospec,'__version__') else 'ok')"`
+- Validate your config first: `heldtospec -c path/to/config.yaml --validate`
 - Turn on more logging (if supported by your environment): re-run and capture full stdout/stderr
 
 ## Configuration Problems
@@ -18,7 +18,7 @@ Symptoms:
 What to do:
 - Ensure your YAML indentation is consistent (spaces, not tabs)
 - Confirm lists use `-` and maps use `key: value`
-- Try validating with the CLI: `lydite -c config.yaml --validate`
+- Try validating with the CLI: `heldtospec -c config.yaml --validate`
 
 ### Unknown metric name
 
@@ -26,7 +26,7 @@ Symptoms:
 - “references unknown metric …”
 
 What to do:
-- List built-in metrics: `lydite --list-metrics`
+- List built-in metrics: `heldtospec --list-metrics`
 - Check spelling/casing in `default_metrics` and `column_metrics`
 - If using custom metrics, ensure `metric_packages` includes the importable module
 
@@ -59,7 +59,7 @@ Symptoms:
 
 What to do:
 - Check credentials (AWS env vars, profiles) and connectivity
-- Try the URL/path outside Lydite first
+- Try the URL/path outside HeldToSpec first
 - Confirm the URL ends in a supported extension. Remote JSON is supported but
   is downloaded and parsed eagerly; prefer CSV/Parquet for large remote data.
 
@@ -98,14 +98,14 @@ If your pipeline is slow or consuming too much memory, you can inspect the execu
 
 ### Inspecting Query Plans
 
-Use the `--explain` and `--explain-optimized` flags to see how Lydite executes data loading.
+Use the `--explain` and `--explain-optimized` flags to see how HeldToSpec executes data loading.
 
 - `--explain`: Shows the **Logical Plan**. This is the unoptimized plan representing your configuration as-is. Useful to verify filters and columns are correctly applied before optimization.
 - `--explain-optimized`: Shows the **Optimized Plan** (Physical Plan). This is what actually runs, showing predicate pushdowns, projection pushdowns, and other internal optimizations.
 
 Example:
 ```bash
-lydite -c config.yaml --explain-optimized
+heldtospec -c config.yaml --explain-optimized
 ```
 
 ### Common Optimizations to Look For
@@ -120,17 +120,17 @@ When opening an issue, include:
 - The full error output and stack trace
 - OS + Python version
 
-Security-sensitive reports: see the [security policy](https://github.com/yzm1/lydite/blob/main/SECURITY.md).
+Security-sensitive reports: see the [security policy](https://github.com/yzm1/heldtospec/blob/main/SECURITY.md).
 
 ## Resource Management & Cleanup
 
-Resources registered with Lydite's cleanup registry are released when their
+Resources registered with HeldToSpec's cleanup registry are released when their
 scope exits, including exceptional exits.
 
 ### Debugging Cleanup
 Enable DEBUG logs to see registered resources:
 ```bash
-export LYDITE_LOG_LEVEL=DEBUG
+export HELDTOSPEC_LOG_LEVEL=DEBUG
 ```
 Look for:
 - "Registered cleanup task: ..."
@@ -141,7 +141,7 @@ For a custom long-running process that uses the resource registry directly,
 install its signal handlers explicitly:
 
 ```python
-from lydite.resources import cleanup_registry
+from heldtospec.resources import cleanup_registry
 
 cleanup_registry.install_signal_handlers()
 ```
@@ -152,5 +152,5 @@ cleanup_registry.install_signal_handlers()
 ### Common Issues
 - **File Locked**: If a `ManagedTempFile` isn't deleted, check if some other process (or antivirus) locked it.
 - **Memory Leak**: Import `ManagedDataFrame` or `ensure_cleanup` from
-  `lydite.resources` to scope managed objects.
+  `heldtospec.resources` to scope managed objects.
 - **Scope Nesting**: Resources registered in a scope are ONLY cleaned when that scope exits.

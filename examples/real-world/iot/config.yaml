@@ -10,7 +10,7 @@
 # - Status field validation
 #
 # Run (from repo root):
-#   lydite -c examples/real-world/iot/config.yaml
+#   heldtospec -c examples/real-world/iot/config.yaml
 #
 # The sample data intentionally contains quality issues:
 # - SENS001 row 5: Missing 00:20:00 reading (5-minute gap becomes 10-minute gap)

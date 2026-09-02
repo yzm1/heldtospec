@@ -1,7 +1,7 @@
 """
-Simple ETL pipeline with Lydite validation gate.
+Simple ETL pipeline with HeldToSpec validation gate.
 
-This DAG demonstrates basic integration: run Lydite validation
+This DAG demonstrates basic integration: run HeldToSpec validation
 and fail the task if validation fails.
 """
 
@@ -30,8 +30,8 @@ def transform_data():
 
 
 def validate_orders(**context):
-    """Run Lydite validation on orders data."""
-    from lydite import validate
+    """Run HeldToSpec validation on orders data."""
+    from heldtospec import validate
 
     config_path = Path(__file__).parent.parent / "config" / "orders_validation.yaml"
     logger.info(f"Running validation with config: {config_path}")
@@ -101,11 +101,11 @@ default_args = {
 with DAG(
     "validate_etl_pipeline",
     default_args=default_args,
-    description="ETL pipeline with Lydite validation gate",
+    description="ETL pipeline with HeldToSpec validation gate",
     schedule_interval="@daily",
     start_date=datetime(2024, 1, 1),
     catchup=False,
-    tags=["data-quality", "lydite", "example"],
+    tags=["data-quality", "heldtospec", "example"],
 ) as dag:
     extract = PythonOperator(
         task_id="extract",

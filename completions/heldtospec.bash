@@ -1,5 +1,5 @@
-# bash completion for lydite
-_lydite_completion() {
+# bash completion for heldtospec
+_heldtospec_completion() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
     local prev="${COMP_WORDS[COMP_CWORD-1]}"
 
@@ -43,4 +43,4 @@ _lydite_completion() {
     fi
 }
 
-complete -F _lydite_completion lydite
+complete -F _heldtospec_completion heldtospec

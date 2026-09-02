@@ -1,15 +1,15 @@
 import sys
 from pathlib import Path
 
-# Add project root to path to import lydite
+# Add project root to path to import heldtospec
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 # Import plugins to register them
 import examples.custom_outputs.slack as _slack  # noqa: F401 - registers output
 import examples.custom_outputs.webhook as _webhook  # noqa: F401 - registers output
-from lydite.api import validate
-from lydite.log import logger, set_log_level
+from heldtospec.api import validate
+from heldtospec.log import logger, set_log_level
 
 
 def main():
@@ -18,14 +18,14 @@ def main():
     config_path = Path(__file__).parent.parent / "ex_custom_outputs.yaml"
     logger.info(f"Running validation with config: {config_path}")
 
-    # `lydite.api.validate()` runs the checks and returns the result; it does
+    # `heldtospec.api.validate()` runs the checks and returns the result; it does
     # not execute a config's `outputs:` block - that is the CLI's job. A
     # library caller who wants configured outputs dispatches them, as below.
     result = validate(config_path)
 
     # Process configured outputs
     if result.config and result.config.outputs:
-        from lydite.output.registry import output_registry
+        from heldtospec.output.registry import output_registry
 
         for out_cfg in result.config.outputs:
             out_type = out_cfg.get("type")

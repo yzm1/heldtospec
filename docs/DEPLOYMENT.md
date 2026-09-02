@@ -1,6 +1,6 @@
 # Deployment
 
-Lydite is a batch CLI: run it as a container, Kubernetes Job/CronJob, or CI
+HeldToSpec is a batch CLI: run it as a container, Kubernetes Job/CronJob, or CI
 step and use its process exit code as the quality gate.
 
 ## Docker
@@ -9,23 +9,23 @@ The repository includes a `Dockerfile`. Build the core image from the
 repository root:
 
 ```bash
-docker build -t lydite:latest .
+docker build -t heldtospec:latest .
 ```
 
 Pass a comma-separated extras list when the configuration needs optional
 backends:
 
 ```bash
-docker build --build-arg LYDITE_EXTRAS=s3,db -t lydite:latest .
+docker build --build-arg HELDTOSPEC_EXTRAS=s3,db -t heldtospec:latest .
 ```
 
-The image entry point is `lydite`, so pass normal Lydite options directly:
+The image entry point is `heldtospec`, so pass normal HeldToSpec options directly:
 
 ```bash
 docker run --rm \
   -v "$(pwd)/config:/app/config:ro" \
   -v "$(pwd)/data:/app/data:ro" \
-  lydite:latest -c /app/config/validation.yaml
+  heldtospec:latest -c /app/config/validation.yaml
 ```
 
 Paths inside the mounted configuration must refer to container paths such as
@@ -36,7 +36,7 @@ a derived image if that deployment uses their metrics.
 
 ## Kubernetes
 
-A `Job` or `CronJob` matches Lydite's run-to-completion process model. This
+A `Job` or `CronJob` matches HeldToSpec's run-to-completion process model. This
 example runs at 06:00 every day and mounts a configuration and a data volume:
 
 ```yaml
@@ -56,8 +56,8 @@ spec:
         spec:
           restartPolicy: OnFailure
           containers:
-            - name: lydite
-              image: my-registry/lydite:latest
+            - name: heldtospec
+              image: my-registry/heldtospec:latest
               args: ["-c", "/config/production.yaml"]
               env:
                 - name: POLARS_MAX_THREADS
@@ -79,14 +79,14 @@ spec:
           volumes:
             - name: config
               configMap:
-                name: lydite-config
+                name: heldtospec-config
             - name: data
               persistentVolumeClaim:
                 claimName: production-data-pvc
 ```
 
 Set provider credentials through Kubernetes Secrets or workload identity. See
-[Environment Variables](ENV_REFERENCE.md) for the variables read by Lydite
+[Environment Variables](ENV_REFERENCE.md) for the variables read by HeldToSpec
 itself and common cloud-provider variables.
 
 ## CI
@@ -108,20 +108,20 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e .
-      - run: lydite -c config/ci_validation.yaml --validate-config
-      - run: lydite -c config/ci_validation.yaml
+      - run: heldtospec -c config/ci_validation.yaml --validate-config
+      - run: heldtospec -c config/ci_validation.yaml
 ```
 
-Use `--format junit --out lydite-results.xml` when the CI system accepts JUnit
+Use `--format junit --out heldtospec-results.xml` when the CI system accepts JUnit
 reports, or choose JSON/YAML for further automation.
 
 ## Health server
 
-For a sufficiently long run, Lydite can expose a small HTTP server in the same
+For a sufficiently long run, HeldToSpec can expose a small HTTP server in the same
 process. Enable it on the command line:
 
 ```bash
-lydite -c config.yaml --health-port 8080
+heldtospec -c config.yaml --health-port 8080
 ```
 
 Or enable it in configuration:
@@ -163,7 +163,7 @@ readinessProbe:
 ```
 
 The server exists only for the lifetime of the CLI process; it is not a
-separate Lydite service.
+separate HeldToSpec service.
 
 ## Operational controls
 
@@ -171,7 +171,7 @@ separate Lydite service.
   is the only route that works for a serial run: Polars fixes its thread pool
   when it is imported, so `--polars-threads` can only reach the workers a
   parallel run spawns. A value already in the environment is left alone rather
-  than overwritten by Lydite's per-worker auto-tuning, which matters under a
+  than overwritten by HeldToSpec's per-worker auto-tuning, which matters under a
   container CPU quota -- `cpu_count()` reports the host's CPUs, not the quota.
 - Set memory and CPU limits at the container/orchestrator level.
 - Use a configured output target for durable files, notifications, or metrics.

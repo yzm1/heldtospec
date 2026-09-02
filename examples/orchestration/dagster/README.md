@@ -1,18 +1,18 @@
 # Dagster Integration Examples
 
-This directory contains examples of integrating Lydite with Dagster for data quality validation in modern data pipelines.
+This directory contains examples of integrating HeldToSpec with Dagster for data quality validation in modern data pipelines.
 
 ## Overview
 
 [Dagster](https://dagster.io/) is a data orchestrator for building, testing, and monitoring data pipelines. Unlike traditional task-based orchestrators (like Airflow), Dagster uses an **asset-based** approach where you define and manage data assets rather than tasks.
 
-These examples demonstrate how to use Lydite for data quality validation within Dagster pipelines, following Dagster's asset-oriented patterns.
+These examples demonstrate how to use HeldToSpec for data quality validation within Dagster pipelines, following Dagster's asset-oriented patterns.
 
 ## Prerequisites
 
 - Python 3.10+
 - Dagster 1.5+
-- Lydite 0.3.0+
+- HeldToSpec 0.3.0+
 
 ## Installation
 
@@ -22,7 +22,7 @@ These examples demonstrate how to use Lydite for data quality validation within 
 cd examples/orchestration/dagster
 pip install -r requirements.txt
 
-# Install Lydite from repository root (for local development)
+# Install HeldToSpec from repository root (for local development)
 pip install -e ../../..
 ```
 
@@ -65,7 +65,7 @@ Dagster will automatically materialize all upstream dependencies in the correct 
 
 This demonstrates the basic pattern:
 - **raw_orders**: Source data asset
-- **validated_orders**: Runs Lydite validation; fails if checks don't pass
+- **validated_orders**: Runs HeldToSpec validation; fails if checks don't pass
 - **processed_orders**: Only materializes if validation passed
 
 **Key Features:**
@@ -115,8 +115,8 @@ Unlike Airflow's task-based DAGs, Dagster focuses on **data assets**:
 ```python
 @asset
 def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
-    """Validate orders data using Lydite."""
-    from lydite import validate
+    """Validate orders data using HeldToSpec."""
+    from heldtospec import validate
     
     results = validate("config/orders_validation.yaml")
     
@@ -137,7 +137,7 @@ def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
 | UI Focus | Task logs | Asset metadata + lineage |
 | Paradigm | "Do this, then that" | "These data assets depend on those" |
 
-### Why Use Lydite with Dagster?
+### Why Use HeldToSpec with Dagster?
 
 1. **Asset-level quality**: Each asset can have its own validation
 2. **Fail-fast**: Validation failures prevent downstream execution
@@ -271,7 +271,7 @@ def validated_data(context: AssetExecutionContext) -> dict:
             "validation_passed": results.passed,
             "metric_count": len(results.results),
             "violation_count": len(results.violations),
-            "lydite_exit_code": results.exit_code,
+            "heldtospec_exit_code": results.exit_code,
         }
     )
 
@@ -344,10 +344,10 @@ Observe how the error is handled and logged.
 
 ## Comparison with Airflow Integration
 
-Both Airflow and Dagster examples use the same underlying Lydite API:
+Both Airflow and Dagster examples use the same underlying HeldToSpec API:
 
 ```python
-from lydite import validate
+from heldtospec import validate
 
 results = validate("config.yaml")
 ```
@@ -401,7 +401,7 @@ dagster dev
 
 **Solution:**
 ```bash
-# Ensure Lydite is installed
+# Ensure HeldToSpec is installed
 pip install -e ../../..  # From repository root
 
 ```
@@ -460,17 +460,17 @@ dagster/
 ### Related Documentation
 
 - **Airflow Integration**: `../airflow/README.md`
-- **Lydite Configuration**: `../../../docs/CONFIG_REFERENCE.md`
+- **HeldToSpec Configuration**: `../../../docs/CONFIG_REFERENCE.md`
 - **Custom Metrics**: `../../../docs/CUSTOM_METRICS.md`
-- **Lydite CLI**: `../../../docs/CLI.md`
+- **HeldToSpec CLI**: `../../../docs/CLI.md`
 
 ## References
 
 - **Dagster Docs**: https://docs.dagster.io/
 - **Software-Defined Assets**: https://docs.dagster.io/concepts/assets/software-defined-assets
 - **Asset Checks**: https://docs.dagster.io/concepts/assets/asset-checks
-- **Lydite GitHub**: https://github.com/yzm1/lydite
+- **HeldToSpec GitHub**: https://github.com/yzm1/heldtospec
 
 ## License
 
-Same as Lydite main project. See `../../../LICENSE`.
+Same as HeldToSpec main project. See `../../../LICENSE`.

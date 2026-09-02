@@ -1,13 +1,13 @@
 # Incident response
 
-[`SECURITY.md`](https://github.com/yzm1/lydite/blob/main/SECURITY.md) tells a
+[`SECURITY.md`](https://github.com/yzm1/heldtospec/blob/main/SECURITY.md) tells a
 reporter how to reach the maintainer. This page is the other half: what
 happens after the report arrives. It is written for whoever is holding the
 incident, which today is one person.
 
 ## The constraint this plan is built around
 
-Lydite has a single maintainer. There is no rotation, no second pair of eyes
+HeldToSpec has a single maintainer. There is no rotation, no second pair of eyes
 on a fix by default, and no guaranteed response outside that person's
 availability. Every step below is sized to be executable by one person under
 pressure, because a plan that assumes a team is a plan that gets abandoned at
@@ -29,13 +29,13 @@ is a named second responder.
 ## Severity
 
 Severity decides urgency and disclosure, so it is settled before any fix is
-written. These bands are Lydite-specific; a CVSS score, where one applies, is
+written. These bands are HeldToSpec-specific; a CVSS score, where one applies, is
 recorded in the advisory rather than used to pick the band.
 
 | Severity | What it looks like here | Response |
 |---|---|---|
 | **Critical** | A published artifact on PyPI does not match what this repository built; a default-configuration run exfiltrates data or credentials; arbitrary code executes from something documented as inert (a data file, a threshold expression). | Begin immediately. Yank or unpublish before fixing if artifacts are implicated. |
-| **High** | Secrets reach logs, `--show-resolved`, plan output, an exception message, or an output plugin in a run that has *not* passed `--no-redact-secrets`. A dependency vulnerability reachable through Lydite's own use of it. | Fix and release within days. |
+| **High** | Secrets reach logs, `--show-resolved`, plan output, an exception message, or an output plugin in a run that has *not* passed `--no-redact-secrets`. A dependency vulnerability reachable through HeldToSpec's own use of it. | Fix and release within days. |
 | **Medium** | A redaction gap in one output format or one code path. A denial of service reachable from a config the operator already controls. | Fix in the next release. |
 | **Low** | Hardening with no demonstrated path to impact. A weakness requiring the attacker to already control the config, environment, or an installed package — the **out of scope** cases in `SECURITY.md`. | Handle as an ordinary issue, publicly. |
 
@@ -84,7 +84,7 @@ Establish and record:
 ### 4. Fix
 
 The fix takes the same route as any other change: a branch, the complete gate
-in the [contributor guide](https://github.com/yzm1/lydite/blob/main/CONTRIBUTING.md), and CI. Under time pressure the
+in the [contributor guide](https://github.com/yzm1/heldtospec/blob/main/CONTRIBUTING.md), and CI. Under time pressure the
 temptation is to skip the gate; do not. The gate is the only review a
 single-maintainer fix receives.
 
@@ -129,7 +129,7 @@ is not an outcome.
 ### A dependency vulnerability
 
 `pip-audit` runs in CI and Dependabot opens the update. If the advisory is
-public before the update lands, decide whether Lydite's own use of the
+public before the update lands, decide whether HeldToSpec's own use of the
 dependency is a reachable path — the answer is often no, and saying so is
 more useful than an emergency release. Record that reasoning in the issue, so
 the next person to see the scanner alert does not repeat the analysis.
@@ -171,7 +171,7 @@ published artifact is nonetheless suspect:
 
 ## What this plan does not cover
 
-Lydite is a library and a CLI. It has no hosted service, no user accounts, no
+HeldToSpec is a library and a CLI. It has no hosted service, no user accounts, no
 database, and holds no user data — so there is nothing here about customer
 notification obligations, service restoration, or breach-notification
 deadlines. If any of that changes, this document is wrong and needs rewriting

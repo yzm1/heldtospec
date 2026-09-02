@@ -1,19 +1,19 @@
 # History and Trend Comparison
 
-Lydite can store pipeline results in SQLite and compare numeric metrics in the
+HeldToSpec can store pipeline results in SQLite and compare numeric metrics in the
 current run with their recent historical average.
 
 ## Store runs
 
 ```bash
-lydite -c config.yaml --store-results
+heldtospec -c config.yaml --store-results
 ```
 
-The default database is `.lydite/history.db`; select another path with
+The default database is `.heldtospec/history.db`; select another path with
 `--db-path`:
 
 ```bash
-lydite -c config.yaml --store-results --db-path artifacts/history.db
+heldtospec -c config.yaml --store-results --db-path artifacts/history.db
 ```
 
 The database stores one `runs` row per invocation and one `metric_results` row
@@ -24,10 +24,10 @@ retained as strings; only numeric values participate in baseline comparison.
 ## Report against previous runs
 
 ```bash
-lydite -c config.yaml --compare-to-baseline --baseline-runs 5
+heldtospec -c config.yaml --compare-to-baseline --baseline-runs 5
 ```
 
-For each numeric metric with history, Lydite logs the current value, the mean
+For each numeric metric with history, HeldToSpec logs the current value, the mean
 of up to the requested number of previous matching values, and the percentage
 change. The current run is not included in its own baseline. Comparison does
 not store the current run unless `--store-results` is also supplied.
@@ -36,7 +36,7 @@ Reporting alone does not change the exit code. To make excessive deviation a
 quality-gate failure, provide a percentage tolerance:
 
 ```bash
-lydite -c config.yaml \
+heldtospec -c config.yaml \
   --compare-to-baseline \
   --baseline-runs 10 \
   --baseline-tolerance 15
@@ -52,13 +52,13 @@ infinite relative change and therefore exceeds every finite tolerance.
 Use both flags so each run compares with history first and is then recorded:
 
 ```bash
-lydite -c config.yaml \
+heldtospec -c config.yaml \
   --compare-to-baseline \
   --baseline-tolerance 10 \
   --store-results
 ```
 
-History comparison is separate from `lydite watch`: this feature uses the
+History comparison is separate from `heldtospec watch`: this feature uses the
 SQLite store and a recent arithmetic mean, while watch mode learns baseline
 files and supports z-score, IQR, and MAD detectors.
 

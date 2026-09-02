@@ -4,13 +4,13 @@ Built-in and custom metrics for data quality validation.
 
 ## Metric Registration
 
-::: lydite.registry.register
+::: heldtospec.registry.register
     options:
       show_source: true
 
 ## Statistical Metrics
 
-::: lydite.metrics.stats
+::: heldtospec.metrics.stats
     options:
       show_source: false
       filters:
@@ -18,7 +18,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Completeness Metrics
 
-::: lydite.metrics.completeness
+::: heldtospec.metrics.completeness
     options:
       show_source: false
       filters:
@@ -26,7 +26,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Validity Checks
 
-::: lydite.metrics.validity_checks
+::: heldtospec.metrics.validity_checks
     options:
       show_source: false
       filters:
@@ -34,7 +34,7 @@ Built-in and custom metrics for data quality validation.
 
 ## String Checks
 
-::: lydite.metrics.string_checks
+::: heldtospec.metrics.string_checks
     options:
       show_source: false
       filters:
@@ -42,7 +42,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Temporal Metrics
 
-::: lydite.metrics.temporal
+::: heldtospec.metrics.temporal
     options:
       show_source: false
       filters:
@@ -50,7 +50,7 @@ Built-in and custom metrics for data quality validation.
 
 ## Cross-Table Metrics
 
-::: lydite.metrics.cross_table
+::: heldtospec.metrics.cross_table
     options:
       show_source: false
       filters:
@@ -63,7 +63,7 @@ See [Custom Metrics Guide](../CUSTOM_METRICS.md) for detailed instructions.
 ```python
 import polars as pl
 
-from lydite import MetricResult, register
+from heldtospec import MetricResult, register
 
 
 @register(

@@ -3,11 +3,11 @@ from typing import Any
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-from lydite.log import logger
-from lydite.output import OutputTarget, register_output
+from heldtospec.log import logger
+from heldtospec.output import OutputTarget, register_output
 
 
-# Registered under `example_slack` rather than `slack`: Lydite ships an
+# Registered under `example_slack` rather than `slack`: HeldToSpec ships an
 # output of that name, and `register_output` refuses a duplicate unless
 # `override=True`. This example is about writing a *new* output, so it takes
 # a name of its own instead of replacing a built-in.
@@ -37,7 +37,7 @@ class SlackOutput(OutputTarget):
                 "type": "header",
                 "text": {
                     "type": "plain_text",
-                    "text": f"{status_emoji} Lydite Validation {status_text}",
+                    "text": f"{status_emoji} HeldToSpec Validation {status_text}",
                 },
             },
             {

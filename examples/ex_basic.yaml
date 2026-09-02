@@ -1,10 +1,10 @@
 # Example: Basic quality checks
 #
-# This is the simplest possible Lydite configuration.
+# This is the simplest possible HeldToSpec configuration.
 # It loads a single CSV file and runs basic quality metrics on each column.
 #
 # Run (from repo root):
-#   lydite -c examples/ex_basic.yaml
+#   heldtospec -c examples/ex_basic.yaml
 #
 # What it does:
 # 1. Loads the sample CSV file

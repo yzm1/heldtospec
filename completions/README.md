@@ -1,13 +1,13 @@
 # Shell Completion Scripts
 
-This directory contains shell completion scripts for the Lydite CLI.
+This directory contains shell completion scripts for the HeldToSpec CLI.
 
 ## Installation
 
 ### Automatic (Recommended)
 
 ```bash
-lydite --install-completion
+heldtospec --install-completion
 ```
 
 This will automatically detect your shell and install the completion script to the appropriate location.
@@ -18,11 +18,11 @@ This will automatically detect your shell and install the completion script to t
 
 ```bash
 # Copy to bash completion directory
-sudo cp lydite.bash /usr/share/bash-completion/completions/lydite
+sudo cp heldtospec.bash /usr/share/bash-completion/completions/heldtospec
 
 # Or for user-only installation
 mkdir -p ~/.local/share/bash-completion/completions
-cp lydite.bash ~/.local/share/bash-completion/completions/lydite
+cp heldtospec.bash ~/.local/share/bash-completion/completions/heldtospec
 
 # Reload
 source ~/.bashrc
@@ -33,7 +33,7 @@ source ~/.bashrc
 ```bash
 # Copy to zsh completion directory
 mkdir -p ~/.zsh/completions
-cp _lydite ~/.zsh/completions/
+cp _heldtospec ~/.zsh/completions/
 
 # Add to ~/.zshrc if not already present:
 fpath=(~/.zsh/completions $fpath)
@@ -48,7 +48,7 @@ source ~/.zshrc
 ```bash
 # Copy to fish completion directory
 mkdir -p ~/.config/fish/completions
-cp lydite.fish ~/.config/fish/completions/
+cp heldtospec.fish ~/.config/fish/completions/
 
 # Fish will automatically load completions
 ```
@@ -57,26 +57,26 @@ cp lydite.fish ~/.config/fish/completions/
 
 These completion scripts provide:
 
-- **Command completion**: All lydite subcommands (run, validate, profile, diff, etc.)
+- **Command completion**: All heldtospec subcommands (run, validate, profile, diff, etc.)
 - **Option completion**: Common flags like --config, --format, --out
 - **File completion**: Automatic .yaml/.yml file completion for --config
 - **Format completion**: Available output formats for --format
 
 ## Updating
 
-When new commands or options are added to Lydite, regenerate these scripts:
+When new commands or options are added to HeldToSpec, regenerate these scripts:
 
 ```bash
 # From the repository root
-python -c "from lydite.cli.completion import BASH_COMPLETION; print(BASH_COMPLETION)" > completions/lydite.bash
-python -c "from lydite.cli.completion import ZSH_COMPLETION; print(ZSH_COMPLETION)" > completions/_lydite
-python -c "from lydite.cli.completion import FISH_COMPLETION; print(FISH_COMPLETION)" > completions/lydite.fish
+python -c "from heldtospec.cli.completion import BASH_COMPLETION; print(BASH_COMPLETION)" > completions/heldtospec.bash
+python -c "from heldtospec.cli.completion import ZSH_COMPLETION; print(ZSH_COMPLETION)" > completions/_heldtospec
+python -c "from heldtospec.cli.completion import FISH_COMPLETION; print(FISH_COMPLETION)" > completions/heldtospec.fish
 ```
 
 Or use the built-in command:
 
 ```bash
-lydite --show-completion > completions/lydite.<shell>
+heldtospec --show-completion > completions/heldtospec.<shell>
 ```
 
 ## Troubleshooting

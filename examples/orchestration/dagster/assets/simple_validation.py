@@ -1,5 +1,5 @@
 """
-Simple ETL pipeline with Lydite validation gate.
+Simple ETL pipeline with HeldToSpec validation gate.
 
 This example demonstrates the basic pattern: validate data before processing.
 If validation fails, downstream assets won't materialize.
@@ -31,16 +31,16 @@ def raw_orders(context: AssetExecutionContext) -> dict:
 @asset
 def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
     """
-    Validate orders data using Lydite.
+    Validate orders data using HeldToSpec.
 
-    This asset runs Lydite validation and fails if data quality checks don't pass.
+    This asset runs HeldToSpec validation and fails if data quality checks don't pass.
     Downstream assets (like processed_orders) only run if this succeeds.
     """
-    from lydite import validate
+    from heldtospec import validate
 
     # Resolve config path relative to this file
     config_path = Path(__file__).parent.parent / "config" / "orders_validation.yaml"
-    context.log.info(f"Running Lydite validation with config: {config_path}")
+    context.log.info(f"Running HeldToSpec validation with config: {config_path}")
 
     try:
         # Run validation
@@ -59,7 +59,7 @@ def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
                 "validation_passed": results.passed,
                 "metric_count": len(results.results),
                 "violation_count": len(results.violations),
-                "lydite_exit_code": results.exit_code,
+                "heldtospec_exit_code": results.exit_code,
                 "raw_data_path": MetadataValue.path(raw_orders["path"]),
             }
         )

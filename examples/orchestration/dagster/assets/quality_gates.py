@@ -56,7 +56,7 @@ def source_validated_customers(
     baseline requirements before investing time in transformation.
     If source data is bad, fail fast.
     """
-    from lydite import validate
+    from heldtospec import validate
 
     config_path = Path(__file__).parent.parent / "config" / "customers_validation.yaml"
     context.log.info(f"[GATE 1] Validating source data with: {config_path}")
@@ -83,7 +83,7 @@ def source_validated_customers(
                 "validation_passed": results.passed,
                 "metric_count": len(results.results),
                 "violation_count": len(results.violations),
-                "lydite_exit_code": results.exit_code,
+                "heldtospec_exit_code": results.exit_code,
                 "source_path": MetadataValue.path(raw_customers["path"]),
             }
         )
@@ -177,7 +177,7 @@ def output_validated_customers(
     This is the second quality gate: we verify that transformations produced
     valid data that meets output requirements. Only proceed to load if this passes.
     """
-    from lydite import validate
+    from heldtospec import validate
 
     # For this example, we'll use the orders validation config
     # In production, you'd have a separate output validation config
@@ -206,7 +206,7 @@ def output_validated_customers(
                 "validation_passed": results.passed,
                 "metric_count": len(results.results),
                 "violation_count": len(results.violations),
-                "lydite_exit_code": results.exit_code,
+                "heldtospec_exit_code": results.exit_code,
                 "transformed_data_path": MetadataValue.path(
                     transformed_customers["data_path"]
                 ),

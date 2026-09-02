@@ -1,6 +1,6 @@
-# Choosing Lydite
+# Choosing HeldToSpec
 
-Lydite is a pre-1.0 Python CLI and library for data engineers who want
+HeldToSpec is a pre-1.0 Python CLI and library for data engineers who want
 reproducible data-quality checks defined in YAML and executed locally with
 Polars.
 
@@ -8,7 +8,7 @@ Polars.
 
 A data-quality check often starts as a small dataframe script and then needs
 stable configuration, repeatable exit behavior, machine-readable results,
-history, and integration points. Lydite packages those concerns into one local
+history, and integration points. HeldToSpec packages those concerns into one local
 pipeline while keeping the checks reviewable as configuration.
 
 The core unit is a YAML-configured validation run. It resolves data sources,
@@ -18,7 +18,7 @@ result is available through the CLI and Python library.
 
 ## When it fits
 
-Lydite is a good fit when you need:
+HeldToSpec is a good fit when you need:
 
 - batch data-quality gates in a local workflow, CI job, or orchestrated task;
 - YAML configuration that can be reviewed separately from application code;
@@ -36,7 +36,7 @@ Choose another approach when you need:
 - a non-Python SDK; or
 - a stable 1.0 compatibility commitment today.
 
-Lydite can read large inputs incrementally in supported paths, but a streaming
+HeldToSpec can read large inputs incrementally in supported paths, but a streaming
 option does not guarantee bounded memory for every file format, metric, join,
 or output. Measure the exact workload before relying on a memory limit.
 
@@ -48,7 +48,7 @@ or output. Measure the exact workload before relying on a memory limit.
 | Schemas expressed and reviewed as Python code | A code-first dataframe validation library. |
 | Checks that belong inside a SQL transformation graph | The testing facilities of your transformation tool. |
 | Shared dashboards and a managed operational workflow | A hosted data-observability service. |
-| Local, YAML-first checks with CLI/library parity and plugin extension points | Lydite. |
+| Local, YAML-first checks with CLI/library parity and plugin extension points | HeldToSpec. |
 
 These are different operating models, not a universal ranking. Evaluate them
 against representative data, required integrations, deployment constraints,
@@ -60,11 +60,11 @@ and the maintenance work your team is willing to own.
 - [Library Usage](LIBRARY_USAGE.md) documents the intentional Python API.
 - [API Versioning](API_VERSIONING.md) defines the compatibility surfaces.
 - [Performance](PERFORMANCE.md) explains optimization and measurement limits.
-- [Benchmark methodology](https://github.com/yzm1/lydite/blob/main/benchmarks/README.md)
+- [Benchmark methodology](https://github.com/yzm1/heldtospec/blob/main/benchmarks/README.md)
   defines workloads, baselines, regression thresholds, and environment caveats.
 - [Maintenance policy](MAINTENANCE.md) states the supported runtime window and
   pre-1.0 deprecation expectations.
 
 Benchmark results are machine-specific evidence, not a guarantee for a
-different dataset or host. Lydite is still under active development and has not
+different dataset or host. HeldToSpec is still under active development and has not
 yet been published as a public package release.

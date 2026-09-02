@@ -1,6 +1,6 @@
 # Data Contracts
 
-A Lydite contract records dataset ownership, consumers, schema declarations,
+A HeldToSpec contract records dataset ownership, consumers, schema declarations,
 column constraints, and selected service-level checks in a standalone YAML
 file.
 
@@ -9,7 +9,7 @@ file.
 Generate a starting contract from a local dataset:
 
 ```bash
-lydite contract init data/orders.parquet \
+heldtospec contract init data/orders.parquet \
   --name orders \
   --output contracts/orders.yaml
 ```
@@ -61,7 +61,7 @@ for `max_age` are `s`, `m`, `h`, and `d`.
 ## Validate contract syntax
 
 ```bash
-lydite contract lint contracts/orders.yaml
+heldtospec contract lint contracts/orders.yaml
 ```
 
 Linting validates the contract model and rejects unknown or misspelled keys.
@@ -70,10 +70,10 @@ It does not load the dataset.
 ## Verify a dataset
 
 ```bash
-lydite contract verify contracts/orders.yaml data/orders.parquet
+heldtospec contract verify contracts/orders.yaml data/orders.parquet
 ```
 
-Verification maps the following declarations to executable Lydite checks:
+Verification maps the following declarations to executable HeldToSpec checks:
 
 | Declaration | Enforced check |
 |---|---|
@@ -122,7 +122,7 @@ the contract for now.
 Render a contract for a catalog or wiki:
 
 ```bash
-lydite contract docs contracts/orders.yaml --output orders-contract.md
+heldtospec contract docs contracts/orders.yaml --output orders-contract.md
 ```
 
 Omit `--output` to write Markdown to stdout.

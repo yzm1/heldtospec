@@ -1,7 +1,7 @@
 # Example: Parameterized metrics (regex, range checks)
 #
 # Run:
-#   lydite -c examples/ex_parameterized.yaml
+#   heldtospec -c examples/ex_parameterized.yaml
 #
 # Demonstrates:
 # - column_metrics rules using regex to target subsets of columns

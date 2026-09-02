@@ -1,13 +1,13 @@
 cff-version: 1.2.0
-message: "If you use Lydite in research or published work, please cite the software using this metadata."
-title: "Lydite"
+message: "If you use HeldToSpec in research or published work, please cite the software using this metadata."
+title: "HeldToSpec"
 type: software
 version: "0.3.0"
 authors:
   - family-names: "Zak-Malkin"
     given-names: "Yali"
-repository-code: "https://github.com/yzm1/lydite"
-url: "https://github.com/yzm1/lydite"
+repository-code: "https://github.com/yzm1/heldtospec"
+url: "https://github.com/yzm1/heldtospec"
 license: Apache-2.0
 abstract: "A configurable data-quality and analysis pipeline powered by Polars and declared in YAML."
 keywords:

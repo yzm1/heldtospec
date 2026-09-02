@@ -1,10 +1,10 @@
 # Dataset Profiling
 
-`lydite profile` collects structural and descriptive statistics from one local
+`heldtospec profile` collects structural and descriptive statistics from one local
 dataset.
 
 ```bash
-lydite profile data/customers.parquet
+heldtospec profile data/customers.parquet
 ```
 
 ## Options
@@ -39,7 +39,7 @@ The console view intentionally shows a compact subset. Use JSON when a caller
 needs every collected field:
 
 ```bash
-lydite profile data/customers.parquet --format json > profile.json
+heldtospec profile data/customers.parquet --format json > profile.json
 ```
 
 ## Generated warnings
@@ -64,7 +64,7 @@ Profile mode uses the same local file-loader registry as a validation run.
 Inspect the current installation with:
 
 ```bash
-lydite plugins list --loaders
+heldtospec plugins list --loaders
 ```
 
 Some loaders require their optional dependency extra. Unsupported paths and

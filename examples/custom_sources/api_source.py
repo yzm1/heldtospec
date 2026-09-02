@@ -1,9 +1,9 @@
 import polars as pl
 import requests
 
-from lydite.config import FileSource
-from lydite.ingest import DataSourceDefinition, register_source
-from lydite.log import logger
+from heldtospec.config import FileSource
+from heldtospec.ingest import DataSourceDefinition, register_source
+from heldtospec.log import logger
 
 
 @register_source

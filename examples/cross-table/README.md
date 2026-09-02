@@ -30,7 +30,7 @@ A retail data warehouse with:
 
 ## Files
 
-- `data_lake_example.yaml` - Lydite configuration
+- `data_lake_example.yaml` - HeldToSpec configuration
 - `generate_data.py` - Sample data generator
 - `data/` - Generated parquet files (4 tables, 1170 total rows)
 
@@ -43,7 +43,7 @@ python examples/cross-table/generate_data.py
 
 2. Run validation:
 ```bash
-lydite -c examples/cross-table/data_lake_example.yaml
+heldtospec -c examples/cross-table/data_lake_example.yaml
 ```
 
 ## Expected Results

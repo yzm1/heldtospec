@@ -2,11 +2,11 @@
 
 **Status**: Accepted
 **Date**: 2026-08-24
-**Deciders**: Lydite maintainers
+**Deciders**: HeldToSpec maintainers
 
 ## Context
 
-At the time this decision was adopted, Lydite had a capable Polars-native
+At the time this decision was adopted, HeldToSpec had a capable Polars-native
 execution core, broad format and metric coverage, and a large test suite, but
 its quality mechanisms had grown feature by feature. Runtime results were
 represented by `RunResult`, the public `api.ValidationResult`, the unrelated
@@ -22,11 +22,11 @@ release invariant, not a collection of optional checks.
 ## Decision
 
 We adopt the lifecycle and gates in
-[the Lydite Quality Standard](../QUALITY_STANDARD.md).
+[the HeldToSpec Quality Standard](../QUALITY_STANDARD.md).
 
 ### 1. One runtime result boundary
 
-`lydite.ValidationResult` is the canonical public result. Execution-domain
+`heldtospec.ValidationResult` is the canonical public result. Execution-domain
 objects are converted exactly once, after all tasks reach a terminal state.
 CLI formatters, configured outputs, history persistence, hooks, notebooks, and
 library callers consume this object. Anonymous or duck-typed result wrappers
@@ -91,6 +91,6 @@ better. Security defaults are safe without requiring users to discover a flag.
   prove.
 - **Treat CI checks as advisory.** Advisory coverage, security, and performance
   checks permit regressions precisely where tests are weakest.
-- **Build a hosted control plane first.** Lydite can match the operational
+- **Build a hosted control plane first.** HeldToSpec can match the operational
   correctness of larger platforms while preserving its local-first advantage;
   a service is not required to make the engine trustworthy.

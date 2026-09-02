@@ -1,6 +1,6 @@
 # Custom Metrics Development Guide
 
-This guide shows you how to create, test, and deploy custom metrics for Lydite. Whether you need domain-specific validation, business logic checks, or advanced statistical analysis, Lydite's metric system makes it easy to extend.
+This guide shows you how to create, test, and deploy custom metrics for HeldToSpec. Whether you need domain-specific validation, business logic checks, or advanced statistical analysis, HeldToSpec's metric system makes it easy to extend.
 
 ## Table of Contents
 
@@ -31,7 +31,7 @@ Built-in metrics cover common scenarios, but you may need:
 ### Metric Lifecycle
 
 1. **Registration:** Use `@register` decorator to add metric to registry
-2. **Discovery:** Lydite loads metrics from built-in and custom paths
+2. **Discovery:** HeldToSpec loads metrics from built-in and custom paths
 3. **Configuration:** Users specify metrics in YAML config files
 4. **Execution:** Evaluator calls metrics with appropriate data slices
 5. **Reporting:** Results are aggregated and validated against thresholds
@@ -60,8 +60,8 @@ Declare non-column modes explicitly:
 ```python
 import polars as pl
 
-from lydite.capabilities import MetricInputMode
-from lydite.registry import register
+from heldtospec.capabilities import MetricInputMode
+from heldtospec.registry import register
 
 
 @register(input_mode=MetricInputMode.SLICE)
@@ -84,7 +84,7 @@ explicit declaration is clearer.
 Here's a complete custom metric in 5 lines:
 
 ```python
-from lydite.registry import register
+from heldtospec.registry import register
 import polars as pl
 
 
@@ -107,20 +107,20 @@ validate:
       - row_density
 ```
 
-That's it! Lydite will discover and execute your metric automatically (see [Deployment](#deployment) for setup).
+That's it! HeldToSpec will discover and execute your metric automatically (see [Deployment](#deployment) for setup).
 
 ---
 
 ## Core Patterns
 
-Lydite supports two metric patterns: **class-based** and **function-based**.
+HeldToSpec supports two metric patterns: **class-based** and **function-based**.
 
 ### Pattern 1: Function-based Metrics
 
 **When to use:** Simple, stateless metrics with minimal logic
 
 ```python
-from lydite.registry import register
+from heldtospec.registry import register
 import polars as pl
 
 
@@ -161,9 +161,9 @@ def column_entropy(df: pl.LazyFrame) -> float | None:
 **When to use:** Metrics with configuration, state, or complex logic
 
 ```python
-from lydite.registry import register
+from heldtospec.registry import register
 import polars as pl
-from lydite.log import logger
+from heldtospec.log import logger
 
 
 @register
@@ -225,7 +225,7 @@ Parameterized metrics accept configuration via `parameters`, enabling flexible, 
 ### Basic Parameterized Metric
 
 ```python
-from lydite.registry import register
+from heldtospec.registry import register
 import polars as pl
 
 
@@ -484,8 +484,8 @@ validate:
 Some metrics require specific scope capabilities (e.g., ordered data, grouped data):
 
 ```python
-from lydite.registry import register
-from lydite.capabilities import ScopeCapability
+from heldtospec.registry import register
+from heldtospec.capabilities import ScopeCapability
 import polars as pl
 
 
@@ -628,14 +628,14 @@ pytest tests/test_custom_metrics.py -v
 
 ### Integration Testing
 
-Test your metrics end-to-end with Lydite:
+Test your metrics end-to-end with HeldToSpec:
 
 ```python
 # tests/integration/test_custom_metrics_integration.py
 
 import polars as pl
-import lydite
-from lydite.registry import register
+import heldtospec
+from heldtospec.registry import register
 
 
 @register(
@@ -693,7 +693,7 @@ validate:
         min: 50.0
 """)
 
-    result = lydite.validate(config_file)
+    result = heldtospec.validate(config_file)
 
     # `results` is a Polars DataFrame with one row per (task, metric, column).
     assert result.passed
@@ -716,18 +716,18 @@ Create an installable package:
 
 ```toml
 [project]
-name = "my-lydite-metrics"
+name = "my-heldtospec-metrics"
 version = "0.1.0"
-dependencies = ["lydite>=0.3.0,<0.4.0"]
+dependencies = ["heldtospec>=0.3.0,<0.4.0"]
 
-[project.entry-points."lydite.metrics"]
+[project.entry-points."heldtospec.metrics"]
 my_metrics = "my_metrics"
 ```
 
 **Install and use:**
 ```bash
 pip install -e /path/to/my_metrics
-lydite -c config.yaml  # Metrics auto-discovered
+heldtospec -c config.yaml  # Metrics auto-discovered
 ```
 
 ---
@@ -752,7 +752,7 @@ metric_packages:
   - metrics
 ```
 
-Run Lydite from the project root so `metrics` is importable, or install the
+Run HeldToSpec from the project root so `metrics` is importable, or install the
 project package first.
 
 ---
@@ -921,7 +921,7 @@ def iqr_anomaly_detection(df: pl.LazyFrame, iqr_multiplier: float = 1.5) -> dict
 
 **CRITICAL: Always work with LazyFrames until the final moment.**
 
-Polars' lazy evaluation is the foundation of Lydite's performance. Avoid unnecessary `.collect()` calls - work with LazyFrames as long as possible:
+Polars' lazy evaluation is the foundation of HeldToSpec's performance. Avoid unnecessary `.collect()` calls - work with LazyFrames as long as possible:
 
 ```python
 # ❌ BAD: Collects entire dataframe unnecessarily
@@ -1040,10 +1040,10 @@ def robust_metric(df: pl.LazyFrame) -> float | None:
 
 ### 3. Logging
 
-Use Lydite's logger for debugging:
+Use HeldToSpec's logger for debugging:
 
 ```python
-from lydite.log import logger
+from heldtospec.log import logger
 
 
 @register
@@ -1172,7 +1172,7 @@ def register(
 Use the `MetricCategory` enum for standardized categorization:
 
 ```python
-from lydite.registry import MetricCategory
+from heldtospec.registry import MetricCategory
 
 # Available categories:
 MetricCategory.BASIC_STATS  # Statistical measures (mean, median, std, min, max)
@@ -1190,8 +1190,8 @@ MetricCategory.OTHER  # Miscellaneous (default)
 ```python
 import polars as pl
 
-from lydite.metric_result import MetricResult
-from lydite.registry import register, MetricCategory
+from heldtospec.metric_result import MetricResult
+from heldtospec.registry import register, MetricCategory
 
 
 @register(
@@ -1212,7 +1212,7 @@ class ColumnNullPercentage:
 
 **Non-parameterized (MetricResult):**
 ```python
-from lydite.metric_result import MetricResult
+from heldtospec.metric_result import MetricResult
 
 
 def metric_name(df: pl.LazyFrame) -> MetricResult:
@@ -1243,7 +1243,7 @@ def metric_name(
 Always prefer returning `MetricResult` for new metrics:
 
 ```python
-from lydite.metric_result import MetricResult
+from heldtospec.metric_result import MetricResult
 
 MetricResult(
     value=85.0,  # Primary metric value (required)
@@ -1273,10 +1273,10 @@ MetricResult(
 ### Capabilities
 
 Input modes and scope capabilities are separate declarations. Import both from
-`lydite.capabilities` when needed:
+`heldtospec.capabilities` when needed:
 
 ```python
-from lydite.capabilities import MetricInputMode, ScopeCapability
+from heldtospec.capabilities import MetricInputMode, ScopeCapability
 
 input_mode = MetricInputMode.COLUMN
 
@@ -1294,6 +1294,6 @@ requires_capabilities: set[ScopeCapability] = {
 - [Project overview](index.md)
 - [METRICS.md](METRICS.md) - Built-in metrics reference
 - [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md) - Configuration reference
-- [src/lydite/registry.py](https://github.com/yzm1/lydite/blob/main/src/lydite/registry.py) - Registry implementation
-- [src/lydite/metric_loader.py](https://github.com/yzm1/lydite/blob/main/src/lydite/metric_loader.py) - Metric discovery
+- [src/heldtospec/registry.py](https://github.com/yzm1/heldtospec/blob/main/src/heldtospec/registry.py) - Registry implementation
+- [src/heldtospec/metric_loader.py](https://github.com/yzm1/heldtospec/blob/main/src/heldtospec/metric_loader.py) - Metric discovery
 - [Examples](examples.md) - Example configurations

@@ -1,6 +1,6 @@
 # ML Pipeline Feature Store Validation Example
 
-This example demonstrates data quality validation for ML feature stores using Lydite.
+This example demonstrates data quality validation for ML feature stores using HeldToSpec.
 
 ## Overview
 
@@ -39,10 +39,10 @@ From the repository root:
 
 ```bash
 # Run validation
-lydite -c examples/real-world/ml-pipeline/config.yaml
+heldtospec -c examples/real-world/ml-pipeline/config.yaml
 
 # Output detailed JSON report
-lydite -c examples/real-world/ml-pipeline/config.yaml --format json --out results.json
+heldtospec -c examples/real-world/ml-pipeline/config.yaml --format json --out results.json
 ```
 
 ## Expected Results

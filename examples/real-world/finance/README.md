@@ -1,6 +1,6 @@
 # Finance Transaction Data Validation Example
 
-This example demonstrates data quality validation for financial transaction data using Lydite.
+This example demonstrates data quality validation for financial transaction data using HeldToSpec.
 
 ## Overview
 
@@ -40,10 +40,10 @@ From the repository root:
 
 ```bash
 # Run validation
-lydite -c examples/real-world/finance/config.yaml
+heldtospec -c examples/real-world/finance/config.yaml
 
 # Output as JSON for processing
-lydite -c examples/real-world/finance/config.yaml --format json --out results.json
+heldtospec -c examples/real-world/finance/config.yaml --format json --out results.json
 ```
 
 ## Expected Results

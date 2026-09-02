@@ -34,7 +34,7 @@ We will rename the top-level sections and key fields in the configuration YAML t
 ### 3. Backward Compatibility
 
 - The old keys (`data_sources`, `analysis_tasks`, `default_metrics`) will remain supported as aliases for at least one major version.
-- A migration tool (`lydite migrate-config`) will be provided to update existing YAML files.
+- A migration tool (`heldtospec migrate-config`) will be provided to update existing YAML files.
 
 ### Example Comparison
 
@@ -82,5 +82,5 @@ validate:
 
 ## Alternatives Considered
 
-- `measure` instead of `checks`: `measure` implies calculating statistics, while `checks` implies validation rules. Since Lydite does both, `checks` is slightly more generic and action-oriented.
+- `measure` instead of `checks`: `measure` implies calculating statistics, while `checks` implies validation rules. Since HeldToSpec does both, `checks` is slightly more generic and action-oriented.
 - `datasets` instead of `sources`: `datasets` is also good, but `sources` implies the *origin* of the data, which fits well with the file/db definitions.

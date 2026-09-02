@@ -9,9 +9,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 # Import the plugin module to trigger registration
 import api_source as _api_source  # noqa: F401 - registers the source plugin
 
-from lydite.cli.main import run_pipeline
-from lydite.config import ConfigLoader
-from lydite.metric_loader import discover_and_load_all_metrics
+from heldtospec.cli.main import run_pipeline
+from heldtospec.config import ConfigLoader
+from heldtospec.metric_loader import discover_and_load_all_metrics
 
 
 def main():

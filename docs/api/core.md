@@ -1,12 +1,12 @@
 # Core API Reference
 
-Use the top-level `lydite` package for application code. It exposes the
+Use the top-level `heldtospec` package for application code. It exposes the
 configuration model, validation functions, result type, and public exception
 hierarchy.
 
 ## Validation API
 
-::: lydite.api
+::: heldtospec.api
     options:
       show_source: false
       members:
@@ -19,9 +19,9 @@ hierarchy.
 ```python
 from pathlib import Path
 
-import lydite
+import heldtospec
 
-result = lydite.validate(Path("config.yaml"))
+result = heldtospec.validate(Path("config.yaml"))
 
 if result.passed:
     print(f"{len(result.results)} metric results passed")
@@ -40,30 +40,30 @@ envelope's `validation_status` preserve the data-quality decision when a failed
 required result action changes the overall `exit_code` and `status`.
 Successful runtime results also expose `metadata["plan_id"]`, a deterministic
 fingerprint of the resolved config, source schemas, implementation identities,
-and execution resource policy. Lydite builds and verifies this immutable plan
+and execution resource policy. HeldToSpec builds and verifies this immutable plan
 before starting runtime hooks or computing metrics.
-Configuration and execution failures can raise a `LyditeError` subclass.
+Configuration and execution failures can raise a `HeldToSpecError` subclass.
 
 ## Pipeline executor
 
 `PipelineExecutor` is the lower-level engine used by the API and CLI:
 
-::: lydite.pipeline_executor.PipelineExecutor
+::: heldtospec.pipeline_executor.PipelineExecutor
     options:
       show_source: true
       show_root_heading: true
 
-Prefer `lydite.validate` unless a framework integration needs direct control
+Prefer `heldtospec.validate` unless a framework integration needs direct control
 over the executor.
 
 ## Errors and exit codes
 
-`lydite.__all__` exports 37 exception classes. All of them are rendered
+`heldtospec.__all__` exports 37 exception classes. All of them are rendered
 below, because a name a caller can `except` is a name they need to be able to
 look up. An earlier version of this page listed five by hand, so the other
 thirty-two were exported as public API and documented nowhere.
 
-::: lydite.errors
+::: heldtospec.errors
     options:
       show_source: false
       filters:

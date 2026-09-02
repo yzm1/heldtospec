@@ -1,4 +1,4 @@
-"""Custom Scopes for Lydite.
+"""Custom Scopes for HeldToSpec.
 
 This directory contains examples of custom Scope implementations
 that can be used to filter datasets for validation.
@@ -8,7 +8,7 @@ Available Examples:
 
 Usage:
     from examples.custom_scopes import geo
-    from lydite.scopes import register_scope
+    from heldtospec.scopes import register_scope
 
     # Imports automatically register the scope
 """

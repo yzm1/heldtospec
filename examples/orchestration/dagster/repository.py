@@ -1,5 +1,5 @@
 """
-Dagster repository definition for Lydite integration examples.
+Dagster repository definition for HeldToSpec integration examples.
 
 This module defines the Dagster repository that contains all assets.
 Run with: dagster dev

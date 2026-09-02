@@ -1,17 +1,17 @@
-# Lydite CLI Reference
+# HeldToSpec CLI Reference
 
-Lydite provides a robust command-line interface (CLI) to run validation pipelines, manage data contracts, and analyze data quality.
+HeldToSpec provides a robust command-line interface (CLI) to run validation pipelines, manage data contracts, and analyze data quality.
 
 ## Usage
 
 ```bash
-lydite [command] [options]
+heldtospec [command] [options]
 ```
 
 ## Global Options
 
 These options apply to the default pipeline execution mode. Subcommands define
-their own options; use `lydite <command> --help` for those.
+their own options; use `heldtospec <command> --help` for those.
 
 ### Execution Control
 
@@ -79,7 +79,7 @@ their own options; use `lydite <command> --help` for those.
 |--------|-------------|
 | `--list-metrics` | List all built-in and registered metrics, including parameters, input shape, and capabilities. |
 | `--build-config [path]` | Launch the interactive config builder. |
-| `--migrate-config <path>` | Legacy spelling for `lydite migrate config <path>`. |
+| `--migrate-config <path>` | Legacy spelling for `heldtospec migrate config <path>`. |
 | `--version` | Print the installed version. |
 | `--install-completion` | Install completion for the selected/current shell. |
 | `--show-completion` | Print a completion script. |
@@ -89,19 +89,19 @@ their own options; use `lydite <command> --help` for those.
 
 | Command | Purpose | Representative usage |
 |---------|---------|----------------------|
-| `init` | Create a config interactively or from a template. | `lydite init --non-interactive --template basic -o lydite.yaml` |
-| `contract` | Lint, initialize, verify, or document data contracts. | `lydite contract verify contract.yaml data.parquet` |
-| `watch` | Learn baselines, inspect status, or detect anomalies. | `lydite watch learn --history-dir .lydite/runs` |
-| `lineage` | Render lineage, calculate impact/dependencies, or validate the graph. | `lydite lineage show -c config.yaml --format mermaid` |
-| `generate` | Generate synthetic data from one or more configs. | `lydite generate -c config.yaml --rows 1000` |
-| `diff` | Compare schema and aggregate statistics. With `--exit-code`: `0` identical, `1` differences found, `2` a dataset could not be read. | `lydite diff old.parquet new.parquet --exit-code` |
-| `profile` | Profile a dataset. | `lydite profile data.parquet --format json` |
-| `infer` | Infer a validation config from a dataset. | `lydite infer data.csv -o config.yaml` |
-| `migrate` | Upgrade Lydite configs or convert Great Expectations suites. | `lydite migrate config old.yaml --dry-run` |
-| `plugins` | List loaded plugins or raw entry points. | `lydite plugins list` |
-| `create-plugin` | Scaffold an external plugin project. | `lydite create-plugin lydite-example` |
-| `export-dbt` | Convert Lydite checks to dbt `schema.yml`. | `lydite export-dbt -c config.yaml -o schema.yml` |
-| `doctor` | Diagnose the environment and optionally a config. | `lydite doctor -c config.yaml` |
+| `init` | Create a config interactively or from a template. | `heldtospec init --non-interactive --template basic -o heldtospec.yaml` |
+| `contract` | Lint, initialize, verify, or document data contracts. | `heldtospec contract verify contract.yaml data.parquet` |
+| `watch` | Learn baselines, inspect status, or detect anomalies. | `heldtospec watch learn --history-dir .heldtospec/runs` |
+| `lineage` | Render lineage, calculate impact/dependencies, or validate the graph. | `heldtospec lineage show -c config.yaml --format mermaid` |
+| `generate` | Generate synthetic data from one or more configs. | `heldtospec generate -c config.yaml --rows 1000` |
+| `diff` | Compare schema and aggregate statistics. With `--exit-code`: `0` identical, `1` differences found, `2` a dataset could not be read. | `heldtospec diff old.parquet new.parquet --exit-code` |
+| `profile` | Profile a dataset. | `heldtospec profile data.parquet --format json` |
+| `infer` | Infer a validation config from a dataset. | `heldtospec infer data.csv -o config.yaml` |
+| `migrate` | Upgrade HeldToSpec configs or convert Great Expectations suites. | `heldtospec migrate config old.yaml --dry-run` |
+| `plugins` | List loaded plugins or raw entry points. | `heldtospec plugins list` |
+| `create-plugin` | Scaffold an external plugin project. | `heldtospec create-plugin heldtospec-example` |
+| `export-dbt` | Convert HeldToSpec checks to dbt `schema.yml`. | `heldtospec export-dbt -c config.yaml -o schema.yml` |
+| `doctor` | Diagnose the environment and optionally a config. | `heldtospec doctor -c config.yaml` |
 
 The `contract` command provides `lint`, `init`, `verify`, and `docs`; `watch`
 provides `learn`, `status`, and `run`; `lineage` provides `show`, `impact`,
@@ -126,7 +126,7 @@ subcommand prints the full list.
 
 `plugins list` renders four of the six plugin entry-point groups —
 `--metrics`, `--loaders`, `--outputs`, `--scopes` — and shows all four when
-given no filter. `lydite.hooks` and `lydite.ingest` plugins appear only in
+given no filter. `heldtospec.hooks` and `heldtospec.ingest` plugins appear only in
 `plugins entrypoints`, which iterates all six groups.
 
 ## Output Formats
@@ -142,7 +142,7 @@ given no filter. `lydite.hooks` and `lydite.ingest` plugins appear only in
 To generate a JUnit report for your CI pipeline:
 
 ```bash
-lydite -c config.yaml --format junit --out test-results.xml
+heldtospec -c config.yaml --format junit --out test-results.xml
 ```
 
 ## Exit Codes
@@ -176,8 +176,8 @@ instance. That is still a configuration error, and the run reports it as
 one:
 
 ```
-$ lydite -c config.yaml --validate-config   # exit 0
-$ lydite -c config.yaml                     # exit 1
+$ heldtospec -c config.yaml --validate-config   # exit 0
+$ heldtospec -c config.yaml                     # exit 1
   Join csv_data.id <-> json_data.nonexistent_column:
   Right join column 'nonexistent_column' not found
 ```
@@ -193,7 +193,7 @@ this data.
 A column that the data no longer has is reported two ways, and the
 difference is deliberate:
 
-- `lydite contract verify` exits `3`. A contract states what the data
+- `heldtospec contract verify` exits `3`. A contract states what the data
   should contain, so a dropped column is a breach of it — the situation
   the command exists to detect.
 - A normal run exits `1`, with `column pattern 'x' matches no resolved
@@ -202,7 +202,7 @@ difference is deliberate:
 
 The tool cannot tell a typo from a dropped column, so it answers
 according to what you asked it to do. This matters most for a config
-produced by `lydite infer`, which describes data the way a contract does
+produced by `heldtospec infer`, which describes data the way a contract does
 but is run the way a config is: schema drift there exits `1`, not `3`.
 
 Treat every nonzero value as a failed quality gate unless a caller explicitly
@@ -215,18 +215,18 @@ failure:
 
 | Invocation | Exit | Why |
 |---|---:|---|
-| `lydite --no-such-flag` | `2` | usage — unknown flag |
-| `lydite --timeout notanumber` | `2` | usage — bad flag value |
-| `lydite -c config.yaml` with a missing source file | `2` | data loading |
+| `heldtospec --no-such-flag` | `2` | usage — unknown flag |
+| `heldtospec --timeout notanumber` | `2` | usage — bad flag value |
+| `heldtospec -c config.yaml` with a missing source file | `2` | data loading |
 
 A caller that routes `2` to whoever owns the data will misattribute a typo in the
 command line. The two are distinguishable on stderr: a usage error is a single
-`lydite: error: ...` line from the argument parser and produces no run log,
+`heldtospec: error: ...` line from the argument parser and produces no run log,
 while a data error is logged and reported through the normal result path. A
 pipeline that needs to tell them apart reliably should validate its own
-invocation before calling `lydite`.
+invocation before calling `heldtospec`.
 
-Lydite keeps `2` for usage errors rather than remapping them onto
+HeldToSpec keeps `2` for usage errors rather than remapping them onto
 `1` (Configuration error), because deviating from the convention would surprise
 every caller that already relies on it. Remapping is a defensible alternative and
 is recorded as a maintainer decision in the audit log rather than taken here.
@@ -247,7 +247,7 @@ also be configured before startup.
 
 | CLI Flag | Environment Variable | Effect |
 |----------|---------------------|--------|
-| `--no-cache` | Runtime flag and `LYDITE_FILE_CACHE_SIZE=0` | Clears and bypasses caches in this process; child processes inherit the zero cache size |
+| `--no-cache` | Runtime flag and `HELDTOSPEC_FILE_CACHE_SIZE=0` | Clears and bypasses caches in this process; child processes inherit the zero cache size |
 | `--polars-threads <n>` | `POLARS_MAX_THREADS=<n>` | Limits the Polars thread pool of each spawned worker; requires `--parallel` or `--workers >1` |
 | `--streaming` | (internal) | Enables streaming execution mode |
 
@@ -257,24 +257,24 @@ For environment variables without dedicated CLI flags, use shell syntax:
 
 ```bash
 # Set streaming batch size for this run only
-LYDITE_JSON_STREAMING_BATCH_SIZE=50000 lydite -c config.yaml
+HELDTOSPEC_JSON_STREAMING_BATCH_SIZE=50000 heldtospec -c config.yaml
 
 # Or export for the session
-export LYDITE_FILE_CACHE_SIZE=0
-lydite -c config.yaml
+export HELDTOSPEC_FILE_CACHE_SIZE=0
+heldtospec -c config.yaml
 ```
 
 ---
 
 ## Shell Completion
 
-Lydite provides command-line completion for bash, zsh, and fish shells to speed up your workflow.
+HeldToSpec provides command-line completion for bash, zsh, and fish shells to speed up your workflow.
 
 ### Installation
 
 **Automatic (Recommended):**
 ```bash
-lydite --install-completion
+heldtospec --install-completion
 ```
 
 This will:
@@ -286,20 +286,20 @@ This will:
 
 1. Generate the completion script for your shell:
    ```bash
-   lydite --show-completion
+   heldtospec --show-completion
    ```
 
 2. Save it to the appropriate location:
 
    **Bash:**
    ```bash
-   lydite --show-completion > ~/.local/share/bash-completion/completions/lydite
-   source ~/.local/share/bash-completion/completions/lydite
+   heldtospec --show-completion > ~/.local/share/bash-completion/completions/heldtospec
+   source ~/.local/share/bash-completion/completions/heldtospec
    ```
    
    **Zsh:**
    ```bash
-   lydite --show-completion > ~/.zsh/completions/_lydite
+   heldtospec --show-completion > ~/.zsh/completions/_heldtospec
    # Add to ~/.zshrc:
    fpath=(~/.zsh/completions $fpath)
    autoload -Uz compinit && compinit
@@ -307,7 +307,7 @@ This will:
    
    **Fish:**
    ```bash
-   lydite --show-completion > ~/.config/fish/completions/lydite.fish
+   heldtospec --show-completion > ~/.config/fish/completions/heldtospec.fish
    ```
 
 3. Restart your shell or source your configuration file.
@@ -316,21 +316,21 @@ This will:
 
 Once enabled, shell completion provides:
 
-- **Command completion**: Press `Tab` after `lydite ` to see available commands
+- **Command completion**: Press `Tab` after `heldtospec ` to see available commands
   ```bash
-  lydite <Tab>
+  heldtospec <Tab>
   # Suggests: init, contract, watch, lineage, generate, diff, profile, ...
   ```
 
 - **Option completion**: Press `Tab` after `--` to see available flags
   ```bash
-  lydite --<Tab>
+  heldtospec --<Tab>
   # Suggests: --config, --format, --out, --verbose, --help, ...
   ```
 
 - **Subcommand completion**: Works with all subcommands
   ```bash
-  lydite contract <Tab>
+  heldtospec contract <Tab>
   # Suggests: docs, init, lint, verify
   ```
 
@@ -352,13 +352,13 @@ Once enabled, shell completion provides:
 2. Verify the completion script was installed:
    ```bash
    # Bash
-   ls ~/.local/share/bash-completion/completions/lydite
+   ls ~/.local/share/bash-completion/completions/heldtospec
    
    # Zsh
-   ls ~/.zsh/completions/_lydite
+   ls ~/.zsh/completions/_heldtospec
    
    # Fish
-   ls ~/.config/fish/completions/lydite.fish
+   ls ~/.config/fish/completions/heldtospec.fish
    ```
 
 3. For zsh, ensure completion is enabled in your `~/.zshrc`:

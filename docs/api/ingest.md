@@ -4,7 +4,7 @@ Data loading and preprocessing for various file formats and databases.
 
 ## Ingest Utilities
 
-::: lydite.ingest.utils
+::: heldtospec.ingest.utils
     options:
       show_source: false
 
@@ -12,39 +12,39 @@ Data loading and preprocessing for various file formats and databases.
 
 ### CSV
 
-::: lydite.ingest.csv
+::: heldtospec.ingest.csv
     options:
       show_source: false
 
 ### TSV
 
-::: lydite.ingest.tsv
+::: heldtospec.ingest.tsv
     options:
       show_source: false
 
 ### Parquet
 
-::: lydite.ingest.parquet
+::: heldtospec.ingest.parquet
     options:
       show_source: false
 
 ### JSON/JSONL
 
-::: lydite.ingest.json
+::: heldtospec.ingest.json
     options:
       show_source: false
 
 ## Database Loaders
 
-::: lydite.ingest.db
+::: heldtospec.ingest.db
     options:
       show_source: false
 
-::: lydite.ingest.duckdb
+::: heldtospec.ingest.duckdb
     options:
       show_source: false
 
-::: lydite.ingest.sqlite
+::: heldtospec.ingest.sqlite
     options:
       show_source: false
 
@@ -54,7 +54,7 @@ Remote sources (S3, HTTP, etc.) are handled via `fsspec` integration in the base
 
 ## Caching
 
-::: lydite.ingest.cache
+::: heldtospec.ingest.cache
     options:
       show_source: false
 

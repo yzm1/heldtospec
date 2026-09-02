@@ -4,5 +4,5 @@
 dagster==1.6.0
 dagster-webserver==1.6.0
 
-# Install Lydite from the repository root after this file:
+# Install HeldToSpec from the repository root after this file:
 # pip install -e ../../..

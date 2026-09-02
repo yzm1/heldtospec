@@ -1,6 +1,6 @@
-# Lydite Feature List
+# HeldToSpec Feature List
 
-A comprehensive overview of all features available in Lydite v0.3.0.
+A comprehensive overview of all features available in HeldToSpec v0.3.0.
 
 ---
 
@@ -45,31 +45,31 @@ A comprehensive overview of all features available in Lydite v0.3.0.
 | Parquet | `.parquet` | ✅ Current | Lazy Polars scan |
 | Arrow/Feather | `.arrow`, `.feather` | ✅ Current | Apache Arrow format |
 | Avro | `.avro` | ✅ Current | Eager Polars/PyArrow read |
-| Excel | `.xlsx`, `.xls` | ✅ Current | Requires `lydite[excel]` |
-| XML | `.xml` | ✅ Current | Requires `lydite[xml]` |
+| Excel | `.xlsx`, `.xls` | ✅ Current | Requires `heldtospec[excel]` |
+| XML | `.xml` | ✅ Current | Requires `heldtospec[xml]` |
 | YAML | `.yaml`, `.yml` | ✅ Current | Structured data files |
 | TOML | `.toml` | ✅ Current | Structured data files |
-| SQLite | `.sqlite`, `.db`, `.sqlite3` | ✅ Current | Standard-library fallback; `lydite[db]` enables ConnectorX |
-| DuckDB | `.duckdb`, `.db` | ✅ Current | Requires `lydite[duckdb]`; `.db` is auto-detected |
-| Delta Lake | `.delta` table directory | ✅ Current | Requires `lydite[delta]` |
-| Apache Iceberg | `.iceberg` metadata/table | ✅ Current | Requires `lydite[iceberg]` |
+| SQLite | `.sqlite`, `.db`, `.sqlite3` | ✅ Current | Standard-library fallback; `heldtospec[db]` enables ConnectorX |
+| DuckDB | `.duckdb`, `.db` | ✅ Current | Requires `heldtospec[duckdb]`; `.db` is auto-detected |
+| Delta Lake | `.delta` table directory | ✅ Current | Requires `heldtospec[delta]` |
+| Apache Iceberg | `.iceberg` metadata/table | ✅ Current | Requires `heldtospec[iceberg]` |
 
 ### Remote Sources
 
 | Source | Status | Notes |
 |--------|--------|-------|
-| S3 | ✅ Current | `s3://`; requires `lydite[s3]` |
+| S3 | ✅ Current | `s3://`; requires `heldtospec[s3]` |
 | HTTP/HTTPS | ✅ Current | `http://` or `https://` |
-| GCS | ✅ Current | `gs://`; requires `lydite[gcs]` |
-| Azure Blob/Data Lake | ✅ Current | `abfs://`; requires `lydite[azure]` |
+| GCS | ✅ Current | `gs://`; requires `heldtospec[gcs]` |
+| Azure Blob/Data Lake | ✅ Current | `abfs://`; requires `heldtospec[azure]` |
 
 ### Database Connections
 
 | Database | Status | Notes |
 |----------|--------|-------|
-| PostgreSQL | ✅ Current | Via ConnectorX; requires `lydite[db]` |
-| MySQL | ✅ Current | Via ConnectorX; requires `lydite[db]` |
-| SQLite | ✅ Current | Via ConnectorX; requires `lydite[db]` |
+| PostgreSQL | ✅ Current | Via ConnectorX; requires `heldtospec[db]` |
+| MySQL | ✅ Current | Via ConnectorX; requires `heldtospec[db]` |
+| SQLite | ✅ Current | Via ConnectorX; requires `heldtospec[db]` |
 
 ---
 
@@ -91,7 +91,7 @@ A comprehensive overview of all features available in Lydite v0.3.0.
 
 ## Built-in Metrics
 
-Lydite includes **83 registered core metric names**. The complete, registry-
+HeldToSpec includes **83 registered core metric names**. The complete, registry-
 checked list is in the [metrics reference](METRICS.md); representative metrics
 include:
 
@@ -135,7 +135,7 @@ include:
 
 ### Correlation and Optional ML Metrics
 - `pearson_r` – Pearson correlation coefficient
-- `linreg_r2` – Linear regression R² from the optional `lydite-ml` package
+- `linreg_r2` – Linear regression R² from the optional `heldtospec-ml` package
 
 ### Optional LLM Metrics
 - `reasoning_quality_assessment_llm` – Length-based reasoning-quality heuristic
@@ -169,7 +169,7 @@ include:
 ## CLI Interface
 
 ```bash
-lydite [OPTIONS] -c CONFIG_FILE [-c OVERRIDE_FILE ...]
+heldtospec [OPTIONS] -c CONFIG_FILE [-c OVERRIDE_FILE ...]
 ```
 
 ### Main Commands
@@ -189,7 +189,7 @@ lydite [OPTIONS] -c CONFIG_FILE [-c OVERRIDE_FILE ...]
 ### Builder Command
 
 ```bash
-lydite --build-config
+heldtospec --build-config
 ```
 
 Interactive config builder with:
@@ -201,7 +201,7 @@ Interactive config builder with:
 ### Watch Mode
 
 ```bash
-lydite watch run -c config.yaml
+heldtospec watch run -c config.yaml
 ```
 
 Anomaly detection with:
@@ -244,7 +244,7 @@ Custom output targets are supported:
 ```python
 import polars as pl
 
-from lydite.registry import register
+from heldtospec.registry import register
 
 
 @register
@@ -258,7 +258,7 @@ def my_metric(lf: pl.LazyFrame) -> float:
 ```python
 import polars as pl
 
-from lydite.ingest import register_loader
+from heldtospec.ingest import register_loader
 
 
 @register_loader([".custom"])
@@ -272,8 +272,8 @@ def load_custom(path: str) -> pl.LazyFrame:
 ```python
 from typing import Any
 
-from lydite import ValidationResult
-from lydite.output import OutputTarget, register_output
+from heldtospec import ValidationResult
+from heldtospec.output import OutputTarget, register_output
 
 
 @register_output("my_output")
@@ -320,7 +320,7 @@ class MyOutput(OutputTarget):
 | Feature | Description |
 |---------|-------------|
 | `-v` / `-vv` / `-vvv` | Verbose logging levels |
-| `LYDITE_LOG_LEVEL` | Environment-based log level |
+| `HELDTOSPEC_LOG_LEVEL` | Environment-based log level |
 | Error Suggestions | "Did you mean?" for typos |
 | Stack Traces | Full traces with `--verbose` |
 
@@ -348,10 +348,10 @@ class MyOutput(OutputTarget):
 pip install -e .
 
 # With ML metrics
-pip install -e packages/lydite-ml
+pip install -e packages/heldtospec-ml
 
 # With LLM metrics
-pip install -e packages/lydite-llm
+pip install -e packages/heldtospec-llm
 
 # With database support
 pip install -e ".[db]"

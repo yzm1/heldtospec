@@ -1,6 +1,6 @@
 # Performance Guide
 
-Lydite builds data sources as Polars `LazyFrame` objects where the source
+HeldToSpec builds data sources as Polars `LazyFrame` objects where the source
 format permits it. Performance depends on the input format, analysis scopes,
 metrics, and storage system, so measure changes with representative data.
 
@@ -49,7 +49,7 @@ reducing repeated scans of the same data slice. Batching is enabled by
 default. Disable it when diagnosing a custom metric:
 
 ```bash
-lydite -c config.yaml --no-batch-metrics
+heldtospec -c config.yaml --no-batch-metrics
 ```
 
 Use the repository benchmark to compare batched and sequential execution on
@@ -64,11 +64,11 @@ python benchmarks/bench_batching.py
 Request the Polars streaming engine with:
 
 ```bash
-lydite -c config.yaml --streaming
+heldtospec -c config.yaml --streaming
 ```
 
 At the lower-level Python API, pass `streaming=True` to `PipelineExecutor`.
-Lydite scopes Polars' engine affinity to the pipeline run. Polars can fall
+HeldToSpec scopes Polars' engine affinity to the pipeline run. Polars can fall
 back to in-memory execution for operations that the streaming engine cannot
 run, so this flag does not guarantee that every workload fits in memory.
 Measure both modes for the target pipeline; streaming can add overhead to
@@ -139,7 +139,7 @@ the mathematically correct answer is `0.0` — Python's `statistics.median`
 gives `0.0` for the same list. `column_stddev` on it answers `inf` too,
 against a true value of about `1.41e308`, which float64 can represent.
 
-Both come from Polars' aggregation overflowing, and Lydite reports what
+Both come from Polars' aggregation overflowing, and HeldToSpec reports what
 Polars computes. It is not guarded, deliberately: detecting it means proving
 the input was finite before trusting the output, which is a full column scan
 on every metric, for data that is already at the edge of the type.
@@ -155,10 +155,10 @@ Use CLI sampling for faster development runs:
 
 ```bash
 # First 1,000 rows
-lydite -c config.yaml --sample
+heldtospec -c config.yaml --sample
 
 # A reproducible random sample
-lydite -c config.yaml --sample --sample-strategy random \
+heldtospec -c config.yaml --sample --sample-strategy random \
   --sample-size 5000 --sample-seed 42
 ```
 
@@ -198,19 +198,19 @@ work:
 
 ```bash
 # Use the detected CPU count
-lydite -c config.yaml --parallel
+heldtospec -c config.yaml --parallel
 
 # Use exactly four workers; this also enables parallel mode
-lydite -c config.yaml --workers 4
+heldtospec -c config.yaml --workers 4
 ```
 
-When several workers are used and `--polars-threads` is not set, Lydite
+When several workers are used and `--polars-threads` is not set, HeldToSpec
 divides the detected CPU count across workers and sets
 `POLARS_MAX_THREADS` for each process. Set an explicit value when the default
 would oversubscribe a shared or memory-constrained machine:
 
 ```bash
-lydite -c config.yaml --workers 4 --polars-threads 2
+heldtospec -c config.yaml --workers 4 --polars-threads 2
 ```
 
 Parallel execution is most useful when a pipeline has multiple independent
@@ -236,13 +236,13 @@ sources:
         json_prefix: data.events.item
 ```
 
-For local JSON files at or above 100 MiB, Lydite also attempts to infer a
+For local JSON files at or above 100 MiB, HeldToSpec also attempts to infer a
 prefix and use streaming when `ijson` is installed. The defaults can be
 changed before the process starts:
 
-- `LYDITE_JSON_STREAMING_THRESHOLD`: threshold in bytes (default
+- `HELDTOSPEC_JSON_STREAMING_THRESHOLD`: threshold in bytes (default
   `104857600`).
-- `LYDITE_JSON_STREAMING_BATCH_SIZE`: items per parser batch (default
+- `HELDTOSPEC_JSON_STREAMING_BATCH_SIZE`: items per parser batch (default
   `10000`).
 
 The parser returns a `LazyFrame`, but it first accumulates the parsed batches
@@ -255,16 +255,16 @@ Print query plans with the appropriate flag:
 
 ```bash
 # Unoptimized logical plan
-lydite -c config.yaml --explain
+heldtospec -c config.yaml --explain
 
 # Optimized plan, including pushdown decisions
-lydite -c config.yaml --explain-optimized
+heldtospec -c config.yaml --explain-optimized
 ```
 
 Print source setup duration plus per-task duration and resident-memory delta:
 
 ```bash
-lydite -c config.yaml --profile-timing
+heldtospec -c config.yaml --profile-timing
 ```
 
 For Python-level profiling, use `--profile-execution`.
@@ -273,14 +273,14 @@ For Python-level profiling, use `--profile-execution`.
 
 File loaders cache scan plans or eagerly parsed frames, depending on the
 format, and CSV/JSONL schema inference is cached separately. The default LRU
-size is controlled by `LYDITE_FILE_CACHE_SIZE` at process startup; CSV/JSONL
-schema inference length uses `LYDITE_INFER_SCHEMA_LENGTH`.
+size is controlled by `HELDTOSPEC_FILE_CACHE_SIZE` at process startup; CSV/JSONL
+schema inference length uses `HELDTOSPEC_INFER_SCHEMA_LENGTH`.
 
 Use `--no-cache` when the source may change during the same process or when
 diagnosing stale data:
 
 ```bash
-lydite -c config.yaml --no-cache
+heldtospec -c config.yaml --no-cache
 ```
 
 ## See Also

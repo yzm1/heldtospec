@@ -8,27 +8,27 @@ Accepted (direction amended and implemented 2026-08-25)
 
 ## Context
 
-Lydite and dbt overlap on a small set of column assertions. Teams that author
-checks in Lydite may need equivalent dbt tests in a model's `schema.yml`, but
-most Lydite metrics have no dbt analogue.
+HeldToSpec and dbt overlap on a small set of column assertions. Teams that author
+checks in HeldToSpec may need equivalent dbt tests in a model's `schema.yml`, but
+most HeldToSpec metrics have no dbt analogue.
 
-The original proposal described importing dbt manifests and running Lydite as
+The original proposal described importing dbt manifests and running HeldToSpec as
 a dbt-project executor. That direction was not implemented and would couple
-Lydite to dbt artifact versions and warehouse resolution. The smaller,
-deterministic integration is export from a resolved Lydite configuration.
+HeldToSpec to dbt artifact versions and warehouse resolution. The smaller,
+deterministic integration is export from a resolved HeldToSpec configuration.
 
 ## Decision
 
 Provide a one-way `export-dbt` command:
 
 ```bash
-lydite export-dbt \
-  --config lydite.yaml \
+heldtospec export-dbt \
+  --config heldtospec.yaml \
   --output schema.yml \
   --dbt-version 2
 ```
 
-`--source <name>` limits the exported analysis tasks to one Lydite data source.
+`--source <name>` limits the exported analysis tasks to one HeldToSpec data source.
 Schema versions 1 and 2 are accepted.
 
 ### Mapping
@@ -36,7 +36,7 @@ Schema versions 1 and 2 are accepted.
 Only column metrics under `column_metrics` are exportable. Current mappings
 are:
 
-| Lydite metric | dbt test |
+| HeldToSpec metric | dbt test |
 |---|---|
 | `column_null_percentage` | `not_null` |
 | `column_uniqueness_percentage` | `unique` |
@@ -45,9 +45,9 @@ are:
 | `allowed_values` | `accepted_values` |
 | `enum_check` | `accepted_values` |
 
-For accepted-value checks, Lydite's `allowed_values` parameter becomes dbt's
-`values` list. Percentage-based Lydite metrics map approximately to dbt's
-absolute assertions; a non-default Lydite threshold cannot be represented in
+For accepted-value checks, HeldToSpec's `allowed_values` parameter becomes dbt's
+`values` list. Percentage-based HeldToSpec metrics map approximately to dbt's
+absolute assertions; a non-default HeldToSpec threshold cannot be represented in
 the generated built-in dbt test.
 
 Metrics without an equivalent are logged as unmapped and omitted. An export
@@ -56,14 +56,14 @@ empty schema.
 
 ### Boundary
 
-Lydite does not currently:
+HeldToSpec does not currently:
 
 - parse `manifest.json` or `run_results.json`;
 - discover model storage paths from a dbt project;
 - run as a dbt adapter or dbt Cloud integration; or
-- provide `lydite dbt import` or `--dbt-project` commands.
+- provide `heldtospec dbt import` or `--dbt-project` commands.
 
-dbt runs and Lydite runs remain separately scheduled. The generated YAML is a
+dbt runs and HeldToSpec runs remain separately scheduled. The generated YAML is a
 portability aid for the assertions both systems can express.
 
 ## Consequences
@@ -71,7 +71,7 @@ portability aid for the assertions both systems can express.
 ### Positive
 
 - No dbt runtime dependency or manifest compatibility matrix.
-- Generated YAML uses real registered Lydite metric names and valid dbt test
+- Generated YAML uses real registered HeldToSpec metric names and valid dbt test
   names.
 - Unmappable checks remain observable instead of silently disappearing.
 

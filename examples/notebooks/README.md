@@ -1,6 +1,6 @@
 # Jupyter Notebook Integration Example
 
-This example demonstrates how Lydite integrates with Jupyter notebooks using rich HTML representations.
+This example demonstrates how HeldToSpec integrates with Jupyter notebooks using rich HTML representations.
 
 ## Installation
 
@@ -11,14 +11,14 @@ pip install jupyter
 
 ## Usage
 
-When you run Lydite validations in a Jupyter notebook, the results will automatically display with rich HTML formatting:
+When you run HeldToSpec validations in a Jupyter notebook, the results will automatically display with rich HTML formatting:
 
 ```python
-import lydite
+import heldtospec
 import polars as pl
 
 # Run validation
-result = lydite.validate("config.yaml")
+result = heldtospec.validate("config.yaml")
 
 # Display automatically renders HTML in Jupyter
 result  # Shows formatted table with status badge, metrics, violations
@@ -55,7 +55,7 @@ Pipeline run results display:
 When all checks pass, you'll see:
 
 ```
-Lydite Validation Result ✓ PASSED
+HeldToSpec Validation Result ✓ PASSED
 Total Results: 10 metrics evaluated
 Exit Code: 0
 [View Results Preview]
@@ -66,7 +66,7 @@ Exit Code: 0
 When checks fail, you'll see:
 
 ```
-Lydite Validation Result ✗ FAILED
+HeldToSpec Validation Result ✗ FAILED
 Total Results: 10 metrics evaluated
 Exit Code: 3
 Violations: 2

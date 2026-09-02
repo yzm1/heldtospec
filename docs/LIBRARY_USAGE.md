@@ -1,6 +1,6 @@
 # Python Library Usage
 
-The supported Python entry point is `lydite.validate`. It loads a YAML config
+The supported Python entry point is `heldtospec.validate`. It loads a YAML config
 or accepts an already validated `RootConfig`, executes its analysis tasks, and
 returns a `ValidationResult`.
 
@@ -9,9 +9,9 @@ returns a `ValidationResult`.
 ```python
 from pathlib import Path
 
-import lydite
+import heldtospec
 
-result = lydite.validate(Path("lydite.yaml"))
+result = heldtospec.validate(Path("heldtospec.yaml"))
 
 print(f"passed={result.passed}")
 print(f"metrics={len(result.results)}")
@@ -19,19 +19,19 @@ print(f"violations={len(result.violations)}")
 print(f"exit_code={result.exit_code}")
 ```
 
-`config` may be a string path, a `Path`, or a `lydite.RootConfig`. Passing an
+`config` may be a string path, a `Path`, or a `heldtospec.RootConfig`. Passing an
 unsupported type raises `ConfigError`.
 
 ## Validate configuration without executing metrics
 
 ```python
-import lydite
+import heldtospec
 
-if lydite.validate_config("lydite.yaml"):
+if heldtospec.validate_config("heldtospec.yaml"):
     print("Configuration is valid")
 ```
 
-This uses Lydite's data-free validation mode. It parses and validates the
+This uses HeldToSpec's data-free validation mode. It parses and validates the
 configuration, loads registered metric packages, and checks that the declared
 metrics and scope capabilities are compatible. It does not run metric
 evaluation.
@@ -39,7 +39,7 @@ evaluation.
 The equivalent result-returning call is:
 
 ```python
-result = lydite.validate("lydite.yaml", validate_config_only=True)
+result = heldtospec.validate("heldtospec.yaml", validate_config_only=True)
 ```
 
 ## Construct a config in Python
@@ -47,9 +47,9 @@ result = lydite.validate("lydite.yaml", validate_config_only=True)
 Use the same keys as the YAML schema:
 
 ```python
-import lydite
+import heldtospec
 
-config = lydite.RootConfig.model_validate(
+config = heldtospec.RootConfig.model_validate(
     {
         "version": "v0.2",
         "sources": [
@@ -72,7 +72,7 @@ config = lydite.RootConfig.model_validate(
     }
 )
 
-result = lydite.validate(config)
+result = heldtospec.validate(config)
 ```
 
 See the [Configuration Reference](CONFIG_REFERENCE.md) for the complete model.
@@ -88,7 +88,7 @@ See the [Configuration Reference](CONFIG_REFERENCE.md) for the complete model.
 | `results` | `polars.DataFrame` | Metric result rows |
 | `records` | `list[dict]` | Ordered, normalized metric records from the versioned result schema |
 | `violations` | `list[dict]` | Threshold violations |
-| `exit_code` | `int` | Overall Lydite exit code, including required-action policy |
+| `exit_code` | `int` | Overall HeldToSpec exit code, including required-action policy |
 | `validation_exit_code` | `int` | Data-quality exit code before result actions |
 | `config` | `RootConfig \| None` | Resolved configuration |
 | `config_identity` | `str \| None` | SHA-256 identity of the resolved configuration |
@@ -99,7 +99,7 @@ See the [Configuration Reference](CONFIG_REFERENCE.md) for the complete model.
 The serialized envelope includes `schema_version: "2.0"`, `records`,
 `validation_status`, and the fields above. It also retains `results` as the
 compatibility view of the raw DataFrame rows. The result-schema version is
-independent of the Lydite package and YAML configuration versions.
+independent of the HeldToSpec package and YAML configuration versions.
 
 Each violation dictionary contains `metric`, `column`, `value`,
 `threshold_type`, `threshold`, and `message`. `message` is the explanation a
@@ -139,12 +139,12 @@ result.results.write_parquet("quality-results.parquet")
 
 `validate()` runs the checks and returns the result. It does **not** execute a
 config's `outputs:` block. The same config that writes `results.json` under
-`lydite -c config.yaml` writes nothing through the library call, and
+`heldtospec -c config.yaml` writes nothing through the library call, and
 `action_outcomes` comes back empty:
 
 ```text
 # given a config declaring: outputs: [{type: json, path: out.json}]
->>> result = lydite.validate("config.yaml")
+>>> result = heldtospec.validate("config.yaml")
 >>> Path("out.json").exists()
 False
 >>> result.action_outcomes
@@ -158,10 +158,10 @@ written for the CLI behaves differently here, with no warning.
 To dispatch them yourself, resolve each entry against the output registry:
 
 ```python
-import lydite
-from lydite.output import output_registry
+import heldtospec
+from heldtospec.output import output_registry
 
-result = lydite.validate("lydite.yaml")
+result = heldtospec.validate("heldtospec.yaml")
 if result.config:
     for entry in result.config.outputs:
         output_registry.get(entry["type"])().write(result, entry)
@@ -177,13 +177,13 @@ that example exists.
 Catch public exceptions from the top-level package:
 
 ```python
-import lydite
+import heldtospec
 
 try:
-    result = lydite.validate("lydite.yaml")
-except lydite.ConfigError as exc:
+    result = heldtospec.validate("heldtospec.yaml")
+except heldtospec.ConfigError as exc:
     print(f"Configuration error: {exc}")
-except lydite.LyditeError as exc:
+except heldtospec.HeldToSpecError as exc:
     print(f"Validation could not run: {exc}")
 else:
     if not result.passed:
@@ -198,13 +198,13 @@ as configuration exceptions.
 Applications that want an explicitly versioned compatibility surface can use:
 
 ```python
-from lydite.stable import STABLE_API_VERSION, validate
+from heldtospec.stable import STABLE_API_VERSION, validate
 ```
 
 The stable module currently reports API version `1.0` and re-exports the same
 runtime result and exception types as the main package.
 
-## Extending Lydite
+## Extending HeldToSpec
 
 The top-level package also exports `register`, `register_scope`, `MetricResult`,
 and `ScopeCapability` for extensions. See:

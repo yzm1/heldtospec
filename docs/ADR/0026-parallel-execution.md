@@ -11,7 +11,7 @@ Datasets may contain multiple independent files, and scopes such as
 `per_group`, `windowed`, or `partitioned` may produce many independent slices.
 Executing those units sequentially can leave CPU and I/O capacity idle.
 
-Polars already parallelizes query operations internally. Lydite-level
+Polars already parallelizes query operations internally. HeldToSpec-level
 parallelism must therefore remain optional, deterministic, and explicit about
 where it applies.
 
@@ -21,17 +21,17 @@ Provide process-pool execution through the CLI:
 
 ```bash
 # Use the detected CPU count
-lydite -c config.yaml --parallel
+heldtospec -c config.yaml --parallel
 
 # Use exactly four workers; workers > 1 also enables parallel mode
-lydite -c config.yaml --workers 4
+heldtospec -c config.yaml --workers 4
 ```
 
 Sequential execution remains the default.
 
 ### Parallelization Boundary
 
-When an executor is active, Lydite submits:
+When an executor is active, HeldToSpec submits:
 
 1. independent file/database loads within one dataset; and
 2. independent slices yielded by one analysis task.
@@ -55,7 +55,7 @@ points and modules named by `metric_packages`.
 
 Low-level Python callers may pass an `Executor` to `run_pipeline`,
 `PipelineExecutor`, `build_dataset`, or evaluator helpers. These are advanced
-internal APIs rather than the stable `lydite.validate()` surface. A caller
+internal APIs rather than the stable `heldtospec.validate()` surface. A caller
 providing its own process pool is responsible for a safe start method and for
 initializing custom metrics in each worker. Thread pools do not need a copied
 registry.
@@ -63,7 +63,7 @@ registry.
 ### Polars Threads
 
 `--polars-threads N` sets `POLARS_MAX_THREADS` for each worker. When parallel
-mode uses more than one worker and no explicit value is supplied, Lydite
+mode uses more than one worker and no explicit value is supplied, HeldToSpec
 divides the detected CPU count across workers as a conservative anti-
 oversubscription heuristic.
 

@@ -4,11 +4,11 @@
 
 **Date**: 2026-08-27
 
-**Deciders**: Lydite maintainer
+**Deciders**: HeldToSpec maintainer
 
 ## Context
 
-ADR-0011 captured the project's early v1 scope. Since then Lydite added
+ADR-0011 captured the project's early v1 scope. Since then HeldToSpec added
 configured notification outputs and bounded-memory readers, so its original
 wording no longer described the implementation accurately. The project still
 needs explicit non-goals that separate local integrations from a hosted
@@ -16,7 +16,7 @@ service, and batch streaming from a real-time stream processor.
 
 ## Decision
 
-Lydite remains a Python CLI and library for local, batch-oriented data-quality
+HeldToSpec remains a Python CLI and library for local, batch-oriented data-quality
 validation. The following are non-goals:
 
 - operating a hosted UI, control plane, or managed incident-response service;
@@ -26,11 +26,11 @@ validation. The following are non-goals:
 - continuous real-time stream processing; and
 - non-Python SDKs.
 
-Lydite may provide opt-in integrations that send the completed validation
+HeldToSpec may provide opt-in integrations that send the completed validation
 result to a user-configured system. Webhook, Slack, Teams, email, S3, and
-Prometheus outputs do not make Lydite a hosted alerting service. Incremental
+Prometheus outputs do not make HeldToSpec a hosted alerting service. Incremental
 readers and streaming execution options still operate on a finite batch and do
-not make Lydite a stream processor.
+not make HeldToSpec a stream processor.
 
 ## Consequences
 

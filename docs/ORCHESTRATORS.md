@@ -1,7 +1,7 @@
 # Orchestrator Integration
 
-Lydite does not require orchestrator-specific packages. Call the public
-`lydite.validate(...)` API inside an Airflow task, Dagster asset, or Prefect
+HeldToSpec does not require orchestrator-specific packages. Call the public
+`heldtospec.validate(...)` API inside an Airflow task, Dagster asset, or Prefect
 task, then fail or branch on `result.passed`.
 
 ## Result contract
@@ -9,9 +9,9 @@ task, then fail or branch on `result.passed`.
 ```python
 from pathlib import Path
 
-import lydite
+import heldtospec
 
-result = lydite.validate(Path("config/orders.yaml"))
+result = heldtospec.validate(Path("config/orders.yaml"))
 
 summary = {
     "passed": result.passed,
@@ -36,7 +36,7 @@ for violation in result.violations:
 - `records`: ordered JSON-safe records with task, slice, status, duration,
   error, and metric identity
 - `violations`: threshold-violation dictionaries
-- `exit_code`: the overall numeric [Lydite exit code](CLI.md#exit-codes),
+- `exit_code`: the overall numeric [HeldToSpec exit code](CLI.md#exit-codes),
   including required-action policy
 - `validation_exit_code`: the data-quality exit code before result actions
 - `config`: the resolved `RootConfig`
@@ -54,13 +54,13 @@ Use a `PythonOperator` for a hard quality gate:
 from pathlib import Path
 
 from airflow.operators.python import PythonOperator
-import lydite
+import heldtospec
 
 CONFIG = Path("/opt/airflow/dags/config/orders.yaml")
 
 
 def validate_orders(**context):
-    result = lydite.validate(CONFIG)
+    result = heldtospec.validate(CONFIG)
     summary = {
         "passed": result.passed,
         "metric_count": len(result.results),
@@ -70,7 +70,7 @@ def validate_orders(**context):
 
     if not result.passed:
         raise ValueError(
-            f"Lydite failed with {len(result.violations)} violation(s); "
+            f"HeldToSpec failed with {len(result.violations)} violation(s); "
             f"exit code {result.exit_code}"
         )
 
@@ -86,7 +86,7 @@ For conditional routing, return the downstream task id from a
 
 ```python
 def choose_path():
-    result = lydite.validate(CONFIG)
+    result = heldtospec.validate(CONFIG)
     return "load_orders" if result.passed else "handle_quality_failure"
 ```
 
@@ -99,24 +99,24 @@ Raise from an asset to prevent dependent assets from materializing:
 
 ```python
 from dagster import AssetExecutionContext, asset
-import lydite
+import heldtospec
 
 
 @asset
 def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
-    result = lydite.validate("config/orders.yaml")
+    result = heldtospec.validate("config/orders.yaml")
 
     context.add_output_metadata(
         {
             "quality_passed": result.passed,
             "metric_count": len(result.results),
             "violation_count": len(result.violations),
-            "lydite_exit_code": result.exit_code,
+            "heldtospec_exit_code": result.exit_code,
         }
     )
 
     if not result.passed:
-        raise ValueError(f"Lydite reported {len(result.violations)} violation(s)")
+        raise ValueError(f"HeldToSpec reported {len(result.violations)} violation(s)")
 
     return raw_orders
 ```
@@ -127,14 +127,14 @@ Wrap validation in a task and return a small summary:
 
 ```python
 from prefect import flow, task
-import lydite
+import heldtospec
 
 
 @task
 def quality_gate(config_path: str) -> dict:
-    result = lydite.validate(config_path)
+    result = heldtospec.validate(config_path)
     if not result.passed:
-        raise ValueError(f"Lydite reported {len(result.violations)} violation(s)")
+        raise ValueError(f"HeldToSpec reported {len(result.violations)} violation(s)")
     return {
         "metric_count": len(result.results),
         "violation_count": len(result.violations),
@@ -153,19 +153,19 @@ retried without changing the input or configuration.
 
 ## Error handling
 
-Configuration loading can raise a `LyditeError` subclass. Threshold violations
+Configuration loading can raise a `HeldToSpecError` subclass. Threshold violations
 are normal validation results and are represented by `passed == False` rather
 than an exception from `validate()`.
 
 ```python
-import lydite
+import heldtospec
 
 try:
-    result = lydite.validate("config/orders.yaml")
-except lydite.ConfigError as exc:
-    raise RuntimeError(f"Invalid Lydite configuration: {exc}") from exc
-except lydite.LyditeError as exc:
-    raise RuntimeError(f"Lydite could not run: {exc}") from exc
+    result = heldtospec.validate("config/orders.yaml")
+except heldtospec.ConfigError as exc:
+    raise RuntimeError(f"Invalid HeldToSpec configuration: {exc}") from exc
+except heldtospec.HeldToSpecError as exc:
+    raise RuntimeError(f"HeldToSpec could not run: {exc}") from exc
 
 if not result.passed:
     raise ValueError(result.to_json())
@@ -174,7 +174,7 @@ if not result.passed:
 ## Operational guidance
 
 - Resolve config and data paths explicitly in the worker environment.
-- Install Lydite and all source-specific extras in every worker image.
+- Install HeldToSpec and all source-specific extras in every worker image.
 - Keep secrets in the orchestrator's secret store and reference them through
   environment variables supported by the config.
 - Log `exit_code`, metric count, and violation count. Store `result.results`
@@ -183,7 +183,7 @@ if not result.passed:
   thresholds differ.
 
 Runnable repository examples are under
-[`examples/orchestration/`](https://github.com/yzm1/lydite/tree/main/examples/orchestration).
+[`examples/orchestration/`](https://github.com/yzm1/heldtospec/tree/main/examples/orchestration).
 
 ## See also
 

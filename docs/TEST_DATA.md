@@ -1,22 +1,22 @@
 # Synthetic Test Data
 
-`lydite generate` builds synthetic datasets from the columns and constraints in
-a Lydite validation config.
+`heldtospec generate` builds synthetic datasets from the columns and constraints in
+a HeldToSpec validation config.
 
 ## Command Line
 
 ```bash
 # Generate 1,000 rows for every data source
-lydite generate -c config.yaml --rows 1000
+heldtospec generate -c config.yaml --rows 1000
 
 # Set counts independently
-lydite generate -c config.yaml --rows "sales:5000,users:1000"
+heldtospec generate -c config.yaml --rows "sales:5000,users:1000"
 
 # Reproducible preview without writing files
-lydite generate -c config.yaml --rows 100 --seed 42 --preview
+heldtospec generate -c config.yaml --rows 100 --seed 42 --preview
 
 # Write CSV instead of the default Parquet
-lydite generate -c config.yaml --rows 1000 --format csv -o generated_data
+heldtospec generate -c config.yaml --rows 1000 --format csv -o generated_data
 ```
 
 | Option | Meaning |
@@ -89,8 +89,8 @@ requested unique set is smaller than the requested row count.
 For precise control, build a `GenerationPlan` directly:
 
 ```python
-from lydite.generate.generators import DataGenerator
-from lydite.generate.models import (
+from heldtospec.generate.generators import DataGenerator
+from heldtospec.generate.models import (
     ColumnSpec,
     DataType,
     DistributionType,

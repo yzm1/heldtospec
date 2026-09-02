@@ -1,4 +1,4 @@
-"""Simple Prefect flow with Lydite validation.
+"""Simple Prefect flow with HeldToSpec validation.
 
 This flow demonstrates a basic ETL pipeline with data quality validation:
     extract → transform → validate → load
@@ -9,8 +9,8 @@ the load task will not execute.
 
 from prefect import flow, get_run_logger, task
 
-# Import Lydite
-from lydite import validate
+# Import HeldToSpec
+from heldtospec import validate
 
 
 @task(name="extract_data", retries=2)
@@ -40,13 +40,13 @@ def transform_data(extract_result: dict) -> dict:
 
 @task(name="validate_data")
 def validate_data(config_path: str, transform_result: dict) -> dict:
-    """Run Lydite validation on transformed data.
+    """Run HeldToSpec validation on transformed data.
 
     This task acts as a quality gate. If validation fails, it will
     raise an exception, preventing downstream tasks from running.
 
     Args:
-        config_path: Path to Lydite validation config
+        config_path: Path to HeldToSpec validation config
         transform_result: Result from transform task
 
     Returns:
@@ -56,7 +56,7 @@ def validate_data(config_path: str, transform_result: dict) -> dict:
         ValueError: If validation fails
     """
     logger = get_run_logger()
-    logger.info(f"Running Lydite validation with config: {config_path}")
+    logger.info(f"Running HeldToSpec validation with config: {config_path}")
 
     # Run validation
     result = validate(config_path)
@@ -119,7 +119,7 @@ def etl_with_validation(
 
     Args:
         source_path: Path to source data
-        config_path: Path to Lydite validation config
+        config_path: Path to HeldToSpec validation config
     """
     logger = get_run_logger()
     logger.info("Starting ETL pipeline with validation")

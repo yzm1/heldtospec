@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import polars as pl
 
-from lydite.log import logger
-from lydite.metric_result import MetricResult
-from lydite.registry import register
+from heldtospec.log import logger
+from heldtospec.metric_result import MetricResult
+from heldtospec.registry import register
 
 
 @register

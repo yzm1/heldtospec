@@ -1,10 +1,10 @@
 # Configuration API Reference
 
-Configuration models and loaders for Lydite YAML files.
+Configuration models and loaders for HeldToSpec YAML files.
 
 ## Configuration Models
 
-::: lydite.config.models
+::: heldtospec.config.models
     options:
       show_source: false
       members:
@@ -23,7 +23,7 @@ Configuration models and loaders for Lydite YAML files.
 
 ## Loaders
 
-::: lydite.config.loader
+::: heldtospec.config.loader
     options:
       show_source: false
       members:
@@ -32,7 +32,7 @@ Configuration models and loaders for Lydite YAML files.
 
 ## Utilities
 
-::: lydite.config.utils
+::: heldtospec.config.utils
     options:
       show_source: false
 

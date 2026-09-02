@@ -1,16 +1,16 @@
 # Built-in Metrics Reference
 
-This document is a reference for the metrics built into Lydite itself,
+This document is a reference for the metrics built into HeldToSpec itself,
 organised by category. It does **not** cover the optional packages under
 `packages/`, which register metrics of their own once installed:
 
 | Package | Metrics it adds |
 |---|---|
-| `lydite-ml` | `linreg_r2` |
-| `lydite-llm` | `reasoning_consistency_heuristic`, `reasoning_quality_assessment_llm` |
+| `heldtospec-ml` | `linreg_r2` |
+| `heldtospec-llm` | `reasoning_consistency_heuristic`, `reasoning_quality_assessment_llm` |
 
 Those are documented in each package's own README and in
-[Features](FEATURES.md). `lydite plugins list` shows everything registered in
+[Features](FEATURES.md). `heldtospec plugins list` shows everything registered in
 your environment, which is the answer that accounts for both.
 
 ## Table of Contents
@@ -29,7 +29,7 @@ your environment, which is the answer that accounts for both.
 
 ## Overview
 
-Lydite includes 83 registered core metric names across several categories. One
+HeldToSpec includes 83 registered core metric names across several categories. One
 of those names, `ResearchSourceUrlValidity`, is a compatibility alias for the
 snake-case spelling.
 
@@ -55,7 +55,7 @@ Every metric has an input shape used during planning and dispatch:
 - **Predictor/target:** `pearson_r` receives the pair emitted by the
   `correlation` scope.
 
-`lydite --list-metrics` reports the input shape for installed core and plugin
+`heldtospec --list-metrics` reports the input shape for installed core and plugin
 metrics. Null and empty-input semantics are metric-specific; consult the
 individual metric description before choosing a threshold.
 
@@ -289,5 +289,5 @@ Metrics for specialized or LLM-based analysis.
 
 ---
 
-For implementation details, refer to `src/lydite/metrics/` and the optional
+For implementation details, refer to `src/heldtospec/metrics/` and the optional
 packages under `packages/`.

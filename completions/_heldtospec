@@ -1,13 +1,13 @@
-#compdef lydite
+#compdef heldtospec
 
-_lydite() {
+_heldtospec() {
     local -a commands
     commands=(
         'contract:Manage data contracts'
-        'create-plugin:Create a new Lydite plugin project from template'
+        'create-plugin:Create a new HeldToSpec plugin project from template'
         'diff:Compare two datasets'
         'doctor:Diagnose environment and configuration issues.'
-        'export-dbt:Export Lydite config to dbt schema.yml format'
+        'export-dbt:Export HeldToSpec config to dbt schema.yml format'
         'generate:Generate synthetic test data'
         'infer:Infer schema and generate config from data'
         'init:Interactive config scaffolding - create a new validation config'
@@ -36,7 +36,7 @@ _lydite() {
 
     case $state in
         command)
-            _describe -t commands 'lydite commands' commands
+            _describe -t commands 'heldtospec commands' commands
             _describe -t options 'global options' options
             ;;
         args)
@@ -64,4 +64,4 @@ _lydite() {
     esac
 }
 
-_lydite "$@"
+_heldtospec "$@"

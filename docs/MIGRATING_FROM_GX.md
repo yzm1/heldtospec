@@ -1,7 +1,7 @@
 # Migrating from Great Expectations
 
-Lydite can convert a Great Expectations (GX) expectation-suite JSON file into
-a valid Lydite YAML configuration. The converter reports unsupported
+HeldToSpec can convert a Great Expectations (GX) expectation-suite JSON file into
+a valid HeldToSpec YAML configuration. The converter reports unsupported
 expectations instead of silently treating them as migrated.
 
 ## Convert a Suite
@@ -9,13 +9,13 @@ expectations instead of silently treating them as migrated.
 Preview the generated configuration without writing a file:
 
 ```bash
-lydite migrate gx suite.json --preview
+heldtospec migrate gx suite.json --preview
 ```
 
 Write the result to disk:
 
 ```bash
-lydite migrate gx suite.json -o config.yaml
+heldtospec migrate gx suite.json -o config.yaml
 ```
 
 The command prints the supported and unsupported expectation counts. It exits
@@ -26,7 +26,7 @@ omitted outside preview mode.
 
 The current converter maps these GX expectation types:
 
-| Great Expectations | Lydite metric |
+| Great Expectations | HeldToSpec metric |
 |--------------------|---------------|
 | `expect_column_values_to_not_be_null` | `column_null_percentage` |
 | `expect_column_values_to_be_null` | `column_null_percentage` |
@@ -100,13 +100,13 @@ analysis_tasks:
 Replace `REPLACE_WITH_DATA_PATH` before running the config:
 
 ```bash
-lydite -c config.yaml --validate-config
-lydite -c config.yaml
+heldtospec -c config.yaml --validate-config
+heldtospec -c config.yaml
 ```
 
 ## Threshold Conversion
 
-GX's `mostly` value is a fraction, while Lydite's percentage metrics return a
+GX's `mostly` value is a fraction, while HeldToSpec's percentage metrics return a
 number from 0 to 100. The converter performs the required scaling and direction
 change. For example:
 
@@ -158,7 +158,7 @@ validate:
 1. Replace the placeholder data path.
 2. Review the unsupported-expectation list printed by the converter.
 3. Confirm `mostly`-derived thresholds match your intended tolerance.
-4. Run `lydite -c config.yaml --validate-config` for schema and registry checks.
+4. Run `heldtospec -c config.yaml --validate-config` for schema and registry checks.
 5. Run the migrated config against representative data and compare the results
    with the original GX suite before switching production workflows.
 

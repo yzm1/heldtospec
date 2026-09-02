@@ -1,12 +1,12 @@
 # Governance
 
-Lydite is a maintainer-led open-source project. Its governance is intentionally
+HeldToSpec is a maintainer-led open-source project. Its governance is intentionally
 lightweight while the maintainer group is small and may evolve as the community
 grows.
 
 ## Roles
 
-- **Users** run Lydite and provide feedback.
+- **Users** run HeldToSpec and provide feedback.
 - **Contributors** improve code, tests, documentation, examples, or community
   support through reviewed contributions.
 - **Maintainers** review and merge changes, manage releases and security
@@ -14,7 +14,7 @@ grows.
 
 The current maintainer is [Yali Zak-Malkin (@yzm1)](https://github.com/yzm1).
 New maintainers may be invited after sustained, constructive contributions and
-a demonstrated understanding of Lydite's compatibility, quality, and community
+a demonstrated understanding of HeldToSpec's compatibility, quality, and community
 expectations.
 
 ## Decisions
@@ -45,7 +45,7 @@ project remain sustainable and accountable.
 ## Continuity and roadmap
 
 Only the current maintainer has repository and release authority today. Before
-Lydite becomes a critical dependency for others, the project should nominate a
+HeldToSpec becomes a critical dependency for others, the project should nominate a
 backup maintainer and test account-recovery and release-access procedures. If
 the maintainer becomes unavailable before then, users retain the Apache-2.0
 right to continue the project in a fork, but no contributor should imply they

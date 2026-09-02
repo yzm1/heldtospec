@@ -2,12 +2,12 @@
 
 This guide describes the repository layout and the normal implementation
 workflow. The root
-[contributor guide](https://github.com/yzm1/lydite/blob/main/CONTRIBUTING.md)
+[contributor guide](https://github.com/yzm1/heldtospec/blob/main/CONTRIBUTING.md)
 is the source of truth for setup and required checks.
 
 ## Setup
 
-Lydite supports Python 3.10 through 3.14; Python 3.12 is the default for local
+HeldToSpec supports Python 3.10 through 3.14; Python 3.12 is the default for local
 tooling jobs.
 
 ```bash
@@ -24,7 +24,7 @@ python -m pip install -e ".[dev]"
 python -m pytest tests/ -W error
 python -m pytest tests/unit/test_config.py
 python -m pytest -k "test_metric"
-python -m pytest tests/ -W error --cov=src/lydite --cov-branch --cov-report=term-missing
+python -m pytest tests/ -W error --cov=src/heldtospec --cov-branch --cov-report=term-missing
 
 # Static checks
 python -m ruff check .
@@ -44,8 +44,8 @@ The Makefile provides equivalent convenience targets: `make install-dev`,
 ## Repository structure
 
 ```text
-lydite/
-├── src/lydite/             # Core distribution
+heldtospec/
+├── src/heldtospec/             # Core distribution
 │   ├── cli/                # Root parser and subcommands
 │   ├── config/             # Strict Pydantic configuration model
 │   ├── ingest/             # File/database loaders and source plugins
@@ -69,8 +69,8 @@ resolve config → validate → build execution plan → execute
                → ValidationResult → outputs/history/hooks
 ```
 
-`lydite.ValidationResult` is the public runtime boundary.
-`lydite.validation.ConfigValidationReport` is the distinct internal
+`heldtospec.ValidationResult` is the public runtime boundary.
+`heldtospec.validation.ConfigValidationReport` is the distinct internal
 configuration-diagnostic report and must not be exposed by the CLI, library
 API, or output plugins. See
 the [quality standard](QUALITY_STANDARD.md) and
@@ -98,7 +98,7 @@ Threshold pass/fail state is computed by the evaluator, not by the metric.
 ```python
 import polars as pl
 
-from lydite import MetricResult, register
+from heldtospec import MetricResult, register
 
 
 @register(description="Count rows in the current slice", input_mode="slice")
@@ -107,9 +107,9 @@ def custom_row_count(frame: pl.LazyFrame) -> MetricResult:
     return MetricResult(value=count)
 ```
 
-Add built-in metrics under `src/lydite/metrics/`, tests under `tests/metrics/`
+Add built-in metrics under `src/heldtospec/metrics/`, tests under `tests/metrics/`
 or `tests/unit/metrics/`, and the registry-backed inventory in
-[`METRICS.md`](METRICS.md). External bundles use the `lydite.metrics` entry
+[`METRICS.md`](METRICS.md). External bundles use the `heldtospec.metrics` entry
 point; see [Custom Metrics](CUSTOM_METRICS.md).
 
 ## Scopes
@@ -128,8 +128,8 @@ canonical configuration names are:
 - `windowed`
 
 Legacy aliases remain accepted for compatibility but should not appear in new
-examples. Scope implementations live under `src/lydite/scopes/strategies/`;
-external scopes use the `lydite.scopes` entry point. See
+examples. Scope implementations live under `src/heldtospec/scopes/strategies/`;
+external scopes use the `heldtospec.scopes` entry point. See
 [Custom Scopes](CUSTOM_SCOPES.md).
 
 ## Running the CLI
@@ -137,13 +137,13 @@ external scopes use the `lydite.scopes` entry point. See
 Pipeline execution is the root command; there is no `run` subcommand.
 
 ```bash
-python -m lydite -c examples/ex_basic.yaml
-python -m lydite -v -c examples/ex_basic.yaml
-python -m lydite -vvv -c examples/ex_basic.yaml
-python -m lydite -c examples/ex_basic.yaml --validate-config
+python -m heldtospec -c examples/ex_basic.yaml
+python -m heldtospec -v -c examples/ex_basic.yaml
+python -m heldtospec -vvv -c examples/ex_basic.yaml
+python -m heldtospec -c examples/ex_basic.yaml --validate-config
 ```
 
-Use `python -m lydite --help` and `python -m lydite <subcommand> --help` for
+Use `python -m heldtospec --help` and `python -m heldtospec <subcommand> --help` for
 the live parser reference.
 
 ## Test placement

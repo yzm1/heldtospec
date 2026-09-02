@@ -1,12 +1,12 @@
 # Plugin System
 
-Lydite discovers extensions through Python package entry points. An installed
+HeldToSpec discovers extensions through Python package entry points. An installed
 package can add file loaders, source handlers, outputs, metric bundles, scopes,
-or pipeline hooks without modifying Lydite itself.
+or pipeline hooks without modifying HeldToSpec itself.
 
-All six groups use the same fail-closed discovery contract. Lydite sorts entry
+All six groups use the same fail-closed discovery contract. HeldToSpec sorts entry
 points deterministically, verifies the installed distribution's versioned
-`lydite` dependency before importing it, rejects duplicate names by default,
+`heldtospec` dependency before importing it, rejects duplicate names by default,
 and raises a typed `PluginCompatibilityError`, `PluginRegistrationError`, or
 `PluginLoadError` for invalid plugins. A broken installed plugin is not
 silently skipped. See [Plugin Compatibility](PLUGIN_API_VERSIONING.md).
@@ -15,22 +15,22 @@ silently skipped. See [Plugin Compatibility](PLUGIN_API_VERSIONING.md).
 
 | Entry-point group | Loaded object | Purpose |
 |---|---|---|
-| `lydite.loaders` | loader function | Read another file extension |
-| `lydite.ingest` | `DataSourcePlugin` class | Handle a `FileSource` or `DatabaseSource` |
-| `lydite.outputs` | `OutputTarget` class | Deliver completed validation results |
-| `lydite.metrics` | importable module | Register metrics on import |
-| `lydite.scopes` | `Scope` class | Define a slicing strategy |
-| `lydite.hooks` | `PipelineHook` class | Observe pipeline lifecycle events |
+| `heldtospec.loaders` | loader function | Read another file extension |
+| `heldtospec.ingest` | `DataSourcePlugin` class | Handle a `FileSource` or `DatabaseSource` |
+| `heldtospec.outputs` | `OutputTarget` class | Deliver completed validation results |
+| `heldtospec.metrics` | importable module | Register metrics on import |
+| `heldtospec.scopes` | `Scope` class | Define a slicing strategy |
+| `heldtospec.hooks` | `PipelineHook` class | Observe pipeline lifecycle events |
 
 Inspect the active environment with:
 
 ```bash
-lydite plugins list
-lydite plugins list --verbose
-lydite plugins list --metrics
-lydite plugins list --loaders
-lydite plugins list --outputs
-lydite plugins entrypoints
+heldtospec plugins list
+heldtospec plugins list --verbose
+heldtospec plugins list --metrics
+heldtospec plugins list --loaders
+heldtospec plugins list --outputs
+heldtospec plugins entrypoints
 ```
 
 ## File loaders
@@ -51,11 +51,11 @@ def read_xyz(
 ```
 
 ```toml
-[project.entry-points."lydite.loaders"]
+[project.entry-points."heldtospec.loaders"]
 ".xyz" = "my_package.loaders:read_xyz"
 ```
 
-A path-only loader is also accepted; Lydite retries without the `columns`
+A path-only loader is also accepted; HeldToSpec retries without the `columns`
 keyword when the loader does not support projection.
 
 ## Data-source handlers
@@ -66,8 +66,8 @@ It is instantiated when entry points are discovered:
 ```python
 import polars as pl
 
-from lydite.config import FileSource
-from lydite.ingest.base import DataSourceDefinition, DataSourcePlugin
+from heldtospec.config import FileSource
+from heldtospec.ingest.base import DataSourceDefinition, DataSourcePlugin
 
 
 class ApiSchemeSource(DataSourcePlugin):
@@ -80,7 +80,7 @@ class ApiSchemeSource(DataSourcePlugin):
 ```
 
 ```toml
-[project.entry-points."lydite.ingest"]
+[project.entry-points."heldtospec.ingest"]
 api_source = "my_package.sources:ApiSchemeSource"
 ```
 
@@ -96,8 +96,8 @@ An output class supplies `write(result, config)`. Its entry-point name is the
 ```python
 from typing import Any
 
-from lydite import ValidationResult
-from lydite.output import OutputTarget
+from heldtospec import ValidationResult
+from heldtospec.output import OutputTarget
 
 
 class ArchiveOutput(OutputTarget):
@@ -106,7 +106,7 @@ class ArchiveOutput(OutputTarget):
 ```
 
 ```toml
-[project.entry-points."lydite.outputs"]
+[project.entry-points."heldtospec.outputs"]
 archive = "my_package.outputs:ArchiveOutput"
 ```
 
@@ -127,7 +127,7 @@ the `@register` decorators:
 ```python
 # my_package/metrics.py
 import polars as pl
-from lydite import register
+from heldtospec import register
 
 
 @register(description="Count rows", input_mode="slice")
@@ -136,7 +136,7 @@ def custom_row_count(df: pl.LazyFrame) -> int:
 ```
 
 ```toml
-[project.entry-points."lydite.metrics"]
+[project.entry-points."heldtospec.metrics"]
 my_metrics = "my_package.metrics"
 ```
 
@@ -149,7 +149,7 @@ A scope entry point resolves to a subclass of `Scope`. The entry-point name is
 the configured scope name:
 
 ```toml
-[project.entry-points."lydite.scopes"]
+[project.entry-points."heldtospec.scopes"]
 geo_region = "my_package.scopes:GeoRegionScope"
 ```
 
@@ -163,7 +163,7 @@ Hook classes inherit `PipelineHook` and override only the lifecycle methods
 they need:
 
 ```python
-from lydite.hooks.base import PipelineHook
+from heldtospec.hooks.base import PipelineHook
 
 
 class AuditHook(PipelineHook):
@@ -171,12 +171,12 @@ class AuditHook(PipelineHook):
         print(f"{task.name}: {error}")
 
     def on_pipeline_end(self, result):
-        # The same lydite.ValidationResult returned to the caller.
+        # The same heldtospec.ValidationResult returned to the caller.
         print(result.status, result.metadata["run_id"])
 ```
 
 ```toml
-[project.entry-points."lydite.hooks"]
+[project.entry-points."heldtospec.hooks"]
 audit = "my_package.hooks:AuditHook"
 ```
 
@@ -190,10 +190,10 @@ interrupts are re-raised only after every hook has received it.
 ## Package layout
 
 ```text
-lydite-my-plugin/
+heldtospec-my-plugin/
 ├── pyproject.toml
 └── src/
-    └── lydite_my_plugin/
+    └── heldtospec_my_plugin/
         ├── __init__.py
         ├── metrics.py
         └── outputs.py
@@ -202,11 +202,11 @@ lydite-my-plugin/
 Generate the repository's working template with:
 
 ```bash
-lydite create-plugin lydite-my-plugin
+heldtospec create-plugin heldtospec-my-plugin
 ```
 
 The generated project includes metric, loader, output, and test examples. Pin
-its Lydite dependency to the version series you test; see
+its HeldToSpec dependency to the version series you test; see
 [Plugin Compatibility](PLUGIN_API_VERSIONING.md).
 
 ## Testing
@@ -216,9 +216,9 @@ repository template demonstrates both metric execution and output payloads.
 Useful checks after installation are:
 
 ```bash
-lydite plugins entrypoints
-lydite plugins list --verbose
-lydite --validate-config -c example.yaml
+heldtospec plugins entrypoints
+heldtospec plugins list --verbose
+heldtospec --validate-config -c example.yaml
 ```
 
 ## Bundled integrations
@@ -226,5 +226,5 @@ lydite --validate-config -c example.yaml
 Core includes the registered file loaders listed in the
 [configuration reference](CONFIG_REFERENCE.md#supported-file-formats) and the
 built-in outputs listed in [Output Plugins](CUSTOM_OUTPUTS.md#built-in-outputs).
-Optional metric distributions in this repository are `lydite-ml`,
-`lydite-stats`, and `lydite-llm`.
+Optional metric distributions in this repository are `heldtospec-ml`,
+`heldtospec-stats`, and `heldtospec-llm`.

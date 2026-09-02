@@ -39,12 +39,12 @@ from typing import Any, Iterator
 import polars as pl
 from pydantic import Field, field_validator
 
-from lydite.capabilities import ScopeCapability
-from lydite.config import AnalysisTask, BaseScopeOptions
-from lydite.errors import ConfigError
-from lydite.log import logger
-from lydite.scopes import register_scope
-from lydite.scopes.strategies.base import Scope
+from heldtospec.capabilities import ScopeCapability
+from heldtospec.config import AnalysisTask, BaseScopeOptions
+from heldtospec.errors import ConfigError
+from heldtospec.log import logger
+from heldtospec.scopes import register_scope
+from heldtospec.scopes.strategies.base import Scope
 
 
 class GeoBoundingBoxOptions(BaseScopeOptions):

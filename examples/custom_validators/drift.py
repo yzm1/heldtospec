@@ -20,7 +20,7 @@ Usage:
             type: relative_change
             params:
               max_change_pct: 10.0
-              baseline_path: .lydite/baselines.json
+              baseline_path: .heldtospec/baselines.json
 
 Installation:
     No additional dependencies required (uses built-in JSON)
@@ -36,8 +36,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from lydite.log import logger
-from lydite.validation.validators import ValidationOutcome, register_validator
+from heldtospec.log import logger
+from heldtospec.validation.validators import ValidationOutcome, register_validator
 
 
 class BaselineStorage:
@@ -132,7 +132,7 @@ class RelativeChangeValidator:
     def __init__(
         self,
         max_change_pct: float,
-        baseline_path: str = ".lydite/baselines.json",
+        baseline_path: str = ".heldtospec/baselines.json",
         comparison_mode: Literal["previous", "baseline", "moving_avg"] = "previous",
         window_size: int = 5,
         record_value: bool = True,
@@ -279,14 +279,14 @@ analysis_tasks:
         type: relative_change
         params:
           max_change_pct: 10.0
-          baseline_path: .lydite/baselines.json
+          baseline_path: .heldtospec/baselines.json
           comparison_mode: previous
 
       column_null_percentage:
         type: relative_change
         params:
           max_change_pct: 5.0
-          baseline_path: .lydite/baselines.json
+          baseline_path: .heldtospec/baselines.json
           comparison_mode: moving_avg
           window_size: 10
     """)
@@ -297,6 +297,6 @@ analysis_tasks:
     print("  2. Import it to register the validator:")
     print("     from custom_validators import drift")
     print("  3. Add validator config to your analysis tasks")
-    print("  4. Run: lydite -c config.yaml")
+    print("  4. Run: heldtospec -c config.yaml")
     print("  5. First run establishes baseline")
     print("  6. Subsequent runs validate against baseline")

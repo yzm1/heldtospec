@@ -1,7 +1,7 @@
 # Example: S3 Parquet with thresholds
 #
 # Run:
-#   lydite -c examples/ex_s3_parquet.yaml
+#   heldtospec -c examples/ex_s3_parquet.yaml
 #
 # Notes:
 # - By default this uses a small local Parquet file generated from repo sample data.

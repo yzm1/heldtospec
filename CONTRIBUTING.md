@@ -1,6 +1,6 @@
-# Contributing to Lydite
+# Contributing to HeldToSpec
 
-Thanks for helping improve Lydite. Changes should preserve the public API,
+Thanks for helping improve HeldToSpec. Changes should preserve the public API,
 configuration schema, CLI behavior, and plugin contracts unless the change is
 an intentional, documented compatibility break.
 
@@ -17,12 +17,12 @@ doubt, open a feature issue before writing a large patch.
 
 ## Development setup
 
-Lydite supports Python 3.10 through 3.14. Create an isolated environment and
+HeldToSpec supports Python 3.10 through 3.14. Create an isolated environment and
 install the full development extra:
 
 ```bash
-git clone https://github.com/yzm1/lydite.git
-cd lydite
+git clone https://github.com/yzm1/heldtospec.git
+cd heldtospec
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
@@ -77,10 +77,10 @@ pre-commit install --hook-type pre-push
 Use the path form, not the module name:
 
 ```bash
-pytest tests/unit/cli/ --cov=src/lydite --cov-branch --cov-report=term
+pytest tests/unit/cli/ --cov=src/heldtospec --cov-branch --cov-report=term
 ```
 
-`--cov=lydite.cli.init` makes coverage import that module during startup, and
+`--cov=heldtospec.cli.init` makes coverage import that module during startup, and
 importing part of the package before pytest's plugins have settled panics
 Polars' Rust logger:
 
@@ -90,7 +90,7 @@ logger initialization
 ```
 
 The failure surfaces at collection of an unrelated test file, so it reads as
-a broken test rather than a bad flag. CI uses `--cov=src/lydite`, which does
+a broken test rather than a bad flag. CI uses `--cov=src/heldtospec`, which does
 not import anything early and does not hit this.
 
 ### Docstring examples
@@ -166,7 +166,7 @@ mutmut results      # what survived
 mutmut show <id>    # the exact edit that went unnoticed
 ```
 
-It is scoped to `src/lydite/redaction.py`, which is small, security-critical,
+It is scoped to `src/heldtospec/redaction.py`, which is small, security-critical,
 and fails silently -- a secret reaching a log looks exactly like one that did
 not. Running it over the whole tree means rerunning the suite once per mutant,
 which is hours; a narrow target with a fast test file is the version that
@@ -204,15 +204,15 @@ complete supported matrix.
 ## Running the CLI from a checkout
 
 ```bash
-python -m lydite --help
-python -m lydite -c examples/ex_basic.yaml
-python -m lydite -c examples/ex_basic.yaml --validate-config
+python -m heldtospec --help
+python -m heldtospec -c examples/ex_basic.yaml
+python -m heldtospec -c examples/ex_basic.yaml --validate-config
 ```
 
 ## Repository layout
 
-- `src/lydite/`: core package, CLI, built-in metrics, scopes, and integrations
-- `packages/`: optional `lydite-ml`, `lydite-llm`, and `lydite-stats` packages
+- `src/heldtospec/`: core package, CLI, built-in metrics, scopes, and integrations
+- `packages/`: optional `heldtospec-ml`, `heldtospec-llm`, and `heldtospec-stats` packages
 - `tests/`: unit, integration, end-to-end, property, and feature tests
 - `examples/`: executable configurations and extension examples
 - `docs/`: published guides, API reference, and architecture decisions
@@ -223,7 +223,7 @@ python -m lydite -c examples/ex_basic.yaml --validate-config
 - Keep a pull request focused on one coherent change.
 - Add regression coverage for behavior changes and bug fixes.
 - Update examples and documentation in the same change as a public interface.
-- Regenerate `docs/lydite-config-schema.json` when `RootConfig` changes; the
+- Regenerate `docs/heldtospec-config-schema.json` when `RootConfig` changes; the
   documentation-accuracy test enforces an exact match.
 - Regenerate the Boundver lock only for an intentional public-boundary change,
   and explain the compatibility impact in the pull request.

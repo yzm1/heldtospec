@@ -8,7 +8,7 @@ Accepted (amended 2026-08-24)
 
 ## Context
 
-Data teams use workflow orchestrators (Airflow, Dagster, Prefect) to schedule and monitor pipelines. Lydite needs to integrate cleanly without:
+Data teams use workflow orchestrators (Airflow, Dagster, Prefect) to schedule and monitor pipelines. HeldToSpec needs to integrate cleanly without:
 1. Coupling core to any specific orchestrator
 2. Requiring users to learn orchestrator internals
 3. Bloating core with optional dependencies
@@ -17,12 +17,12 @@ Data teams use workflow orchestrators (Airflow, Dagster, Prefect) to schedule an
 
 ### Principle: Python API is the Integration Point
 
-Lydite core provides a clean programmatic entry point:
+HeldToSpec core provides a clean programmatic entry point:
 
 ```python
 from pathlib import Path
 
-from lydite import RootConfig, validate
+from heldtospec import RootConfig, validate
 
 
 result = validate(Path("config.yaml"))
@@ -33,7 +33,7 @@ result = validate(config)
 
 `validate()` accepts a path string, `Path`, or validated `RootConfig`, and
 returns one `ValidationResult`. A raw mapping must first be validated with
-`RootConfig.model_validate()`. Runtime policy is configured in the Lydite
+`RootConfig.model_validate()`. Runtime policy is configured in the HeldToSpec
 configuration or by the orchestrator; `validate()` has no `fail_fast`
 argument.
 
@@ -41,16 +41,16 @@ All orchestrator integrations call this API from a native Python task.
 
 ### No Orchestrator-specific Packages
 
-The original proposal called for separate `lydite-airflow`, `lydite-dagster`,
-and `lydite-prefect` distributions. That package split was not adopted. It
+The original proposal called for separate `heldtospec-airflow`, `heldtospec-dagster`,
+and `heldtospec-prefect` distributions. That package split was not adopted. It
 would duplicate a small Python wrapper three times and create release and
 compatibility obligations without adding a capability unavailable through
 the public API.
 
 The supported integration is therefore:
 
-1. Install Lydite and the required source extras in the worker environment.
-2. Call `lydite.validate(...)` inside the orchestrator's native Python task.
+1. Install HeldToSpec and the required source extras in the worker environment.
+2. Call `heldtospec.validate(...)` inside the orchestrator's native Python task.
 3. Fail or branch on `result.passed`, and persist only the result details the
    workflow needs.
 
@@ -64,14 +64,14 @@ Operators are **not** user-extensible because:
 ### Example
 
 ```python
-import lydite
+import heldtospec
 
 
 def quality_gate() -> dict[str, int | bool]:
-    result = lydite.validate("config/orders.yaml")
+    result = heldtospec.validate("config/orders.yaml")
     if not result.passed:
         raise ValueError(
-            f"Lydite failed with exit code {result.exit_code} and "
+            f"HeldToSpec failed with exit code {result.exit_code} and "
             f"{len(result.violations)} violation(s)"
         )
     return {
@@ -94,7 +94,7 @@ maintained in [Orchestrator Integration](../ORCHESTRATORS.md).
 
 ### Negative
 - Users write a small native task wrapper
-- Lydite cannot provide one cross-orchestrator operator configuration
+- HeldToSpec cannot provide one cross-orchestrator operator configuration
 
 ### Mitigations
 - Maintain copyable examples for Airflow, Dagster, and Prefect

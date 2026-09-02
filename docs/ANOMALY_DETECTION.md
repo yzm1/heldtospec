@@ -1,17 +1,17 @@
 # Anomaly Detection
 
-`lydite watch` learns per-metric baseline files from prior JSON results and
+`heldtospec watch` learns per-metric baseline files from prior JSON results and
 checks a new pipeline run with z-score, IQR, or MAD detection.
 
 ## 1. Collect JSON results
 
-Each input file must contain the JSON list emitted by Lydite. Collect several
+Each input file must contain the JSON list emitted by HeldToSpec. Collect several
 runs in one directory:
 
 ```bash
 mkdir -p history
-lydite -c config.yaml --format json --out history/run-01.json
-lydite -c config.yaml --format json --out history/run-02.json
+heldtospec -c config.yaml --format json --out history/run-01.json
+heldtospec -c config.yaml --format json --out history/run-02.json
 ```
 
 Only records with `dataset`, `task_name`, `metric`, and a numeric `value` can
@@ -20,7 +20,7 @@ form a baseline.
 ## 2. Learn baselines
 
 ```bash
-lydite watch learn --history-dir history --min-samples 2
+heldtospec watch learn --history-dir history --min-samples 2
 ```
 
 `--min-samples` here is the minimum for *learning* a baseline. Detection has
@@ -31,8 +31,8 @@ default therefore checks nothing -- record at least ten runs, or lower
 `min_samples` in the task's `anomaly_detection` settings to match the history
 you have.
 
-Lydite aggregates matching metric identities, calculates their descriptive
-statistics, and writes baseline JSON under `.lydite/baselines/`. Use a larger
+HeldToSpec aggregates matching metric identities, calculates their descriptive
+statistics, and writes baseline JSON under `.heldtospec/baselines/`. Use a larger
 sample history for meaningful production thresholds. The command
 fails if the directory is missing, contains no JSON files, or yields no metric
 with enough usable samples.
@@ -40,13 +40,13 @@ with enough usable samples.
 Inspect the learned identities and statistics with:
 
 ```bash
-lydite watch status
+heldtospec watch status
 ```
 
 ## 3. Detect anomalies
 
 ```bash
-lydite watch run -c config.yaml --algorithm zscore --sensitivity medium
+heldtospec watch run -c config.yaml --algorithm zscore --sensitivity medium
 ```
 
 The supported algorithms are `zscore`, `iqr`, and `mad`; sensitivity is

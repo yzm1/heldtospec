@@ -1,14 +1,14 @@
 # Schema Inference
 
-`lydite infer` examines one local dataset and writes a runnable validation
+`heldtospec infer` examines one local dataset and writes a runnable validation
 configuration based on the values it observes.
 
 ```bash
 # Print YAML to stdout
-lydite infer data/orders.parquet
+heldtospec infer data/orders.parquet
 
 # Write it to a file
-lydite infer data/orders.parquet -o orders-validation.yaml
+heldtospec infer data/orders.parquet -o orders-validation.yaml
 ```
 
 The generated file already contains the input path. Review it before using it
@@ -18,7 +18,7 @@ full range of values the domain permits.
 ## Strictness
 
 ```bash
-lydite infer data/orders.parquet --strictness strict -o strict.yaml
+heldtospec infer data/orders.parquet --strictness strict -o strict.yaml
 ```
 
 | Mode | Completeness for an observed non-null column | Numeric/string range | Candidate uniqueness |
@@ -71,19 +71,19 @@ Two ways to cover it:
     row_count: {min: 1000}
   ```
 
-- Or learn it from history with [`lydite watch`](ANOMALY_DETECTION.md), which
+- Or learn it from history with [`heldtospec watch`](ANOMALY_DETECTION.md), which
   is built for exactly the question a single sample cannot answer: it records
   what past runs actually produced and flags departures from that.
 
 ## Validate and run the result
 
 ```bash
-lydite -c orders-validation.yaml --validate-config
-lydite -c orders-validation.yaml
+heldtospec -c orders-validation.yaml --validate-config
+heldtospec -c orders-validation.yaml
 ```
 
-Inference reads through Lydite's local loader registry. Run
-`lydite plugins list --loaders` to see formats available with the installed
+Inference reads through HeldToSpec's local loader registry. Run
+`heldtospec plugins list --loaders` to see formats available with the installed
 extras.
 
 ## Data contracts
@@ -91,7 +91,7 @@ extras.
 To generate the separate contract format instead of a validation config, use:
 
 ```bash
-lydite contract init data/orders.parquet \
+heldtospec contract init data/orders.parquet \
   --name orders \
   -o orders-contract.yaml
 ```

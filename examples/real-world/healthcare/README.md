@@ -1,6 +1,6 @@
 # Healthcare Patient Records Example
 
-This example demonstrates Lydite's data quality validation for healthcare patient records,
+This example demonstrates HeldToSpec's data quality validation for healthcare patient records,
 with focus on **PII detection/validation**, **date consistency**, and **regulatory compliance patterns**.
 
 ## Scenario
@@ -43,13 +43,13 @@ From the repository root:
 
 ```bash
 # Run all validations
-lydite -c examples/real-world/healthcare/config.yaml
+heldtospec -c examples/real-world/healthcare/config.yaml
 
 # Get JSON output for integration
-lydite -c examples/real-world/healthcare/config.yaml --format json
+heldtospec -c examples/real-world/healthcare/config.yaml --format json
 
 # Profile the data first
-lydite profile examples/real-world/healthcare/patients.csv
+heldtospec profile examples/real-world/healthcare/patients.csv
 ```
 
 ## Validation Checks

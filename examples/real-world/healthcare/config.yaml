@@ -9,7 +9,7 @@
 # - Referential integrity patterns (diagnosis codes, departments)
 #
 # Run (from repo root):
-#   lydite -c examples/real-world/healthcare/config.yaml
+#   heldtospec -c examples/real-world/healthcare/config.yaml
 #
 # The sample data intentionally contains quality issues:
 # - P004: Missing SSN (null)

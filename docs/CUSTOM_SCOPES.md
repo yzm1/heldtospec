@@ -5,7 +5,7 @@ of `Scope` registered under the name used by `validate[].scope`.
 
 Built-in names are `table`, `each_column`, `each_row`, `per_group`, `sampled`,
 `partitioned`, `windowed`, `column_range`, and `correlation`. Third-party names
-are loaded from the `lydite.scopes` entry-point group.
+are loaded from the `heldtospec.scopes` entry-point group.
 
 ## Implement a scope
 
@@ -18,10 +18,10 @@ from typing import Any, Iterator
 import polars as pl
 from pydantic import Field
 
-from lydite import ScopeCapability, register_scope
-from lydite.config import AnalysisTask, BaseScopeOptions
-from lydite.errors import ConfigError, ScopeError
-from lydite.scopes import Scope
+from heldtospec import ScopeCapability, register_scope
+from heldtospec.config import AnalysisTask, BaseScopeOptions
+from heldtospec.errors import ConfigError, ScopeError
+from heldtospec.scopes import Scope
 
 
 class GeoBoundingBoxOptions(BaseScopeOptions):
@@ -92,7 +92,7 @@ repeated in the class body.
 
 ## Use it in YAML
 
-Import the module before calling `lydite.validate`, or install it through an
+Import the module before calling `heldtospec.validate`, or install it through an
 entry point. Then use the registered name normally:
 
 ```yaml
@@ -119,11 +119,11 @@ validate:
 ## Package entry point
 
 ```toml
-[project.entry-points."lydite.scopes"]
+[project.entry-points."heldtospec.scopes"]
 geo_bounding_box = "my_package.scopes:GeoBoundingBoxScope"
 ```
 
-During discovery Lydite loads the class, verifies that it subclasses `Scope`,
+During discovery HeldToSpec loads the class, verifies that it subclasses `Scope`,
 and registers it under the entry-point name.
 
 ## Required class members
@@ -156,7 +156,7 @@ Use members of `ScopeCapability` only:
 | `ACCEPTS_DATASOURCE_ORDERING` | Ordering is supported |
 | `ACCEPTS_COLUMN_RANGE_SLICING` | A horizontal column range is supported |
 
-Lydite compares a metric's required capabilities with this set before running
+HeldToSpec compares a metric's required capabilities with this set before running
 the task. The same set selects the evaluator for a third-party scope, in this
 order:
 
@@ -173,7 +173,7 @@ behavior remains stable even if their capability sets evolve.
 
 Metric input mode is independent of scope capability. Custom metrics default to
 `column`; use `@register(input_mode="slice")` for a complete-frame metric or
-`@register(input_mode="predictor_target")` for correlation input. Lydite
+`@register(input_mode="predictor_target")` for correlation input. HeldToSpec
 rejects a scope that cannot supply the declared shape.
 
 ## Test the scope
@@ -181,8 +181,8 @@ rejects a scope that cannot supply the declared shape.
 ```python
 import polars as pl
 
-from lydite.config import AnalysisTask
-from lydite.scopes import get_scope
+from heldtospec.config import AnalysisTask
+from heldtospec.scopes import get_scope
 
 
 def test_geo_scope():

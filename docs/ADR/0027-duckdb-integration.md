@@ -7,19 +7,19 @@
 
 ## Context
 
-DuckDB is an embedded OLAP database used for local analytics. Lydite already
+DuckDB is an embedded OLAP database used for local analytics. HeldToSpec already
 uses Polars as its evaluation engine, but users also need to validate tables or
 queries stored in DuckDB database files without exporting them first.
 
-DuckDB belongs at Lydite's data-source boundary. It does not replace Polars as
-the metric engine and Lydite does not expose a second, general-purpose query
+DuckDB belongs at HeldToSpec's data-source boundary. It does not replace Polars as
+the metric engine and HeldToSpec does not expose a second, general-purpose query
 planner.
 
 ## Decision
 
 Support local `.duckdb` and `.db` database files through the normal
 `FileSource` shape. DuckDB remains an optional dependency installed with
-`lydite[duckdb]`.
+`heldtospec[duckdb]`.
 
 ```yaml
 sources:
@@ -41,12 +41,12 @@ sources:
         query: SELECT * FROM sales WHERE region = 'US'
 ```
 
-If neither is provided, Lydite reads the first table returned by DuckDB. A
+If neither is provided, HeldToSpec reads the first table returned by DuckDB. A
 configuration that supplies both is rejected by the loader.
 
 ### File Extension Disambiguation
 
-Both SQLite and DuckDB commonly use `.db`. Lydite reads the first 16 bytes and
+Both SQLite and DuckDB commonly use `.db`. HeldToSpec reads the first 16 bytes and
 uses the database header to select the correct source plugin:
 
 - SQLite begins with `SQLite format 3`.
@@ -59,10 +59,10 @@ current `FileSource` schema.
 
 ### Loader Contract
 
-`src/lydite/ingest/duckdb.py`:
+`src/heldtospec/ingest/duckdb.py`:
 
 1. verifies that the local file exists;
-2. imports DuckDB and reports the `lydite[duckdb]` installation instruction
+2. imports DuckDB and reports the `heldtospec[duckdb]` installation instruction
    when it is unavailable;
 3. validates that `table` and `query` are mutually exclusive;
 4. opens the database read-only;
@@ -78,7 +78,7 @@ escape hatch for quoted identifiers and complex SQL.
 ### Positive
 
 - DuckDB data can be validated without an intermediate export.
-- SQL projection and filtering happen before Lydite evaluates metrics.
+- SQL projection and filtering happen before HeldToSpec evaluates metrics.
 - The dependency is paid only by users who install the DuckDB extra.
 - `.db` files behave consistently for both SQLite and DuckDB callers.
 
@@ -97,7 +97,7 @@ connection and Polars conversion path for local DuckDB files.
 
 ### Replace Polars with DuckDB
 
-Rejected. DuckDB is a source adapter; Polars remains Lydite's evaluation
+Rejected. DuckDB is a source adapter; Polars remains HeldToSpec's evaluation
 engine.
 
 ### Add a `duckdb_query` Source Type

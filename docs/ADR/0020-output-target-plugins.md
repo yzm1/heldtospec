@@ -8,7 +8,7 @@ Accepted (implementation aligned 2026-08-24)
 
 ## Context
 
-Lydite currently supports hardcoded output formats: JSON, CSV, Parquet, stdout. Users need to send results to:
+HeldToSpec currently supports hardcoded output formats: JSON, CSV, Parquet, stdout. Users need to send results to:
 - Observability platforms (Datadog, Grafana, Prometheus)
 - Alerting systems (PagerDuty, Slack, email)
 - Data warehouses (BigQuery, Snowflake)
@@ -25,7 +25,7 @@ Implement extensible output targets using the plugin architecture (ADR-0015).
 ```python
 from typing import Any, Protocol
 
-from lydite import ValidationResult
+from heldtospec import ValidationResult
 
 
 class OutputTarget(Protocol):
@@ -42,8 +42,8 @@ output classes do not need a `name` property.
 ```python
 from typing import Any
 
-from lydite import ValidationResult
-from lydite.output import OutputTarget, register_output
+from heldtospec import ValidationResult
+from heldtospec.output import OutputTarget, register_output
 
 
 @register_output("datadog")
@@ -54,7 +54,7 @@ class DatadogOutput(OutputTarget):
         # Push metrics to Datadog
 ```
 
-Installable plugins expose the class through the `lydite.outputs` entry-point
+Installable plugins expose the class through the `heldtospec.outputs` entry-point
 group. Import-time decorator registration remains useful for in-process
 extensions.
 
@@ -74,7 +74,7 @@ outputs:
     api_key: ${DATADOG_API_KEY}
     tags:
       - env:prod
-      - service:lydite
+      - service:heldtospec
   
   - type: slack
     webhook_url: ${SLACK_WEBHOOK}
@@ -108,11 +108,11 @@ outputs:
 
 | Type | Package | Description |
 |------|---------|-------------|
-| `datadog` | lydite-datadog | Datadog metrics/events |
+| `datadog` | heldtospec-datadog | Datadog metrics/events |
 | `slack` | core | Slack notifications |
-| `pagerduty` | lydite-pagerduty | PagerDuty alerts |
+| `pagerduty` | heldtospec-pagerduty | PagerDuty alerts |
 | `webhook` | core | Generic HTTP POST |
-| `bigquery` | lydite-bigquery | BigQuery table append |
+| `bigquery` | heldtospec-bigquery | BigQuery table append |
 
 ## Consequences
 

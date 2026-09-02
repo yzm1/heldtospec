@@ -1,13 +1,13 @@
 # Example configuration using custom output plugins
 #
-# The custom outputs below live in examples/custom_outputs/, not in Lydite, so
+# The custom outputs below live in examples/custom_outputs/, not in HeldToSpec, so
 # they exist only once those modules are imported. A real project would ship
-# them as a package declaring `lydite.outputs` entry points; here a script
+# them as a package declaring `heldtospec.outputs` entry points; here a script
 # imports them and then runs this config:
 #
 #   python examples/custom_outputs/run_example.py
 #
-# Running `lydite -c` on this file directly rejects `example_webhook` as an
+# Running `heldtospec -c` on this file directly rejects `example_webhook` as an
 # unknown output type, which is correct: nothing has registered it.
 
 version: "0.2"
@@ -27,7 +27,7 @@ validate:
       - column_null_percentage
 
 outputs:
-  # Built into Lydite.
+  # Built into HeldToSpec.
   - type: stdout
 
   # Defined in examples/custom_outputs/webhook.py, registered only when

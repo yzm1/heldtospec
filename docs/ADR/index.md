@@ -1,6 +1,6 @@
 # Architecture Decision Records (ADRs)
 
-This directory contains Architecture Decision Records documenting significant technical decisions made during Lydite's development.
+This directory contains Architecture Decision Records documenting significant technical decisions made during HeldToSpec's development.
 
 ## What are ADRs?
 
@@ -88,4 +88,4 @@ What becomes easier or more difficult?
 
 ## See Also
 
-- [Development Guide](../DEVELOPMENT.md) - Contributing to Lydite
+- [Development Guide](../DEVELOPMENT.md) - Contributing to HeldToSpec

@@ -9,7 +9,7 @@
 # - Fraud flag rate monitoring
 #
 # Run (from repo root):
-#   lydite -c examples/real-world/finance/config.yaml
+#   heldtospec -c examples/real-world/finance/config.yaml
 #
 # The sample data intentionally contains quality issues:
 # - TXN012: Negative amount (-50.00) for a refund (may be data model issue)

@@ -1,4 +1,4 @@
-# Releasing Lydite
+# Releasing HeldToSpec
 
 A release is built once, verified as an installed artifact, and published only
 after the exact candidate has passed the repository gates. Never rebuild a
@@ -47,6 +47,6 @@ Run the workflow from that tag with `publish_target=pypi`; the protected `pypi`
 environment is the final human approval boundary.
 
 After publication, verify the index version, install from PyPI into a new
-environment, run `lydite --version` and `lydite doctor`, and create GitHub
+environment, run `heldtospec --version` and `heldtospec doctor`, and create GitHub
 release notes linked to the verified tag and checksums. Never move or replace a
 published tag; prepare a new patch release instead.

@@ -1,12 +1,12 @@
 # Evaluator Internals
 
 The evaluator applies registered metrics to the slices produced by a scope.
-Most callers should use `lydite.validate`; these functions are documented for
+Most callers should use `heldtospec.validate`; these functions are documented for
 scope, metric, and engine contributors.
 
 ## Task evaluation
 
-::: lydite.evaluator
+::: heldtospec.evaluator
     options:
       show_source: false
       members:
@@ -15,7 +15,7 @@ scope, metric, and engine contributors.
 
 ## Threshold evaluation
 
-::: lydite.validation.thresholds
+::: heldtospec.validation.thresholds
     options:
       show_source: false
       members:
@@ -25,7 +25,7 @@ scope, metric, and engine contributors.
 
 ## Pipeline executor
 
-::: lydite.pipeline_executor.PipelineExecutor
+::: heldtospec.pipeline_executor.PipelineExecutor
     options:
       show_source: false
 

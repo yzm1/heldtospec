@@ -6,11 +6,11 @@ result so downstream systems receive the versioned public envelope.
 
 ## Protocol and registry
 
-::: lydite.output.base.OutputTarget
+::: heldtospec.output.base.OutputTarget
     options:
       show_source: false
 
-::: lydite.output.registry
+::: heldtospec.output.registry
     options:
       show_source: false
       members:
@@ -29,8 +29,8 @@ target's options are listed in [Custom Outputs](../CUSTOM_OUTPUTS.md).
 from pathlib import Path
 from typing import Any
 
-from lydite import ValidationResult
-from lydite.output import register_output
+from heldtospec import ValidationResult
+from heldtospec.output import register_output
 
 
 @register_output("example_audit")
@@ -47,7 +47,7 @@ class AuditOutput:
         )
 ```
 
-External packages publish the class through the `lydite.outputs` entry-point
+External packages publish the class through the `heldtospec.outputs` entry-point
 group.
 
 ## See also

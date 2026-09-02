@@ -1,11 +1,11 @@
 # Dataset Diff
 
-`lydite diff` compares two local tabular datasets. It reports schema changes,
+`heldtospec diff` compares two local tabular datasets. It reports schema changes,
 row-count changes, and changed aggregate statistics for columns shared by both
 inputs.
 
 ```bash
-lydite diff old.parquet new.parquet
+heldtospec diff old.parquet new.parquet
 ```
 
 ## Options
@@ -21,7 +21,7 @@ Without `--exit-code`, a successfully completed comparison exits zero even
 when it finds differences. Use the flag for a CI gate:
 
 ```bash
-lydite diff snapshots/orders.parquet output/orders.parquet --exit-code
+heldtospec diff snapshots/orders.parquet output/orders.parquet --exit-code
 ```
 
 ## What is compared
@@ -42,7 +42,7 @@ individual inserted, deleted, or modified records.
 ## JSON result
 
 ```bash
-lydite diff old.csv new.csv --format json
+heldtospec diff old.csv new.csv --format json
 ```
 
 The top-level shape is:
@@ -83,8 +83,8 @@ value to a nonzero value is serialized as the string `"Infinity"` (or
 
 ## Input formats
 
-Diff mode uses Lydite's local file-loader registry rather than maintaining a
-separate format list. Run `lydite plugins list --loaders` to see the formats
+Diff mode uses HeldToSpec's local file-loader registry rather than maintaining a
+separate format list. Run `heldtospec plugins list --loaders` to see the formats
 available in the current installation; some formats require their optional
 dependency extra.
 

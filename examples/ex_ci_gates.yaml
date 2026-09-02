@@ -1,10 +1,10 @@
 # Example: Threshold-based quality gates for CI/CD
 #
 # Run:
-#   lydite -c examples/ex_ci_gates.yaml
+#   heldtospec -c examples/ex_ci_gates.yaml
 #
 # CI usage idea:
-#   lydite -c examples/ex_ci_gates.yaml --format json --out lydite_results.json
+#   heldtospec -c examples/ex_ci_gates.yaml --format json --out heldtospec_results.json
 #   echo "Exit code: $?"   # 3 indicates a threshold violation
 
 sources:

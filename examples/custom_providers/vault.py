@@ -21,7 +21,7 @@ Usage:
     vault kv put secret/API_KEY value="api_key_123"
 
     # 3. Register provider in your code
-    from lydite.config.providers import register_provider
+    from heldtospec.config.providers import register_provider
     from examples.custom_providers.vault import VaultProvider
 
     vault = VaultProvider(
@@ -57,7 +57,7 @@ except ImportError:
     # Allow example to run even without hvac installed
     hvac = None  # type: ignore
 
-from lydite.log import logger
+from heldtospec.log import logger
 
 
 class VaultProvider:
@@ -273,7 +273,7 @@ if __name__ == "__main__":
     print("Usage in Code:")
     print("-" * 60)
     print("""
-from lydite.config.providers import register_provider
+from heldtospec.config.providers import register_provider
 from examples.custom_providers.vault import VaultProvider
 
 # Register Vault provider (higher priority than env vars)

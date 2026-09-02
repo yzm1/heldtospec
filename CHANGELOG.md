@@ -1,13 +1,13 @@
 # Changelog
 
-All notable changes to Lydite will be documented in this file.
+All notable changes to HeldToSpec will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Versioning Strategy
 
-Lydite follows **Semantic Versioning** (SemVer 2.0.0):
+HeldToSpec follows **Semantic Versioning** (SemVer 2.0.0):
 - **0.x.y**: Pre-1.0 development versions; minor versions may contain documented breaking changes
 - **0.3.0**: Current package version under development
 - **MAJOR.x.y**: Incompatible API changes
@@ -39,23 +39,25 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
 
 ### Changed
 
-- **The project was renamed to Lydite.** Every public name changed with it:
+- **The project was renamed during pre-release development: Quivra became
+  Lydite, then HeldToSpec.** Nothing was published under either earlier name,
+  and every public-facing surface now uses the final identity:
 
   | Surface | Before | After |
   |---|---|---|
-  | Python package | `quivra` | `lydite` |
-  | Console script | `quivra` | `lydite` |
-  | Companion packages | `quivra-stats`, `quivra-ml`, `quivra-llm` | `lydite-stats`, `lydite-ml`, `lydite-llm` |
-  | Plugin entry-point groups | `quivra.metrics`, `quivra.loaders`, `quivra.outputs`, `quivra.scopes`, `quivra.hooks`, `quivra.ingest` | the same six under `lydite.` |
-  | Environment variables | `QUIVRA_*` | `LYDITE_*` |
-  | Schema cache | `~/.cache/quivra/schemas` | `~/.cache/lydite/schemas` |
-  | Local state | `.quivra/baselines`, `.quivra/history.db` | `.lydite/...` |
-  | Default config name | `quivra.yaml` | `lydite.yaml` |
+  | Python package | `quivra`, `lydite` | `heldtospec` |
+  | Console script | `quivra`, `lydite` | `heldtospec` |
+  | Companion packages | `quivra-*`, `lydite-*` | `heldtospec-stats`, `heldtospec-ml`, `heldtospec-llm` |
+  | Plugin entry-point groups | the six groups under `quivra.` or `lydite.` | the same six under `heldtospec.` |
+  | Environment variables | `QUIVRA_*`, `LYDITE_*` | `HELDTOSPEC_*` |
+  | Schema cache | `~/.cache/quivra/schemas`, `~/.cache/lydite/schemas` | `~/.cache/heldtospec/schemas` |
+  | Local state | `.quivra/...`, `.lydite/...` | `.heldtospec/...` |
+  | Default config name | `quivra.yaml`, `lydite.yaml` | `heldtospec.yaml` |
 
   No compatibility shim is provided and none is planned: no package was ever
-  published under the old name, so there is nothing installed to keep working.
-  A third-party plugin built against `quivra.*` entry points must re-declare
-  them under `lydite.*` to be discovered.
+  published under the earlier names, so there is nothing installed to keep
+  working. A third-party plugin built against `quivra.*` or `lydite.*` entry
+  points must re-declare them under `heldtospec.*` to be discovered.
 
   Entries below this section were written before the rename and were rewritten
   to the new name along with the rest of the tree. They describe the API as it
@@ -66,7 +68,7 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
 - Core and satellite packages use a shared, version-aware plugin contract with
   deterministic discovery and duplicate-name rejection.
 - Satellite wheels are tested across Python 3.10–3.14, with separate sdist
-  installation checks. `lydite-stats` is retained as a direct-import
+  installation checks. `heldtospec-stats` is retained as a direct-import
   compatibility package while configured statistical metrics remain owned by
   core.
 - Documentation examples, CLI inventories, config schema, metric inventory,
@@ -90,7 +92,7 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
   blamed the data for a mistake in the config; it is a configuration error
   (exit 1) caught before execution.
 - One JSON log formatter instead of two that disagreed on every field name.
-  `LYDITE_LOG_FORMAT=json` emitted `logger`/`function`/`line` with a naive
+  `HELDTOSPEC_LOG_FORMAT=json` emitted `logger`/`function`/`line` with a naive
   local timestamp from the library and `name`/`funcName`/`lineNo` with a UTC
   offset from the CLI, so a log shipper parsing one got nothing from the
   other.
@@ -141,7 +143,7 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
   `200` was parsed as CSV into a frame of zero rows whose column name was the
   HTML — a green run over no data, or a `row_count` violation blaming the data
   for a fetch that never succeeded.
-- The remote pre-flight carries a deadline (`LYDITE_REMOTE_TIMEOUT`, default
+- The remote pre-flight carries a deadline (`HELDTOSPEC_REMOTE_TIMEOUT`, default
   30s) and refuses a server that accepts a connection and then says nothing,
   rather than letting it through to a read that cannot be interrupted.
 - Optional `file_mode` on any output that writes a file, applied before the
@@ -155,7 +157,7 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
 - **Volume Anomaly Metric**: New `volume_anomaly` check for detecting unexpected row count changes with tolerance support.
 - Comprehensive FEATURES.md documentation
 - Updated all example configs with modern terminology
-- `lydite.testing` module for simplified plugin development and testing
+- `heldtospec.testing` module for simplified plugin development and testing
 
 ### Changed
 - **Terminology Standardization**:
@@ -224,8 +226,8 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
 
 ### Breaking Changes
 - **Strategy Names**: Old strategy names (`column_global`, `slice_column_iterative`) are deprecated in favor of scope names (`each_column`, `per_group`). Old names still work but emit warnings.
-- **Import Paths**: `from lydite.view_strategies import ...` is deprecated. Use `from lydite.views.strategies import ...` instead.
-- **Builder Module**: Interactive builder (`lydite --build-config`) temporarily disabled pending refactoring.
+- **Import Paths**: `from heldtospec.view_strategies import ...` is deprecated. Use `from heldtospec.views.strategies import ...` instead.
+- **Builder Module**: Interactive builder (`heldtospec --build-config`) temporarily disabled pending refactoring.
 
 ## [0.1.0] - 2025-06-10
 

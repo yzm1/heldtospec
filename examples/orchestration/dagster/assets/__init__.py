@@ -1,5 +1,5 @@
 """
-Dagster assets for Lydite data quality validation examples.
+Dagster assets for HeldToSpec data quality validation examples.
 """
 
 from .quality_gates import (

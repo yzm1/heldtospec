@@ -1,6 +1,6 @@
 # Custom Data Sources
 
-Lydite supports a plugin system for adding custom data sources. This allows you to ingest data from formats or systems not supported out-of-the-box (e.g., proprietary file formats, APIs, specialized databases).
+HeldToSpec supports a plugin system for adding custom data sources. This allows you to ingest data from formats or systems not supported out-of-the-box (e.g., proprietary file formats, APIs, specialized databases).
 
 ## Overview
 
@@ -13,7 +13,7 @@ from typing import Protocol
 
 import polars as pl
 
-from lydite.ingest import DataSourceDefinition
+from heldtospec.ingest import DataSourceDefinition
 
 
 class DataSourcePlugin(Protocol):
@@ -40,8 +40,8 @@ Suppose you want to load data from a REST API.
 ```python
 import polars as pl
 import requests
-from lydite.ingest import DataSourcePlugin, register_source, DataSourceDefinition
-from lydite.config import FileSource
+from heldtospec.ingest import DataSourcePlugin, register_source, DataSourceDefinition
+from heldtospec.config import FileSource
 
 
 @register_source
@@ -72,11 +72,11 @@ If you are distributing your plugin as a separate Python package, you can use `e
 **pyproject.toml**:
 
 ```toml
-[project.entry-points."lydite.ingest"]
+[project.entry-points."heldtospec.ingest"]
 my_custom_source = "my_package.plugins:MyApiPlugin"
 ```
 
-Lydite will automatically discover and register plugins from the `lydite.ingest` group.
+HeldToSpec will automatically discover and register plugins from the `heldtospec.ingest` group.
 
 ## Configuration
 
@@ -86,7 +86,7 @@ Plugins work with the existing `FileSource` or `DatabaseSource` configuration mo
 
 ## Built-in Plugins
 
-Lydite comes with built-in plugins for:
+HeldToSpec comes with built-in plugins for:
 -   CSV, Parquet, JSON, Arrow, Avro (via `GenericFilePlugin` and `loaders`)
 -   JSON (specialized handling)
 -   YAML, TOML, XML

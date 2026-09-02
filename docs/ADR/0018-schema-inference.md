@@ -14,18 +14,18 @@ rules, and then tune those rules for production.
 
 ## Decision
 
-Provide `lydite infer <path>` for a single local file supported by the normal
+Provide `heldtospec infer <path>` for a single local file supported by the normal
 ingestion registry.
 
 ```bash
 # Print generated YAML to stdout
-lydite infer data.parquet
+heldtospec infer data.parquet
 
 # Select rule tolerance
-lydite infer data.parquet --strictness relaxed
+heldtospec infer data.parquet --strictness relaxed
 
 # Write generated YAML
-lydite infer data.parquet --strictness moderate --output config.yaml
+heldtospec infer data.parquet --strictness moderate --output config.yaml
 ```
 
 The accepted strictness values are:

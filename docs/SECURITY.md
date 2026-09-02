@@ -2,7 +2,7 @@
 
 ## Log Redaction
 
-Lydite includes built-in capabilities to redact sensitive information from logs.
+HeldToSpec includes built-in capabilities to redact sensitive information from logs.
 
 ### Usage
 
@@ -11,7 +11,7 @@ Automatic redaction of common secrets (passwords, tokens, keys, and credentials
 embedded in URLs) is enabled by default.
 
 ```bash
-lydite -c config.yaml
+heldtospec -c config.yaml
 ```
 
 `--no-redact-secrets` disables this protection and should be used only in a
@@ -22,7 +22,7 @@ You can use `RedactingFilter` with Python's standard logging.
 
 ```python
 import logging
-from lydite.redaction import RedactingFilter
+from heldtospec.redaction import RedactingFilter
 
 logger = logging.getLogger("my_app")
 handler = logging.StreamHandler()
@@ -42,7 +42,7 @@ The default redaction filter catches:
 You can also provide custom patterns:
 
 ```python
-from lydite.redaction import RedactingFilter, SecretPattern
+from heldtospec.redaction import RedactingFilter, SecretPattern
 import re
 
 my_filter = RedactingFilter(

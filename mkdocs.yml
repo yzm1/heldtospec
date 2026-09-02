@@ -1,13 +1,13 @@
-# Lydite MkDocs Configuration
+# HeldToSpec MkDocs Configuration
 # Task: 19.8.1
 # Markdown-first documentation built with MkDocs and mkdocstrings.
 
-site_name: Lydite Documentation
+site_name: HeldToSpec Documentation
 site_description: Declarative data quality validation with Polars
-site_author: Lydite Contributors
+site_author: HeldToSpec Contributors
 
-repo_name: yzm1/lydite
-repo_url: https://github.com/yzm1/lydite
+repo_name: yzm1/heldtospec
+repo_url: https://github.com/yzm1/heldtospec
 edit_uri: edit/main/docs/
 
 theme:
@@ -57,7 +57,7 @@ plugins:
   - mkdocstrings:
       handlers:
         python:
-          paths: [src]  # the lydite package; there is no top-level `metrics` package
+          paths: [src]  # the heldtospec package; there is no top-level `metrics` package
           options:
             docstring_style: google # Use Google-style docstrings
             show_source: true # Show source code
@@ -133,7 +133,7 @@ extra:
 
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/yzm1/lydite
+      link: https://github.com/yzm1/heldtospec
       name: GitHub Repository
 
 extra_css:
@@ -145,7 +145,7 @@ nav:
 
   - Getting Started:
       - Quick Start: GETTING_STARTED.md
-      - Choosing Lydite: CHOOSING_LYDITE.md
+      - Choosing HeldToSpec: CHOOSING_HELDTOSPEC.md
       - Configuration Basics: CONFIG_REFERENCE.md
       - Schema Inference: SCHEMA_INFERENCE.md
       - Examples: examples.md
@@ -190,7 +190,7 @@ nav:
 
   - Development:
       - Roadmap: ROADMAP.md
-      - Contributing: https://github.com/yzm1/lydite/blob/main/CONTRIBUTING.md
+      - Contributing: https://github.com/yzm1/heldtospec/blob/main/CONTRIBUTING.md
       - Development Setup: DEVELOPMENT.md
       - Maintenance Policy: MAINTENANCE.md
       - Releasing: RELEASING.md
@@ -200,9 +200,9 @@ nav:
       - Migrating from Great Expectations: MIGRATING_FROM_GX.md
 
   - About:
-      - Code of Conduct: https://github.com/yzm1/lydite/blob/main/CODE_OF_CONDUCT.md
-      - License: https://github.com/yzm1/lydite/blob/main/LICENSE
-      - Changelog: https://github.com/yzm1/lydite/blob/main/CHANGELOG.md
+      - Code of Conduct: https://github.com/yzm1/heldtospec/blob/main/CODE_OF_CONDUCT.md
+      - License: https://github.com/yzm1/heldtospec/blob/main/LICENSE
+      - Changelog: https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md
 
 # Validation
 strict: true
@@ -214,4 +214,4 @@ validation:
   unrecognized_links: warn
 
 # Copyright
-copyright: Copyright &copy; 2025-2026 Lydite Contributors
+copyright: Copyright &copy; 2025-2026 HeldToSpec Contributors

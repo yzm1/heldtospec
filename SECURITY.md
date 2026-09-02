@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Lydite is pre-1.0 and currently under active development. Before the first
+HeldToSpec is pre-1.0 and currently under active development. Before the first
 tagged release, only the latest commit on `main` is supported. After releases
 begin, security fixes will target `main` and the latest published minor release.
 Older minor releases are supported only at the maintainers' discretion.
@@ -10,15 +10,15 @@ Older minor releases are supported only at the maintainers' discretion.
 If you need a fix for an older release, include that context in a private report
 so the maintainers can evaluate it.
 
-## What Lydite trusts
+## What HeldToSpec trusts
 
-A Lydite configuration is **executable input**, not inert data. Anyone who can
+A HeldToSpec configuration is **executable input**, not inert data. Anyone who can
 supply the config you run can, by design:
 
 - **Import arbitrary installed modules.** `metric_packages:` names Python
-  packages to load, and any installed distribution exposing a `lydite.hooks`,
-  `lydite.ingest`, `lydite.loaders`, `lydite.metrics`, `lydite.outputs` or
-  `lydite.scopes` entry point is discovered and imported. Importing runs that
+  packages to load, and any installed distribution exposing a `heldtospec.hooks`,
+  `heldtospec.ingest`, `heldtospec.loaders`, `heldtospec.metrics`, `heldtospec.outputs` or
+  `heldtospec.scopes` entry point is discovered and imported. Importing runs that
   package's top-level code.
 - **Read any path the process can read**, and fetch `http(s)://`, `s3://` and
   other fsspec URLs named as sources.
@@ -35,13 +35,13 @@ arbitrary execution on their own - but everything above already is.
 
 ### In scope
 
-Reports are most useful when they show Lydite doing something its own
+Reports are most useful when they show HeldToSpec doing something its own
 documentation says it will not:
 
 - secrets reaching logs, `--show-resolved`, plan output, an exception message
   or an output plugin, in a run that has not passed `--no-redact-secrets`;
 - a sandbox or path restriction that a config can step outside of;
-- a dependency vulnerability reachable through Lydite's own use of it;
+- a dependency vulnerability reachable through HeldToSpec's own use of it;
 - a supply-chain weakness in the released artifacts or the workflows that
   build them.
 
@@ -54,14 +54,14 @@ documentation says it will not:
 
 ## Reporting a vulnerability
 
-If you believe you have found a security vulnerability in Lydite:
+If you believe you have found a security vulnerability in HeldToSpec:
 
 1. **Do not** open a public GitHub issue or pull request.
-2. Use [GitHub's private vulnerability reporting form](https://github.com/yzm1/lydite/security/advisories/new)
+2. Use [GitHub's private vulnerability reporting form](https://github.com/yzm1/heldtospec/security/advisories/new)
    when available.
 3. If that form is unavailable, email
-   [yalizakmalkin@gmail.com](mailto:yalizakmalkin@gmail.com?subject=%5BLydite%20security%5D)
-   with a subject beginning `[Lydite security]`.
+   [yalizakmalkin@gmail.com](mailto:yalizakmalkin@gmail.com?subject=%5BHeldToSpec%20security%5D)
+   with a subject beginning `[HeldToSpec security]`.
 
 Your report should include:
 
@@ -93,7 +93,7 @@ release a fix, and agree on disclosure timing. When appropriate, the project
 will publish an advisory and release notes describing the impact and resolution
 without exposing unnecessary exploit details.
 
-Thank you for helping keep Lydite and its users safe.
+Thank you for helping keep HeldToSpec and its users safe.
 
 ## Repository secret scanning
 

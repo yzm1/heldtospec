@@ -7,7 +7,7 @@
 
 ## Context
 
-Lydite's tabular engine is designed for rows and columns. Configuration files,
+HeldToSpec's tabular engine is designed for rows and columns. Configuration files,
 API responses, manifests, and similar documents need assertions about nested
 paths, values, types, and lengths without first forcing the document into a
 DataFrame.
@@ -50,7 +50,7 @@ configuration validation.
 
 ### Selector Contract
 
-Lydite implements a deterministic JSONPath subset:
+HeldToSpec implements a deterministic JSONPath subset:
 
 - root: `$`
 - dotted keys: `$.user.email`
@@ -65,7 +65,7 @@ partly interpreted.
 ### Loading and Results
 
 JSON, YAML, and TOML are loaded through fsspec, so supported remote filesystem
-URLs use the same credential and transport setup as other Lydite sources.
+URLs use the same credential and transport setup as other HeldToSpec sources.
 Unsupported or extensionless document paths are rejected.
 
 Each check produces a canonical `document_check` metric record with score
@@ -98,7 +98,7 @@ Planning and validation-only commands include document paths and checks.
 ### External JSON Schema Only
 
 Rejected as the only interface. JSON Schema is valuable for complete schema
-contracts, but it would not cover YAML/TOML authoring ergonomics or Lydite's
+contracts, but it would not cover YAML/TOML authoring ergonomics or HeldToSpec's
 unified result flow without an adapter.
 
 ### Convert Every Document to a Table

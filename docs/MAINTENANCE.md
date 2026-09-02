@@ -1,6 +1,6 @@
 # Maintenance and Support Policy
 
-Lydite is pre-1.0 software under active development. There is no committed
+HeldToSpec is pre-1.0 software under active development. There is no committed
 release date or fixed release cadence.
 
 ## Supported environments
@@ -21,12 +21,12 @@ support window changes.
 Before the first tagged release, only the latest commit on `main` is supported.
 After releases begin, fixes target `main` and the latest published minor line;
 backports to older minors are discretionary. The
-[security policy](https://github.com/yzm1/lydite/blob/main/SECURITY.md) defines
+[security policy](https://github.com/yzm1/heldtospec/blob/main/SECURITY.md) defines
 how to report vulnerabilities and how supported security versions are handled.
 
 ## Compatibility and deprecation
 
-Lydite follows Semantic Versioning, with these pre-1.0 expectations:
+HeldToSpec follows Semantic Versioning, with these pre-1.0 expectations:
 
 - patch releases should remain backward-compatible within a minor line;
 - a minor release may make a documented breaking change;
@@ -48,4 +48,4 @@ require the normal test, compatibility, packaging, and benchmark gates.
 If the project can no longer be maintained responsibly, the repository will be
 archived with a prominent notice instead of silently implying active support.
 The project currently has one maintainer; continuity expectations are recorded
-in the [governance policy](https://github.com/yzm1/lydite/blob/main/GOVERNANCE.md).
+in the [governance policy](https://github.com/yzm1/heldtospec/blob/main/GOVERNANCE.md).
