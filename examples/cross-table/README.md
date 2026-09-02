@@ -66,5 +66,5 @@ This is intentional to demonstrate referential integrity checks.
 
 ## Learn More
 
-- [Cross-Table Metrics Documentation](../../docs/CONFIG_REFERENCE.md#cross-table-metrics)
-- [Foreign Key Validation Guide](../../docs/FEATURES.md#foreign-key-validation)
+- [Cross-Table Metrics Documentation](../../docs/CONFIG_REFERENCE.md#cross-table-references)
+- [Foreign Key Validation Guide](../../docs/FEATURES.md#referential-integrity)
