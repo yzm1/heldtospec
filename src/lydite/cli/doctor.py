@@ -16,6 +16,43 @@ from ..errors import _CREDENTIAL_KEYS, ConfigError, ExitCode
 from .config_loader import load_configs_from_paths
 
 
+def _core_dependencies() -> list[tuple[str, str]]:
+    """Every package installing Lydite itself pulls in.
+
+    Read from the installed distribution's metadata for the same reason
+    `_optional_dependencies` is: a hand-written list drifts. This one had,
+    covering 6 of the 12 core requirements -- `packaging`, `questionary`,
+    `requests`, `rstr`, `tabulate` and `tomli` were absent, so a broken
+    `tabulate` produced a table of green ticks and no explanation.
+
+    Requirements whose environment marker does not apply are skipped rather
+    than reported missing: `tomli` is required only before 3.11, and calling it
+    a problem on 3.13 would be a false alarm in the one command someone runs to
+    rule out false alarms.
+    """
+    from importlib.metadata import PackageNotFoundError, metadata
+
+    from packaging.requirements import InvalidRequirement, Requirement
+
+    try:
+        requires = metadata("lydite").get_all("Requires-Dist") or []
+    except PackageNotFoundError:  # pragma: no cover - running from a checkout
+        return []
+
+    found: set[tuple[str, str]] = set()
+    for entry in requires:
+        if "extra ==" in entry:
+            continue
+        try:
+            requirement = Requirement(entry)
+        except InvalidRequirement:  # pragma: no cover - malformed metadata
+            continue
+        if requirement.marker is not None and not requirement.marker.evaluate():
+            continue
+        found.add((requirement.name, "Core"))
+    return sorted(found)
+
+
 def _optional_dependencies(
     exclude: frozenset[str] = frozenset(),
 ) -> list[tuple[str, str]]:
@@ -84,14 +121,7 @@ def check_dependencies(console: Console, quiet: bool = False) -> bool:
     table.add_column("Installed Version", style="green")
     table.add_column("Status", justify="center")
 
-    core = [
-        ("polars", "Core"),
-        ("numpy", "Core"),
-        ("pydantic", "Core"),
-        ("fsspec", "Core"),
-        ("rich", "Core"),
-        ("pyyaml", "Core"),
-    ]
+    core = _core_dependencies()
 
     # Derived from the extras rather than listed by hand. The hand-written
     # version covered 7 of the 13 optional extras: `stats`, `s3`, `gcs`,

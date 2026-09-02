@@ -16,9 +16,11 @@ covered the day it is added, without anyone remembering.
 """
 
 import pathlib
+import re
 
 import pytest
 import tomllib
+from packaging.requirements import Requirement
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 
@@ -91,3 +93,65 @@ def test_a_core_package_is_not_listed_twice():
     reported = {name for name, _ in optional(exclude=frozenset({"fsspec"}))}
 
     assert "fsspec" not in reported
+
+
+def _declared_core() -> set[str]:
+    """Core requirements whose environment marker applies to this Python."""
+    from packaging.requirements import Requirement
+
+    config = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
+    applicable = set()
+    for entry in config["project"]["dependencies"]:
+        requirement = Requirement(entry)
+        if requirement.marker is None or requirement.marker.evaluate():
+            applicable.add(requirement.name.lower())
+    return applicable
+
+
+def test_there_is_core_to_check():
+    """Guard: an empty set would make the sweep below pass vacuously."""
+    assert len(_declared_core()) >= 8
+
+
+@pytest.mark.parametrize("package", sorted(_declared_core()))
+def test_every_core_requirement_appears_in_the_dependency_table(
+    package: str, doctor_output: str
+):
+    """The same hand-written-list problem the extras had, one column over.
+
+    `core` was six entries against twelve requirements: `packaging`,
+    `questionary`, `requests`, `rstr`, `tabulate` and `tomli` were absent. A
+    user whose `tabulate` was broken got a table of green ticks that never
+    looked at it -- the failure this file's docstring describes, in the half of
+    the table that is not optional.
+    """
+    assert re.search(
+        rf"^\s+{re.escape(package)}\s+Core\s", doctor_output, re.MULTILINE
+    ), (
+        f"{package} is a core requirement and `lydite doctor` does not report "
+        f"it.\n{doctor_output}"
+    )
+
+
+def test_a_requirement_that_does_not_apply_is_not_called_missing(doctor_output: str):
+    """`tomli` is required only before 3.11; on a later Python it is absent by
+    design, and a diagnostic that flags it teaches people to ignore it."""
+    config = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
+    inapplicable = sorted(
+        Requirement(entry).name.lower()
+        for entry in config["project"]["dependencies"]
+        if (marker := Requirement(entry).marker) is not None and not marker.evaluate()
+    )
+    if not inapplicable:
+        pytest.skip("every core requirement applies to this interpreter")
+
+    reported = [
+        name
+        for name in inapplicable
+        if re.search(rf"^\s+{re.escape(name)}\s+Core\s", doctor_output, re.MULTILINE)
+    ]
+
+    assert not reported, (
+        f"{reported} do not apply to this Python and `doctor` lists them "
+        "anyway, so a correct install looks broken"
+    )
