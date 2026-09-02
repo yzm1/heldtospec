@@ -9,6 +9,10 @@ own provider-specific variables.
 | Variable | Default | Meaning |
 |---|---:|---|
 | `LYDITE_FILE_CACHE_SIZE` | `32` | Maximum size of file-loader LRU caches; set before starting Python. `0` disables those caches. |
+
+<!-- The row above documents the size knob. The paragraph below documents what
+     the cache does with a file that changes, which is not the same thing and
+     was not written down anywhere. -->
 | `LYDITE_SCHEMA_CACHE` | `1` | Set to `0` to disable persistent schema caching. |
 | `LYDITE_INFER_SCHEMA_LENGTH` | `1000` | Rows inspected during delimited-file schema inference. |
 | `LYDITE_JSON_STREAMING_THRESHOLD` | `104857600` | Local JSON size in bytes above which streaming is considered. |
@@ -24,6 +28,27 @@ own provider-specific variables.
 | `SHELL` | unset | Used to detect bash, zsh, or fish when a completion command does not receive `--completion-shell`. |
 | `XDG_DATA_HOME` | `~/.local/share` | Base directory for the zsh completion installation path. |
 | `XDG_CONFIG_HOME` | `~/.config` | Base directory for the fish completion installation path. |
+
+## The file cache and changed files
+
+The loader caches are keyed on the file path, so within one process a path is
+read once. What that means when the file changes underneath you depends on the
+format, because the loaders differ in what they cache:
+
+| Formats | A changed file is | Why |
+|---|---|---|
+| `csv`, `tsv`, `jsonl`, `arrow` | **re-read** | The cached value is a Polars scan -- a plan that reads at collect time. |
+| `yaml` | **re-read** | Not cached. |
+| `json`, `avro`, `xlsx`, `toml`, `xml` | **served from the cache** | The cached value is the parsed data itself. |
+
+Measured by growing a one-row file to two rows and re-reading it in the same
+process.
+
+A CLI run is a fresh process and never meets this. It reaches a library caller
+validating the same path twice -- the use `LIBRARY_USAGE.md` documents -- and
+anything long-running. To be certain of a re-read, call
+`lydite.ingest.cache.clear_file_cache()` between reads, or run with
+`--no-cache` / `LYDITE_FILE_CACHE_SIZE=0`.
 
 ## Log level precedence
 
