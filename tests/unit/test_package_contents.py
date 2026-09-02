@@ -42,16 +42,47 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture(scope="module")
 def built_distributions(tmp_path_factory):
-    """Build the wheel and sdist once, outside the repository.
+    """Build the wheel and sdist once, from a pristine copy of the tree.
 
     Module-scoped so the four tests that inspect an artifact share one build.
-    `--outdir` keeps it out of the working tree, which is what let a stale
-    `dist/` from an earlier run leak into an assertion.
+    `--outdir` keeps the result out of the working tree, which is what let a
+    stale `dist/` from an earlier run leak into an assertion.
+
+    The build runs against a copy holding only git-tracked files, never the
+    working tree itself, because `sdist` merges any existing
+    `src/lydite.egg-info/SOURCES.txt` into the manifest it is about to write.
+    `pip install -e .` creates that file, CONTRIBUTING tells every contributor
+    to run it, and `ci.yml` runs it before pytest -- so in the working tree the
+    file list is always pre-seeded, and a `MANIFEST.in` line can be deleted
+    without any of these tests noticing. Measured on this repository: dropping
+    `recursive-include examples ...` costs the sdist 90 entries when built from
+    a clean tree and nothing at all when built from a tree with egg-info in it.
+
+    Copying rather than exporting from HEAD keeps uncommitted packaging changes
+    under test. It also stops the build writing egg-info back into the tree.
     """
+    export = tmp_path_factory.mktemp("export")
+    listing = subprocess.run(
+        ["git", "ls-files", "-z"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        check=True,
+    )
+    for entry in listing.stdout.split(b"\0"):
+        if not entry:
+            continue
+        relative = Path(entry.decode())
+        source = REPO_ROOT / relative
+        if not source.is_file():  # a tracked file deleted in the working tree
+            continue
+        destination = export / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(source.read_bytes())
+
     outdir = tmp_path_factory.mktemp("distributions")
     completed = subprocess.run(
         [sys.executable, "-m", "build", "--outdir", str(outdir)],
-        cwd=REPO_ROOT,
+        cwd=export,
         capture_output=True,
         text=True,
     )
