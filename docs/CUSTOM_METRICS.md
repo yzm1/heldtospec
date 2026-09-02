@@ -542,6 +542,7 @@ the declared ordering and per-column capabilities, such as `per_group`.
 
 ```python
 # tests/test_custom_metrics.py
+# Not a runnable example: `my_metrics` is the module you will have written.
 
 import pytest
 import polars as pl
@@ -1140,6 +1141,7 @@ def z_score_outliers(df: pl.LazyFrame, threshold: float = 3.0) -> dict:
 #### `@register` Decorator
 
 ```python
+# Not a runnable example: the signature of `@register`, for reference.
 def register(
     cls_or_fn=None,
     *,
@@ -1186,6 +1188,9 @@ MetricCategory.OTHER  # Miscellaneous (default)
 
 **Example usage:**
 ```python
+import polars as pl
+
+from lydite.metric_result import MetricResult
 from lydite.registry import register, MetricCategory
 
 
@@ -1222,6 +1227,7 @@ def metric_name(df: pl.LazyFrame) -> float | int | dict | None:
 
 **Parameterized:**
 ```python
+# Not a runnable example: the shape every metric function follows.
 def metric_name(
     df: pl.LazyFrame,
     param1: type1,
