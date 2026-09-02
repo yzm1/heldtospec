@@ -25,9 +25,9 @@
         "python-api-users"
       ],
       "fingerprints": {
-        "exact": "c334f8fc8854fac7792c73e9f9fe7bf02444afcbef5b1d1ab897c91069815e53",
-        "behavior": "62763cd6ffeab3afbb94006723b718e123ddcc2a52ee5da00358c63e83d3b256",
-        "boundary": "aa76b577da106314b3056488b441d47700a2468a26012b830dbc3eac2c631e4a",
+        "exact": "10a3035e93c5ea6a9b02e7f976cfd8c5838b5ecb5f8300bf756a075a9e7a7012",
+        "behavior": "aca94921ed3d7b3524a6d6fca7eed0429a2e49833121ff30ed9e0191d94658a5",
+        "boundary": "1363365c7bde345af3481ea47c815e2bacfed2f8d08dc90035e77bf2a480049c",
         "compat": null
       },
       "semver": {
@@ -50,8 +50,8 @@
         "metric-api-users"
       ],
       "fingerprints": {
-        "exact": "5828f04351793950a08109f983adfd0970d2ed6a8b4454c3f9824e859194bb91",
-        "behavior": "6ac95fbcd0cac60fcc16fe7a33330c1e795dd76e299d6494181023a3fe319c19",
+        "exact": "0e318cbfc3b8651a243f8e1a02a04726565071f6b771f51602830efa585815e2",
+        "behavior": "3094f135e29d2f1fbc49bd826d42d246c6ad8819697b1b8e5ce5b02c260de0f5",
         "boundary": "43421b7bbb1874e4584d2edd95f9b7c1944a9e2e69ad73141b5a5dd6c9159f58",
         "compat": null
       },
@@ -75,9 +75,9 @@
         "cli-automation"
       ],
       "fingerprints": {
-        "exact": "f62d41632f27e552fbd01b0f5c7aecf6310ead2a2b44a6573edf055147fcb5de",
-        "behavior": "159f220b1de0a11bcc46c41ae7c06f055e9387276652edafa597e68b31fbdf51",
-        "boundary": "563fc1e97c90635d4163983bbbf7468b6e0a75d2ab5fd44bbea90fb3fde3b20e",
+        "exact": "fc66bc81d8edbcf3c232161078ffaf8a49e318311f2abe23ed400e42a520b2db",
+        "behavior": "cd8d2e0fe25bfdbba243e19c75a76f135c2c9137d19685661ebfa33367cba8f1",
+        "boundary": "b17d01a59f9e400ee58f084fdd08979e9fa5cc2e566bcbaeccb233823d7fa9e1",
         "compat": null
       },
       "semver": {
@@ -97,8 +97,8 @@
         "plugin-authors"
       ],
       "fingerprints": {
-        "exact": "a446710c0a334b8e05ffd2ff30177e42e6b1966ca0b00acb7c1ac0db09e009c5",
-        "behavior": "661967f9690594c19d50581ade5ed35d2be9a7fdb35c6c465207f6b398d44aeb",
+        "exact": "da24925ae59894f27deb041ae6810b6a4d62b9dfd576db83e6a70d7349d3d29b",
+        "behavior": "7e086857a6cf679abd57a5840c311695f5f6bace6923811461f24e1cd6e9d74f",
         "boundary": "d83bd8e95197bec522e1f58b575a4ea08776e1410797c82e27efde2e242e1881",
         "compat": "29eb4b0cf71e778ae9f5b6c0cc653bba2c4c8d601abfc0c5f9ecb4d88aea399c"
       },
@@ -119,7 +119,7 @@
         "llm-extension-users"
       ],
       "fingerprints": {
-        "exact": "01b4f202c7b4cc2f4e881d18bc432763dd7fd2b77204b86e85a9c8554cbac965",
+        "exact": "a6b3752948f2eddaf54cb5a0d11712df6b83cb2013f13188fa94842e2a7c5fa1",
         "behavior": "f366010f5ed50ade387e64b0e7708f6ee03b7bec11ee94f476d0640fb3fa7edb",
         "boundary": "143fedcb4b3cfd547eaec395e3fa1cdc2a740c473921c27484152a619acd5872",
         "compat": "0673e377d3fe24bc595e370b87b31016d77460031a708e832ce1c07dcde1e7f3"
@@ -141,7 +141,7 @@
         "ml-extension-users"
       ],
       "fingerprints": {
-        "exact": "30bcb4e1aa9fa2e71c0346431dd02d2861574359b63541072ba9fcd3ad99eb99",
+        "exact": "537e8d1569ead9722a19b905429e205770abe08a59ca50bac1c71f155b4c6222",
         "behavior": "e077ea840968fe7c4983cc1f1e350bab678833c5fe3a569a082416e38bcc9794",
         "boundary": "b3f1740243190cae413027565ab7839009d331148838f0893c0e1b29cf6b4074",
         "compat": "56b5a768d72fa4133198c9dd081ea170c50a629e10e271c5f15aeff1d53bb0f4"
@@ -163,7 +163,7 @@
         "statistics-extension-users"
       ],
       "fingerprints": {
-        "exact": "2339e84dae4618a66e89dc6edc4f74583c3b51fd34ca57069075603a3877fd40",
+        "exact": "e9d8167c1154abeb35d675b6849d9a91b55b54504c92221f23033a9a8aa61431",
         "behavior": "27c14edcbc2df93d0cd45fb21d6c9a4233c293c578c0e8c4e2bdf660b378788f",
         "boundary": "84bd0d9ddb6e28eefc3ec3beac64028bfdd0b08ed4655efe2aedf2533107f90f",
         "compat": "19afd7cff871175d2fd5fd3fd57b2ec3e0986e9bc5221536c92faf80f0c83d9b"
@@ -185,9 +185,9 @@
         "documentation-readers"
       ],
       "fingerprints": {
-        "exact": "41323154d0c91c50c469c4ff19bfe8fe75f8e018fd86530e728766b1d605b703",
+        "exact": "2ca01551e3bf76723a8fa43324e6d2bdda8e2515427eaee6dd15bf84f201d2cd",
         "behavior": null,
-        "boundary": "15b88e189ebf3c095039ffdccae656df657d27a989dd1d88bba5a8bddfc23e98",
+        "boundary": "d983dfe922f10f7b697c98197efeb97fd7e2e2bceab080abf0aa602e398e9926",
         "compat": null
       },
       "semver": {
@@ -229,9 +229,9 @@
       ],
       "external_consumers": [],
       "fingerprints": {
-        "exact": "e5d8af2be5e15f7909f5f13d0ca4a7ba20da701b8428df7e7b871e904415926f",
+        "exact": "4420a44c4900c2a2450abb5e1f20382e80d5fad745504b967494e496768aec1e",
         "behavior": null,
-        "boundary": "bd3381194877c541b87fd2275a3eb4b4e3eb28e4da8af8505b45fb4dc65ca39f",
+        "boundary": "59a7e2d64f2e3673e0fe606298bfbbfaebd3a7041611483b84dd440bfee98222",
         "compat": null
       },
       "semver": {
@@ -251,9 +251,9 @@
       ],
       "external_consumers": [],
       "fingerprints": {
-        "exact": "5412a4b06d68bc8495b9e71a46288b390f79bb0c58ff1c9a901cac3368a7ee8a",
+        "exact": "d1550a8170b7a3b62a3149e7f44b2169ea534d00da25181a0d837da9ed181735",
         "behavior": null,
-        "boundary": "91b3747368be63a24ec29e26d0071c1b7e889b6659dc3cb222101080d572cc9e",
+        "boundary": "708ea2988d659c63b3303fe55e79fbcaf8ce3c3d052ef5da17cc829382c4e4e3",
         "compat": null
       },
       "semver": {
@@ -273,9 +273,9 @@
         "project-maintainers"
       ],
       "fingerprints": {
-        "exact": "fde1e769733b67dee0ab81eff893b1fe79afa92a4de6d08d5f79e82a708cde8e",
+        "exact": "16b23cdd7b5bc5ccf86d55b6446233cf8b29d548b1f5197e5916200f683e34ef",
         "behavior": null,
-        "boundary": "9d155fb404b0c1fddc309493bde145825f8300f11e9f800be6017e9c9d629f95",
+        "boundary": "9fbde9977e605b5b917c8373567c0176ae7032db9fdf574919bdb0f0304bf985",
         "compat": null
       },
       "semver": {
@@ -294,10 +294,10 @@
         "lydite-cli",
         "lydite-metrics"
       ],
-      "fingerprint": "c8e7f7da18039afff039d50de4e4571d2d95fc3c508294584a8016afe4e4a4d1",
+      "fingerprint": "fb69b4afa182cdd2a83cbda81a7c5d04098d054714fcb612ec562da8523cecd7",
       "component_digests": {
-        "lydite": "aa76b577da106314b3056488b441d47700a2468a26012b830dbc3eac2c631e4a",
-        "lydite-cli": "563fc1e97c90635d4163983bbbf7468b6e0a75d2ab5fd44bbea90fb3fde3b20e",
+        "lydite": "1363365c7bde345af3481ea47c815e2bacfed2f8d08dc90035e77bf2a480049c",
+        "lydite-cli": "b17d01a59f9e400ee58f084fdd08979e9fa5cc2e566bcbaeccb233823d7fa9e1",
         "lydite-metrics": "43421b7bbb1874e4584d2edd95f9b7c1944a9e2e69ad73141b5a5dd6c9159f58"
       }
     },
@@ -309,11 +309,11 @@
         "lydite-cli",
         "lydite-metrics"
       ],
-      "fingerprint": "492a862d44c6b7a1ffdc02331c6def56639a0ff66144b940b54414428461abc0",
+      "fingerprint": "4cb69974ef15b78250f885f7b31460b27ef5605f0b7aeff4fdbdc84e66cf3e82",
       "component_digests": {
-        "lydite": "62763cd6ffeab3afbb94006723b718e123ddcc2a52ee5da00358c63e83d3b256",
-        "lydite-cli": "159f220b1de0a11bcc46c41ae7c06f055e9387276652edafa597e68b31fbdf51",
-        "lydite-metrics": "6ac95fbcd0cac60fcc16fe7a33330c1e795dd76e299d6494181023a3fe319c19"
+        "lydite": "aca94921ed3d7b3524a6d6fca7eed0429a2e49833121ff30ed9e0191d94658a5",
+        "lydite-cli": "cd8d2e0fe25bfdbba243e19c75a76f135c2c9137d19685661ebfa33367cba8f1",
+        "lydite-metrics": "3094f135e29d2f1fbc49bd826d42d246c6ad8819697b1b8e5ce5b02c260de0f5"
       }
     },
     "satellite-compat": {
@@ -352,9 +352,9 @@
       "components": [
         "plugin-template"
       ],
-      "fingerprint": "dfc5016d23311ab6e84eff1ee0c014acc7a61454cbd566ef4d0ccb9c891fbe39",
+      "fingerprint": "13781a5b80a50c579486bbd6a4bb2047c5ab87879651c7a2f01cb384dfe30f5a",
       "component_digests": {
-        "plugin-template": "661967f9690594c19d50581ade5ed35d2be9a7fdb35c6c465207f6b398d44aeb"
+        "plugin-template": "7e086857a6cf679abd57a5840c311695f5f6bace6923811461f24e1cd6e9d74f"
       }
     },
     "public-contracts": {
@@ -370,16 +370,16 @@
         "plugin-template",
         "public-docs"
       ],
-      "fingerprint": "bd9557dc33cb2130cf07cfe91eaec53d0e8716fb5c041b3b799368bad53ba3e5",
+      "fingerprint": "18c50064ddc67136b019ea04312a5801c6f02b96cd7d9915dc5584c84f789bec",
       "component_digests": {
-        "lydite": "aa76b577da106314b3056488b441d47700a2468a26012b830dbc3eac2c631e4a",
-        "lydite-cli": "563fc1e97c90635d4163983bbbf7468b6e0a75d2ab5fd44bbea90fb3fde3b20e",
+        "lydite": "1363365c7bde345af3481ea47c815e2bacfed2f8d08dc90035e77bf2a480049c",
+        "lydite-cli": "b17d01a59f9e400ee58f084fdd08979e9fa5cc2e566bcbaeccb233823d7fa9e1",
         "lydite-llm": "143fedcb4b3cfd547eaec395e3fa1cdc2a740c473921c27484152a619acd5872",
         "lydite-metrics": "43421b7bbb1874e4584d2edd95f9b7c1944a9e2e69ad73141b5a5dd6c9159f58",
         "lydite-ml": "b3f1740243190cae413027565ab7839009d331148838f0893c0e1b29cf6b4074",
         "lydite-stats": "84bd0d9ddb6e28eefc3ec3beac64028bfdd0b08ed4655efe2aedf2533107f90f",
         "plugin-template": "d83bd8e95197bec522e1f58b575a4ea08776e1410797c82e27efde2e242e1881",
-        "public-docs": "15b88e189ebf3c095039ffdccae656df657d27a989dd1d88bba5a8bddfc23e98"
+        "public-docs": "d983dfe922f10f7b697c98197efeb97fd7e2e2bceab080abf0aa602e398e9926"
       }
     },
     "release-integrity": {
@@ -391,12 +391,12 @@
         "quality-tooling",
         "release-automation"
       ],
-      "fingerprint": "06aeac3efc823288336701212cbf8a2b86df56893d345065a5615555f929ad9c",
+      "fingerprint": "c7eb7d296d3006c8ae77bb90f2726285ed9b6c9f903251d7be7a77863d616b83",
       "component_digests": {
         "benchmark-contract": "27c3dfc66b58888a3fd0915ecad97cf75a71d59eb1ffba6413c48b81d8f640b9",
-        "ci-tool-profile": "5412a4b06d68bc8495b9e71a46288b390f79bb0c58ff1c9a901cac3368a7ee8a",
-        "quality-tooling": "e5d8af2be5e15f7909f5f13d0ca4a7ba20da701b8428df7e7b871e904415926f",
-        "release-automation": "fde1e769733b67dee0ab81eff893b1fe79afa92a4de6d08d5f79e82a708cde8e"
+        "ci-tool-profile": "d1550a8170b7a3b62a3149e7f44b2169ea534d00da25181a0d837da9ed181735",
+        "quality-tooling": "4420a44c4900c2a2450abb5e1f20382e80d5fad745504b967494e496768aec1e",
+        "release-automation": "16b23cdd7b5bc5ccf86d55b6446233cf8b29d548b1f5197e5916200f683e34ef"
       }
     }
   }
