@@ -64,10 +64,25 @@ def _identity_failures(
             if line.strip() and not line.startswith("### ")
         ]
         if entries:
-            failures.append(
-                "CHANGELOG.md still has Unreleased entries; move them into the "
-                f"{version} release section"
+            dated = re.search(
+                rf"^## \[{re.escape(version)}\] - \d{{4}}-\d{{2}}-\d{{2}}",
+                changelog,
+                re.MULTILINE,
             )
+            if dated:
+                # Promoting into a dated section would file the pending work
+                # under a release that already closed, and describes something
+                # else. The version is what is stale here, not the changelog.
+                failures.append(
+                    f"CHANGELOG.md still has Unreleased entries and {version} "
+                    "is already a dated release section; bump [project].version "
+                    "and give the new version its own section"
+                )
+            else:
+                failures.append(
+                    "CHANGELOG.md still has Unreleased entries; move them into "
+                    f"the {version} release section"
+                )
     return failures
 
 
