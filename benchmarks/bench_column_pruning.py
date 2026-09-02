@@ -6,6 +6,7 @@ only required columns from a wide table, rather than reading all columns.
 """
 
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -117,9 +118,16 @@ validate:
       - column_sum
 """
 
-    # Write configs to temp files
-    cfg_all_path = "benchmarks/config_pruning_all.yaml"
-    cfg_one_path = "benchmarks/config_pruning_one.yaml"
+    # Written to a temporary directory, which is what the line above always
+    # said they were. Writing them into `benchmarks/` put two generated files
+    # under version control whose `path:` is `FILE_PATH.absolute()` -- so each
+    # committed copy recorded whatever machine last ran this, and the project
+    # rename rewrote one of those absolute paths to a directory that does not
+    # exist. Running the benchmark then dirtied the working tree and tripped
+    # the rename guard, which is how it was found.
+    scratch = tempfile.mkdtemp(prefix="heldtospec-pruning-")
+    cfg_all_path = str(Path(scratch) / "config_pruning_all.yaml")
+    cfg_one_path = str(Path(scratch) / "config_pruning_one.yaml")
 
     with open(cfg_all_path, "w") as f:
         f.write(config_all)
