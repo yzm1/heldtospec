@@ -19,6 +19,13 @@ Both modes report table row count, column count, estimated in-memory size, and
 for every column its Polars dtype, null count/percentage, distinct count, and
 first five values.
 
+`distinct_count` is Polars' `n_unique()`, which **counts null as one of the
+distinct values**. A column holding 1, 3, 5 and some nulls reports 4, not 3.
+Subtract one when `null_count` is non-zero to get the number of distinct real
+values. The warnings below already account for this: a column of one repeated
+value and some nulls is flagged constant, and the candidate-key warning
+requires no nulls at all.
+
 Full mode additionally computes:
 
 | Column kind | Statistics |
