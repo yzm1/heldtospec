@@ -248,6 +248,18 @@ HTTP/HTTPS).
 |-------|------|----------|---------|-------------|
 | `alias` | string | Yes | - | Unique identifier for this file within the data source |
 | `path` | string | Yes | - | File path (local or remote: `s3://`, `http://`, `https://`, `gs://`, `abfs://`). Query parameters supported (e.g., `?version=2`). For Delta Lake, point to the table directory. For Iceberg, point to the metadata file or table directory (if version-hint exists). |
+| `cols` | list[string] \| `"All"` \| `"None"` | No | `"All"` | Columns to select. `"All"` = all columns, `"None"` = no columns, `[...]` = specific columns |
+| `rename` | dict[string, string] | No | `{}` | Map of `{old_name: new_name}` for column renaming |
+| `row_query` | string \| null | No | `null` | Polars SQL-style filter expression (e.g., `"age > 18 AND status = 'active'"`) |
+| `data_path` | string \| null | No | `null` | For JSON/YAML/TOML files: dotted struct path to extract nested data (e.g., `"data.records"`) |
+| `xpath` | string \| null | No | `null` | For XML files: XPath expression to select elements (e.g., `"//book"`). Requires `lydite[xml]`. |
+| `json_prefix` | string \| null | No | `null` | ijson prefix for incremental JSON parsing (for example, `data.records.item`). Requires `lydite[streaming]`. |
+| `table` | string \| null | No | `null` | For SQLite/DuckDB files: table to read. Mutually exclusive with `query`; SQLite requires one of the two. |
+| `query` | string \| null | No | `null` | For SQLite/DuckDB files: SQL query to execute. Mutually exclusive with `table`. |
+| `json_columns_to_normalize` | list[string] \| null | No | `null` | Columns containing JSON strings to expand into separate columns |
+| `sampling` | [SamplingConfig](#source-sampling) \| null | No | `null` | Source-local sampling; overrides sampling supplied by the CLI or Python caller |
+
+> **Security Warning:** The `row_query` field executes SQL expressions directly against your data. While Polars expressions are generally safe, avoid using untrusted input in `row_query` strings, especially if constructing configurations dynamically.
 
 #### How a relative `path` is resolved
 
@@ -265,19 +277,6 @@ Use an absolute path, or an environment variable such as
 directory. A missing file names both the path as written and the absolute
 location searched, so the two mistakes that produce it -- a typo, and the
 wrong working directory -- can be told apart.
-| `cols` | list[string] \| `"All"` \| `"None"` | No | `"All"` | Columns to select. `"All"` = all columns, `"None"` = no columns, `[...]` = specific columns |
-| `rename` | dict[string, string] | No | `{}` | Map of `{old_name: new_name}` for column renaming |
-| `row_query` | string \| null | No | `null` | Polars SQL-style filter expression (e.g., `"age > 18 AND status = 'active'"`) |
-
-> **Security Warning:** The `row_query` field executes SQL expressions directly against your data. While Polars expressions are generally safe, avoid using untrusted input in `row_query` strings, especially if constructing configurations dynamically.
-
-| `data_path` | string \| null | No | `null` | For JSON/YAML/TOML files: dotted struct path to extract nested data (e.g., `"data.records"`) |
-| `xpath` | string \| null | No | `null` | For XML files: XPath expression to select elements (e.g., `"//book"`). Requires `lydite[xml]`. |
-| `json_prefix` | string \| null | No | `null` | ijson prefix for incremental JSON parsing (for example, `data.records.item`). Requires `lydite[streaming]`. |
-| `table` | string \| null | No | `null` | For SQLite/DuckDB files: table to read. Mutually exclusive with `query`; SQLite requires one of the two. |
-| `query` | string \| null | No | `null` | For SQLite/DuckDB files: SQL query to execute. Mutually exclusive with `table`. |
-| `json_columns_to_normalize` | list[string] \| null | No | `null` | Columns containing JSON strings to expand into separate columns |
-| `sampling` | [SamplingConfig](#source-sampling) \| null | No | `null` | Source-local sampling; overrides sampling supplied by the CLI or Python caller |
 
 #### Supported File Formats
 
@@ -488,14 +487,13 @@ Defines a database query as a data source.
 |-------|------|----------|---------|-------------|
 | `alias` | string | Yes | - | Unique identifier for this query within the data source |
 | `connection_uri` | string | Yes | - | Database connection URI (PostgreSQL, SQLite, etc.) |
-
-> **Security Warning:** Avoid hardcoding credentials (passwords, API keys) directly in `connection_uri`. Use environment variables (e.g., `${DB_PASSWORD}`) or secret management systems. Lydite supports environment variable substitution in configuration files.
-
 | `query` | string | Yes | - | SQL query to execute |
 | `row_filter` | string \| null | No | `null` | SQL `WHERE` expression applied around the configured query |
 | `cols` | list[string] \| `"All"` \| `"None"` | No | `"All"` | Columns to select from query results |
 | `rename` | dict[string, string] | No | `{}` | Map of `{old_name: new_name}` for column renaming |
 | `sampling` | [SamplingConfig](#source-sampling) \| null | No | `null` | Sampling applied after the query is loaded |
+
+> **Security Warning:** Avoid hardcoding credentials (passwords, API keys) directly in `connection_uri`. Use environment variables (e.g., `${DB_PASSWORD}`) or secret management systems. Lydite supports environment variable substitution in configuration files.
 
 #### Source Sampling
 
