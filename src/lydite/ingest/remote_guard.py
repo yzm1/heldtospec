@@ -47,24 +47,36 @@ _HTML_CONTENT_TYPES = frozenset(
     {"text/html", "application/xhtml+xml", "application/xhtml"}
 )
 
-#: Extensions whose content is never legitimately an HTML document. `.html`
-#: and `.xml` sources are excluded for the obvious reason.
-_DATA_EXTENSIONS = frozenset(
-    {
-        ".csv",
-        ".tsv",
-        ".json",
-        ".jsonl",
-        ".ndjson",
-        ".parquet",
-        ".avro",
-        ".arrow",
-        ".feather",
-        ".orc",
-        ".xlsx",
-        ".xls",
+#: Excluded from the check because an HTML body is a legitimate answer for
+#: them: an XHTML document is valid XML, and `application/xhtml+xml` is one of
+#: the content types above.
+_HTML_SHAPED_EXTENSIONS = frozenset({".xml"})
+
+
+def _guarded_extensions() -> frozenset[str]:
+    """Every loadable extension for which an HTML body is the wrong answer.
+
+    Derived from the loader registry rather than listed by hand, which is what
+    the hand-written version got wrong: it named `.parquet`, `.tsv` and
+    `.arrow` but not their alias spellings `.pq`, `.parq`, `.tab` and `.ipc`,
+    so the same file refused a captive-portal login page or accepted it
+    depending only on how the URL spelled the extension. It also covered none
+    of `.yaml`, `.yml`, `.toml`, `.sqlite`, `.db`, `.duckdb`, `.delta` or
+    `.iceberg`, and did name `.orc`, which no loader handles.
+
+    Imported inside the function because `ingest.plugins` imports this module
+    and `loaders.list_supported_extensions` unions the plugin registry, so a
+    module-level import would close the cycle. Not cached: a plugin registering
+    a loader later should be covered from that moment.
+    """
+    from .loaders import list_supported_extensions
+
+    normalised = {
+        extension.lower() if extension.startswith(".") else f".{extension.lower()}"
+        for extension in list_supported_extensions()
     }
-)
+    return frozenset(normalised - _HTML_SHAPED_EXTENSIONS)
+
 
 #: Escape hatch, because a guard with no way past it gets removed rather than
 #: configured. Set when a source genuinely serves HTML that a plugin parses.
@@ -267,7 +279,7 @@ def check_remote_source(path: str, extension: str) -> None:
     content_type = str(info.get("mimetype") or "").split(";")[0].strip().lower()
     if (
         content_type in _HTML_CONTENT_TYPES
-        and extension in _DATA_EXTENSIONS
+        and extension in _guarded_extensions()
         and not os.environ.get(_ALLOW_HTML_ENV)
     ):
         raise RemoteSourceError(
