@@ -22,12 +22,14 @@ of writing that argument down.
 from __future__ import annotations
 
 import argparse
+import io
 import multiprocessing
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tokenize
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -50,14 +52,49 @@ SWAPS: list[tuple[str, str]] = [
 ]
 
 
-def _mutable_positions(source: str) -> list[tuple[int, int, str]]:
-    """Every mutable operator outside comments and docstrings.
+#: Token types whose contents are text, not code. `FSTRING_MIDDLE` matters on
+#: 3.12 and later, where an f-string is no longer one STRING token: without it
+#: `"non-numeric"` inside a log message is mutated to `"non+numeric"`, a mutant
+#: no test can kill.
+_MASKED_TOKENS = {tokenize.STRING, tokenize.COMMENT} | {
+    getattr(tokenize, name)
+    for name in ("FSTRING_START", "FSTRING_MIDDLE", "FSTRING_END")
+    if hasattr(tokenize, name)
+}
 
-    Blanked rather than removed so the offsets still index into the original.
+
+def _offset(source: str, line: int, column: int) -> int:
+    """Character offset of a (1-based line, 0-based column) token position."""
+    lines = source.splitlines(keepends=True)
+    return sum(len(text) for text in lines[: line - 1]) + column
+
+
+def _mutable_positions(source: str) -> list[tuple[int, int, str]]:
+    """Every mutable operator outside comments and string literals.
+
+    Masked with `tokenize` rather than regex. A regex over triple-quoted
+    strings misses ordinary and f-strings, so `"non-numeric"` in a log message
+    became `"non+numeric"` -- a mutant no test can kill because it changes only
+    text. Eight of them were reported as survivors before this, which is the
+    kind of noise that sends someone writing tests for nothing.
+
+    Blanked rather than removed so offsets still index into the original.
     """
-    masked = re.sub(r'""".*?"""', lambda m: " " * len(m.group(0)), source, flags=re.S)
-    masked = re.sub(r"'''.*?'''", lambda m: " " * len(m.group(0)), masked, flags=re.S)
-    masked = re.sub(r"#[^\n]*", lambda m: " " * len(m.group(0)), masked)
+    masked = list(source)
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            if token.type not in _MASKED_TOKENS:
+                continue
+            if not hasattr(token, "start"):  # pragma: no cover - defensive
+                continue
+            start = _offset(source, *token.start)
+            end = _offset(source, *token.end)
+            for index in range(start, min(end, len(masked))):
+                if masked[index] != "\n":
+                    masked[index] = " "
+    except (tokenize.TokenError, IndentationError):  # pragma: no cover
+        pass
+    masked = "".join(masked)
     found = []
     for pattern, replacement in SWAPS:
         for match in re.finditer(pattern, masked):
@@ -163,6 +200,22 @@ def main(argv: list[str]) -> int:
     scratch = Path(arguments.scratch)
     scratch.mkdir(parents=True, exist_ok=True)
     trees = [str(t) for t in _make_worktrees(root, scratch, arguments.workers)]
+
+    # The copies come from HEAD, so a test path that exists only on disk is
+    # absent from every one of them. pytest then fails to collect, a collection
+    # error exits nonzero, and nonzero is indistinguishable from a killed
+    # mutant: the run reports a perfect score and means nothing. Observed twice
+    # while building this. Refuse instead of measuring nothing.
+    missing = [t for t in arguments.tests if not (Path(trees[0]) / t).exists()]
+    if missing:
+        print(
+            "these test paths are not in HEAD, so the worker copies lack them "
+            f"and every mutant would look killed: {missing}\n"
+            "commit them first, or point at committed paths.",
+            file=sys.stderr,
+        )
+        return 2
+
     print(f"{len(positions)} mutants, {arguments.workers} workers", flush=True)
 
     jobs = [(i, s, e, r) for i, (s, e, r) in enumerate(positions)]
