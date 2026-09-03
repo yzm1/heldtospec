@@ -116,6 +116,80 @@ week nothing generated sequences.
 - **Artifacts** reproducibility verified by building twice and comparing after
   normalisation.
 
+## The map: every surface, and how it is held
+
+`Reach` is the number of test files that import the surface directly. Low reach
+is not automatically bad -- `batching` is exercised entirely through pipeline
+equivalence tests -- but it says where a defect would have the fewest
+independent witnesses.
+
+### Deciding a verdict
+
+This is the path that turns data into pass or fail. A wrong answer here is
+invisible: the run completes, the table renders, the exit code is confident.
+
+| Surface | Lines | Reach | What it decides | How it goes wrong silently | How to hold it |
+|---|---|---|---|---|---|
+| `validation/thresholds.py` | 383 | 22 | Whether a value violates | Boundary inclusivity; NaN treated as passing; column threshold vs global precedence | **Mutation on every comparison operator.** Boundary now pinned directly; four of six first-pass mutants survived |
+| `evaluator.py` | 519 | 20 | Which metrics run over which slices | A slice evaluated with the wrong column set; a metric error folded into a value | Differential: parallel/serial, batched/unbatched (both exist). **Mutation next** |
+| `pipeline_executor.py` | 704 | 6 | The `ValidationResult` handed to hooks and outputs | Exit code diverging from the runner's; partial results counted as complete | CLI/library differential (added). **No module docstring: it does not state what it promises** |
+| `cli/runner.py` | 8041 pkg | 101 | The process exit code | The third of three verdict computations, and the only one observable | Same differential; **collapse to one computation** is the real fix |
+| `validator.py` | 714 | 14 | Whether a config is coherent before any data is read | A reference that resolves at plan time and not at run time | Round-trip against `--plan`; existing |
+
+### Planning
+
+| Surface | Lines | Reach | What it decides | How it goes wrong silently | How to hold it |
+|---|---|---|---|---|---|
+| `planning.py` | 774 | **4** | Name resolution, source binding, `plan_id` | A task planned against the wrong dataset; **two different configs sharing a `plan_id`** | Determinism is tested; **injectivity is not**. A collision makes two different plans indistinguishable to any cache or audit trail |
+| `planning_bindings.py` | 165 | **0** | Whether a metric can bind to a scope and columns | A binding accepted that fails at run time | Reached only through `planning`; preflight/run agreement is the property |
+| `dag.py` | 327 | 8 | Dataset construction and joins | Join semantics: `left` behaving as `inner`, row multiplication on a non-unique key | Metamorphic: a join against a unique key must not change row count |
+
+### Data in
+
+| Surface | Lines | Reach | What it decides | How it goes wrong silently | How to hold it |
+|---|---|---|---|---|---|
+| `ingest/` | 3,419 | 51 | Bytes to a frame, across 25 extensions | A format that parses and yields different types; **caching staleness differing by format** | **Cross-format equivalence**: the same logical table in every supported format must give identical metric values |
+| `schema_cache.py` | — | 5 | Whether a schema is re-read | Five formats re-read a changed file and five do not | Differential across formats; the split is recorded as a decision |
+| `document.py` | 316 | 2 | JSON/YAML/TOML path validation | A path expression matching the wrong node | Round-trip and metamorphic on path shape |
+
+### Data out
+
+| Surface | Lines | Reach | What it decides | How it goes wrong silently | How to hold it |
+|---|---|---|---|---|---|
+| `output/` | 2,629 | 28 | What a consumer reads | The same value rendered differently per format; a number rounded in one path only | **Cross-output equivalence**: one result to csv, json, parquet must carry identical numbers |
+| `validation/converter.py` | — | 22 | The report shape | Reading a column that does not exist and defaulting silently -- this happened, twice | Field-by-field assertion against a real run |
+| `diff/`, `lineage/`, `profile/` | 1,280 | 18 | Secondary reports | Determinism; a summary that disagrees with its own detail | Existing determinism tests; internal-consistency properties |
+
+### State that outlives a run
+
+| Surface | Lines | Reach | What it decides | How it goes wrong silently | How to hold it |
+|---|---|---|---|---|---|
+| `anomaly/` | 633 | 9 | Baselines and anomaly verdicts | Identity collision; overwrite ordering; a corrupt file destroying a dataset's baselines | **Model-based sequences — done.** Corruption path exists and is undriven |
+| `history/` | 247 | **2** | Stored runs, `--compare-to-baseline` | Same class as above, with a database | Model-based sequences; item 6 |
+
+### Reliability primitives
+
+Thinly reached, and each one is the thing that is supposed to work when
+everything else is failing.
+
+| Surface | Lines | Reach | How it goes wrong silently |
+|---|---|---|---|
+| `timeout/` | 254 | 2 | A deadline that never fires, or fires between slices only -- which happened |
+| `cancellation/` | 188 | 5 | Ctrl-C acknowledged and the run continues |
+| `retry/`, `resilience/` | — | 3, 2 | A retry that masks a permanent failure as transient |
+| `ratelimit/` | 270 | 1 | A limiter that does not limit |
+| `signal_safety.py` | — | 1 | Reentering a buffer from a signal handler |
+| `redaction.py` | — | 2 | A secret reaching a log. **Reach of 2 is misleading: 45 of 47 mutants killed** |
+
+### Extension surface
+
+| Surface | Lines | Reach | How it goes wrong silently |
+|---|---|---|---|
+| `registry.py`, `metric_loader.py` | 1,055 | 62, 55 | A plugin silently shadowing a built-in; duplicate names resolved by import order |
+| `metrics/` | 7,919 | 47 | The largest surface. A wrong number, reported confidently |
+| `scopes/` | 1,678 | 22 | A slice built from the wrong rows or columns |
+| `contracts/` | 902 | 8 | A contract that cannot express a closed schema -- open decision |
+
 ## Build order
 
 Each item names the failure mode it targets and why the existing suite cannot
