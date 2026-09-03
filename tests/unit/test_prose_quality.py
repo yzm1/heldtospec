@@ -15,6 +15,8 @@ _prose = CHECK_PROSE._prose
 discover = CHECK_PROSE.discover
 measure = CHECK_PROSE.measure
 render = CHECK_PROSE.render
+DEFAULT_EXCLUDES = CHECK_PROSE.DEFAULT_EXCLUDES
+DEFAULT_PATHS = CHECK_PROSE.DEFAULT_PATHS
 
 
 def test_prose_extraction_ignores_code_tables_and_link_targets(tmp_path: Path):
@@ -56,3 +58,19 @@ def test_discovery_applies_style_exclusions():
     assert Path("docs/index.md") in pages
     assert not any(path.as_posix().startswith("docs/ADR/") for path in pages)
     assert Path("docs/CLI.md") not in pages
+
+
+def test_default_report_covers_every_public_documentation_surface():
+    pages = set(discover(list(DEFAULT_PATHS), DEFAULT_EXCLUDES))
+
+    for page in (
+        "README.md",
+        "SECURITY.md",
+        "SUPPORT.md",
+        "docs/index.md",
+        "examples/infer/README.md",
+        "packages/heldtospec-ml/README.md",
+        "benchmarks/README.md",
+        "completions/README.md",
+    ):
+        assert Path(page) in pages

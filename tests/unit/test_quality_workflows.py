@@ -71,7 +71,10 @@ def test_prose_review_is_advisory_and_publishes_a_ranked_report():
     assert vale["with"]["version"] == "3.20.0"
     assert vale["with"]["min_alert_level"] == "suggestion"
     assert vale["with"]["fail_level"] == "none"
+    assert vale["with"]["filter_mode"] == "added"
     assert "docs/ADR/**" in vale["with"]["glob"]
+    for public_surface in ("SUPPORT.md", "examples", "packages", "benchmarks"):
+        assert public_surface in vale["with"]["files"]
 
 
 def test_dependabot_keeps_immutable_action_pins_current():

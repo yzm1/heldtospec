@@ -59,14 +59,19 @@ prose. Install the [Vale CLI](https://vale.sh/) and run it locally when editing
 reader-facing documentation:
 
 ```bash
-vale --glob='!{docs/ADR/**,docs/api/**,docs/CLI.md,docs/CONFIG_REFERENCE.md,docs/TESTING_STRATEGY.md}' README.md docs/
+vale \
+  --glob='!{docs/ADR/**,docs/api/**,docs/CLI.md,docs/CONFIG_REFERENCE.md,docs/TESTING_STRATEGY.md}' \
+  README.md CHANGELOG.md CODE_OF_CONDUCT.md CONTRIBUTING.md GOVERNANCE.md \
+  SECURITY.md SUPPORT.md docs/ examples/ packages/ benchmarks/ completions/
 python tools/check_prose.py
 ```
 
 The project rules check product naming, sentence-style headings, common
-wordiness, and likely passive voice. The report ranks reader-facing pages by
-long sentences, likely passive voice, and abstract nouns. Neither check fails
-CI yet. Treat the measurements as review signals, not grammar verdicts.
+wordiness, and likely passive voice across the site, repository policies,
+examples, extension packages, completion guide, and benchmark documentation.
+The report ranks the same reader-facing surfaces by long sentences, likely
+passive voice, and abstract nouns. Neither check fails CI yet. Treat the
+measurements as review signals, not grammar verdicts.
 
 Changes that add credentials, authentication examples, or generated fixtures
 should also run the full-history secret scan after installing Gitleaks 8.30.0:

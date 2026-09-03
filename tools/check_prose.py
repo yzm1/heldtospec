@@ -14,7 +14,20 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_PATHS = (Path("README.md"), Path("docs"))
+DEFAULT_PATHS = (
+    Path("README.md"),
+    Path("CHANGELOG.md"),
+    Path("CODE_OF_CONDUCT.md"),
+    Path("CONTRIBUTING.md"),
+    Path("GOVERNANCE.md"),
+    Path("SECURITY.md"),
+    Path("SUPPORT.md"),
+    Path("docs"),
+    Path("examples"),
+    Path("packages"),
+    Path("benchmarks"),
+    Path("completions"),
+)
 DEFAULT_EXCLUDES = (
     "docs/ADR/",
     "docs/api/",
