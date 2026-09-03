@@ -210,6 +210,14 @@ technique for it.
       `evaluator.py`, `registry.py`. Not a test to write but a method to run;
       done means a recorded score and every survivor either killed or argued
       equivalent in `pyproject.toml`, as `redaction.py` already does.
+- [x] **2a. Cross-format equivalence.** Targets *silent wrong answer* on the
+      largest ingest surface. One logical table written to CSV, TSV, JSON,
+      JSONL, Parquet, Arrow, IPC and Avro must give identical metric values and
+      schema. Existing loader tests check each against its own expectation,
+      which catches a loader that fails and not one that disagrees. Teeth-checked
+      by casting the Parquet loader's columns to text: it parses fine and the
+      answers move.
+      `tests/property/test_every_format_reads_the_same_table.py`
 - [ ] **3. Metamorphic: scaling and duplication.** Targets *silent wrong
       answer* (114) on the numeric core. Multiplying a column by k must scale
       location metrics by k, scale spread by |k| and leave ratios untouched;
