@@ -169,8 +169,10 @@
           "MAINTENANCE.md",
           "PLUGIN_API_VERSIONING.md",
           "PRIVACY.md",
+          "RESULT_FORMATS.md",
           "SECURITY.md",
-          "heldtospec-config-schema.json"
+          "heldtospec-config-schema.json",
+          "heldtospec-result-schema.json"
         ]
       }
     },
