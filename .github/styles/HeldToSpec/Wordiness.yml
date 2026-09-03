@@ -1,0 +1,14 @@
+extends: existence
+message: "Consider removing '%s' or replacing it with a concrete statement."
+level: suggestion
+scope: ~table
+ignorecase: true
+tokens:
+  - actually
+  - basically
+  - clearly
+  - easy
+  - easily
+  - obviously
+  - simply
+  - very

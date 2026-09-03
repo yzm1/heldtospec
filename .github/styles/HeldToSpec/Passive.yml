@@ -1,0 +1,9 @@
+extends: sequence
+message: "Consider active voice; '%s' looks passive."
+level: suggestion
+scope: sentence
+tokens:
+  - pattern: '(?:am|is|are|was|were|be|been|being)'
+  - tag: RB
+    optional: true
+  - tag: VBN

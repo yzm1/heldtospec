@@ -1,0 +1,5 @@
+extends: capitalization
+message: "Use sentence-style capitalization in headings."
+level: suggestion
+scope: heading
+match: $sentence

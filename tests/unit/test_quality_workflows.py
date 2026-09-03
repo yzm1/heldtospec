@@ -59,6 +59,21 @@ def test_every_external_action_is_pinned_to_an_immutable_commit():
     assert len(pinned_actions) >= 8, "action discovery passed vacuously"
 
 
+def test_prose_review_is_advisory_and_publishes_a_ranked_report():
+    job = _workflow("ci.yml")["jobs"]["prose"]
+    commands = _run_text(job)
+    vale = next(
+        step for step in job["steps"] if _uses_action(step, "vale-cli/vale-action")
+    )
+
+    assert "python tools/check_prose.py" in commands
+    assert 'cat prose-quality.md >> "$GITHUB_STEP_SUMMARY"' in commands
+    assert vale["with"]["version"] == "3.20.0"
+    assert vale["with"]["min_alert_level"] == "suggestion"
+    assert vale["with"]["fail_level"] == "none"
+    assert "docs/ADR/**" in vale["with"]["glob"]
+
+
 def test_dependabot_keeps_immutable_action_pins_current():
     config = yaml.load(
         (REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"),

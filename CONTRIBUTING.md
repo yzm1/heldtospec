@@ -54,6 +54,20 @@ python -m twine check dist/*
 Use `ruff format .` and `ruff check --fix .` for mechanical formatting and safe
 lint fixes. Review automated changes before committing them.
 
+The documentation workflow also runs Vale as an advisory review on changed
+prose. Install the [Vale CLI](https://vale.sh/) and run it locally when editing
+reader-facing documentation:
+
+```bash
+vale --glob='!{docs/ADR/**,docs/api/**,docs/CLI.md,docs/CONFIG_REFERENCE.md,docs/TESTING_STRATEGY.md}' README.md docs/
+python tools/check_prose.py
+```
+
+The project rules check product naming, sentence-style headings, common
+wordiness, and likely passive voice. The report ranks reader-facing pages by
+long sentences, likely passive voice, and abstract nouns. Neither check fails
+CI yet. Treat the measurements as review signals, not grammar verdicts.
+
 Changes that add credentials, authentication examples, or generated fixtures
 should also run the full-history secret scan after installing Gitleaks 8.30.0:
 

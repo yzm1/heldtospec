@@ -156,6 +156,30 @@ jobs:
       - name: Verify release inputs
         run: python tools/verify_release_readiness.py
 
+  prose:
+    name: Documentation style (advisory)
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Start as a review aid: annotate changed prose without making the
+      # existing corpus a release gate. Once the baseline is small, raise
+      # fail_level in a dedicated change rather than surprising contributors.
+      - name: Publish the prose quality report
+        run: |
+          python tools/check_prose.py | tee prose-quality.md
+          cat prose-quality.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Review changed prose with Vale
+        uses: vale-cli/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff # v3.0.0
+        with:
+          version: 3.20.0
+          files: '["README.md", "docs"]'
+          glob: '!{docs/ADR/**,docs/api/**,docs/CLI.md,docs/CONFIG_REFERENCE.md,docs/TESTING_STRATEGY.md}'
+          min_alert_level: suggestion
+          fail_level: none
+
   boundary:
     name: API Boundary
     timeout-minutes: 10

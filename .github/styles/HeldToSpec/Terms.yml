@@ -1,0 +1,6 @@
+extends: substitution
+message: "Use the project name '%s'."
+level: warning
+ignorecase: true
+swap:
+  '\bheld[ -]?to[ -]?spec\b': HeldToSpec
