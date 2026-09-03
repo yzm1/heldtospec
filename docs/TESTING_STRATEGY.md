@@ -1,12 +1,52 @@
 # Testing strategy
 
-What each kind of test covers here, which cells are empty, and the order to
-fill them. Counts were measured on the working tree, not estimated; a file
-matching two rows is counted in both.
+Which techniques earn their place here, ranked by the failure modes this
+project actually exhibits rather than by a taxonomy.
 
-The published version of this map is at
+The published copy of this map is at
 <https://claude.ai/code/artifact/3ce81ef2-37d2-4914-a39f-28005efac0b6>. This
-file is the copy of record — if the two disagree, this one is right.
+file is the copy of record; if the two disagree, this one is right.
+
+## How this was derived, and how the first version was wrong
+
+The first version of this document mapped a testing taxonomy onto the project:
+here is what a fuzz test is, here is where one could go. It would have read
+almost identically for any Python data tool, and it mis-ranked its own
+priorities. Config fuzzing was second on the grounds that parsers are
+classically fruitful. Twenty-five malformed configs -- empty, binary, wrong
+root type, tab-indented, unclosed bracket, 100k-character scalar, path
+traversal, self-referential `extends` -- produced twenty-five clean documented
+exits and no traceback, no hang. The technique is sound and this is not where
+it pays.
+
+This version runs the other way. Most test docstrings here name the defect they
+came from, which makes the repository its own defect record. Counting the
+classes named across all test files gives the distribution below, and the plan
+follows from it.
+
+## The failure modes this project actually has
+
+Counts are files whose docstrings describe that class of defect. Keyword-
+matched, so approximate -- the ranking is the signal, not the number.
+
+| Failure mode | Files | What it looks like here | Technique that finds it |
+|---|---|---|---|
+| Silent wrong answer | 114 | A number computed wrongly and reported confidently; a metric that says a column is clean when it is not | Metamorphic and differential oracles; mutation |
+| Two copies drifted | 64 | Checked-in completions against the generator; a doc against the code; the threshold verdict computed in three places | Derive-don't-duplicate guards |
+| Order dependence | 44 | A metric whose answer moves when rows are reordered | Property sweep over the registry |
+| Test passed anyway | 41 | A test asserting the bug it was written against; a boundary held only by a migration fixture | **Mutation testing. Nothing else detects this class** |
+| Partial coverage of a set | 30 | `doctor` reporting 6 of 12 core dependencies; the HTML guard covering 12 of 25 extensions | Sweeps derived from the authoritative registry |
+| Docs promise vs behaviour | 29 | A documented flag that does nothing; an example that cannot run | Executable documentation |
+| Declared but unreachable | 29 | 26 of 37 exported exceptions never raised; two report fields never populated | Reachability sweeps |
+| Boundary semantics | 18 | Whether a value equal to `max` violates | Mutation on the comparison operators |
+| Caching staleness | 16 | Five formats re-read a changed file and five do not | Differential across formats |
+| Path resolution | 8 | The same config runnable from one directory and not another | Differential across entry points |
+
+Two things follow. Mutation testing is first because it is the only technique
+that addresses the fourth row at all, and because the fourth row is what makes
+the other rows survivable -- a suite that would not notice is why a defect
+lasts. Metamorphic relations are second because the first row is the largest
+and the numeric core is where a wrong answer is least visible.
 
 ## Why axes rather than a total
 
@@ -78,34 +118,69 @@ week nothing generated sequences.
 
 ## Build order
 
-Ranked by consequence times absence, not by uncovered code.
+Each item names the failure mode it targets and why the existing suite cannot
+catch that mode today. Ranked by the size of the mode times the absence of any
+technique for it.
 
-- [x] **1. Model-based store sequences.** `BaselineStore` save/load/list driven
-      by random operation sequences against a dict model.
+- [x] **1. Model-based store sequences.** Targets *silent wrong answer* in
+      stateful code. `BaselineStore` is keyed on a composite identity and
+      driven by `watch learn` / `watch run` in operator order; its bugs live in
+      sequences, which no single-call test enumerates. Teeth-checked by
+      removing `column` from the identity key.
       `tests/property/test_the_baseline_store_matches_a_model.py`
-- [ ] **2. Config fuzzing.** Malformed YAML into `RootConfig`. The oracle is
-      conduct, not correctness: never a traceback, never a hang, always a
-      documented exit code and a message naming the field.
-- [ ] **3. Mutation beyond one module.** Extend past `redaction.py` to
-      thresholds, evaluator and registry. Four of six targeted mutations on the
-      threshold comparisons survived when this was first tried.
-- [ ] **4. Metamorphic: scaling.** Multiplying a column by k scales location
-      metrics by k, spread by |k|, and leaves ratios untouched.
-- [ ] **5. Metamorphic: duplication.** Duplicating every row leaves ratio
-      metrics unchanged and doubles counts. Catches a wrong denominator.
-- [ ] **6. Grammar-based config generation.** Generated *valid* configs reach
-      the planner, scope resolver and threshold engine.
-- [ ] **7. State machines for the remaining stateful surfaces.** The history DB
-      (`--store-results`, `--compare-to-baseline`) and the schema cache.
+- [ ] **2. Mutation on the numeric core.** Targets *test passed anyway* (41)
+      and *boundary semantics* (18). Proven here: `redaction.py` went 13/49 to
+      45/47 and surfaced three real defects, and a first pass at the threshold
+      comparisons had four of six mutants survive. Scope is one module of
+      roughly 250. Next targets in order: `validation/thresholds.py`,
+      `evaluator.py`, `registry.py`. Not a test to write but a method to run;
+      done means a recorded score and every survivor either killed or argued
+      equivalent in `pyproject.toml`, as `redaction.py` already does.
+- [ ] **3. Metamorphic: scaling and duplication.** Targets *silent wrong
+      answer* (114) on the numeric core. Multiplying a column by k must scale
+      location metrics by k, scale spread by |k| and leave ratios untouched;
+      duplicating every row must leave ratios unchanged and double counts. The
+      second catches a wrong denominator, which is how a percentage metric goes
+      wrong without ever erroring. Subjects derived from the registry, and the
+      classification of each metric predicted rather than measured -- measuring
+      it would assert whatever the code does.
+- [ ] **4. Reachability sweeps.** Targets *declared but unreachable* (29). One
+      exists for exceptions; the same shape applies to config fields that no
+      code path reads, capabilities no scope provides, and error codes no path
+      returns.
+- [ ] **5. Remaining hand-written lists.** Targets *partial coverage of a set*
+      (30), a mode this project has repeated at least four times. Find lists
+      that mirror something derivable and derive them. `doctor` and the remote
+      HTML guard were two; the audit is for the rest.
+- [ ] **6. State machines for the other stateful surfaces.** The history DB
+      (`--store-results`, `--compare-to-baseline`) and the schema cache. Same
+      argument as item 1, applied where corruption handling already exists --
+      `BaselineStore` preserves a damaged file as `.json.corrupt`, which is
+      recovery behaviour with no test driving it.
+
+**Exit criterion.** Checkboxes are not a finish line. The measurable one is a
+mutation score on the modules that decide a verdict -- `validation/thresholds.py`,
+`evaluator.py`, `cli/runner.py` -- with every survivor killed or recorded as
+equivalent with its reason. `redaction.py` is the worked example of what that
+looks like.
 
 ## Deliberately absent
 
-So a later reader does not mistake a decision for an oversight.
+Cells left empty on purpose, so a later reader does not mistake a decision for
+an oversight. Each names what would make it wrong.
 
-| Technique | Why not |
-|---|---|
-| Chaos / Jepsen | No distributed component; a run is one process reading files |
-| Linearizability | Nothing concurrent is externally observable; parallel/serial equivalence is already tested |
-| Load / spike | Not a service. Throughput is benchmarked, memory is soaked |
-| Characterization | For code nobody understands; every module here records its intent |
-| Visual / accessibility | No UI beyond terminal output, which is asserted directly |
+| Technique | Why not | What would change it |
+|---|---|---|
+| Chaos / Jepsen | No distributed component; a run is one process reading files | A remote result store, or a server mode |
+| Linearizability | Parallel execution is internal and its equivalence to serial is tested directly | Anything concurrent becoming externally observable. Note the registry is process-global, which is why `--dist loadfile` is mandatory -- this row is narrower than it looks |
+| Load / spike | Not a service. Throughput is benchmarked, memory is soaked | A server mode, or a hosted offering |
+| Characterization | For code nobody understands; every module here records its intent | Inheriting a subsystem from outside this history |
+| Visual / accessibility | No UI beyond terminal output, which is asserted directly | A web or desktop surface |
+| Grammar-based config generation | Malformed configs are already handled cleanly (25 of 25), so the cheap half of this is done. Generating *valid* configs to reach the planner is item 3's territory by another route | Evidence that planner paths are reachable only through config shapes the suite does not build |
+
+Recovery is **not** on this list any more. The earlier version dismissed it on
+the grounds that a run is a process, which missed that `BaselineStore` already
+carries corruption handling -- it preserves an unreadable file as
+`.json.corrupt` rather than overwriting it, because a truncated write once
+destroyed every baseline for a dataset. That is recovery behaviour, it exists,
+and item 6 covers it.
