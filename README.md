@@ -17,10 +17,10 @@
   <a href="https://github.com/yzm1/heldtospec"><img alt="Development status" src="https://img.shields.io/badge/status-development-E5A329"></a>
 </p>
 
-HeldToSpec turns version-controlled YAML into explainable pass/fail decisions.
-The validator runs in your environment, so the same rules work on a laptop, in
-CI, or from an orchestrator. Polars powers supported lazy and columnar
-execution paths.
+HeldToSpec is a local-first Python data validation library and CLI that turns
+reviewable YAML into explainable quality gates for batch pipelines. It provides
+open-source data quality gates for Python pipelines and runs the same rules on
+a laptop, in CI, or from an orchestrator.
 
 It is built for the gap between scattered dataframe assertions and a full data
 observability platform: more structure around the decision, without another
@@ -133,255 +133,25 @@ documented extras and external services. See the
 
 ---
 
-## IDE Support
-
-HeldToSpec provides **IntelliSense and autocomplete** for YAML config files in VS Code:
-
-- **Autocomplete**: Press `Ctrl+Space` to see available config options
-- **Validation**: Real-time error detection with red squiggles
-- **Tooltips**: Hover over keys to see descriptions
-- **Schema**: Located at `docs/heldtospec-config-schema.json`
-
-To enable in VS Code, install the [YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml). The schema is automatically mapped to `*.yaml` files in the `examples/` directory and any file matching `**/config.yaml` or `**/heldtospec*.yaml`.
-
----
-
 ## Supported Data Sources
 
-- **Local Files**: CSV, TSV, JSON, JSONL/NDJSON, Parquet, Arrow/Feather, Avro, Excel (requires `heldtospec[excel]`), YAML, TOML, XML (requires `heldtospec[xml]`), SQLite (requires `heldtospec[db]` for speed)
-- **Table Formats**: Delta Lake (requires `heldtospec[delta]`), Apache Iceberg (requires `heldtospec[iceberg]`), DuckDB (requires `heldtospec[duckdb]`)
-- **Remote Files**: S3, HTTP/HTTPS (via Polars)
-- **Databases**: PostgreSQL, MySQL, SQLite, and more (via `connectorx`, requires `heldtospec[db]`)
+- **Local Files:** CSV, TSV, JSON, JSONL/NDJSON, Parquet, Arrow/Feather,
+  Avro, Excel, YAML, TOML, XML, SQLite, and DuckDB.
+- **Table Formats:** Delta Lake and Apache Iceberg.
+- **Remote Files:** HTTP/HTTPS, S3, Google Cloud Storage, and Azure storage
+  through the documented connector extras.
+- **Databases:** PostgreSQL, MySQL, SQLite, and other databases supported by
+  ConnectorX.
 
-### Database Support
-
-```bash
-pip install -e ".[db]"
-```
-
-```yaml
-sources:
-  - name: db_source
-    files:
-      - alias: users
-        connection_uri: "postgresql://user:pass@localhost:5432/mydb"
-        query: "SELECT * FROM users WHERE active = true"
-```
-
-### Excel Support
-
-```bash
-pip install -e ".[excel]"
-```
-
-```yaml
-sources:
-  - name: excel_source
-    files:
-      - alias: sales_data
-        path: "data/sales.xlsx"
-        # Reads the first sheet by default
-```
-
-### Remote File Support (S3, HTTP)
-
-```bash
-export AWS_ACCESS_KEY_ID=your_key
-export AWS_SECRET_ACCESS_KEY=your_secret
-export AWS_REGION=us-east-1
-```
-
-```yaml
-sources:
-  - name: remote_data
-    files:
-      - alias: s3_file
-        path: "s3://my-bucket/data/file.parquet"
-      - alias: http_file
-        path: "https://example.com/data.csv"
-```
-
----
-
-## Key Concepts
-
-| Term | Description |
-|------|-------------|
-| **sources** | Data source definitions—load and optionally join CSV, JSON, Parquet, or database tables. |
-| **validate** | Analysis tasks that apply metrics to your data sources. |
-| **scope** | How data is sliced for analysis, including `each_column`, `per_group`, `table`, `column_range`, and `correlation`. |
-| **checks** | List of metrics to run (e.g., `row_count`, `column_null_percentage`). |
-
----
-
-## Example Configurations
-
-### Basic: Per-Column Quality Checks
-
-```yaml
-sources:
-  - name: sales
-    files:
-      - alias: data
-        path: data/sales.csv
-
-validate:
-  - name: basic_quality
-    dataset: sales
-    scope: each_column
-    checks:
-      - row_count
-      - column_null_percentage
-      - column_mean
-    thresholds:
-      # column_null_percentage is reported on a 0-100 scale, and thresholds
-      # take a mapping (min/max/eq), not a bare number.
-      column_null_percentage:
-        max: 5.0  # Fail if >5% nulls
-```
-
-### Grouped Analysis
-
-```yaml
-sources:
-  - name: timeseries
-    files:
-      - alias: metrics
-        path: data/metrics.csv
-
-validate:
-  - name: stability_per_entity
-    dataset: timeseries
-    scope: per_group
-    strategy_options:
-      group_by: entity_id
-      order_by: timestamp
-    checks:
-      - column_null_percentage
-      - cross_run_output_stability
-```
-
-### Multi-File Join
-
-```yaml
-sources:
-  - name: joined_data
-    files:
-      - alias: orders
-        path: data/orders.csv
-      - alias: customers
-        path: data/customers.csv
-    join:
-      - left: orders.customer_id
-        right: customers.id
-        how: inner
-
-validate:
-  - name: join_quality
-    dataset: joined_data
-    scope: each_column
-    checks:
-      - row_count
-      - duplicate_row_count
-```
-
-### Correlation Analysis
-
-```yaml
-validate:
-  - name: feature_correlation
-    dataset: my_data
-    scope: correlation
-    strategy_options:
-      predictor_cols: [feature_a, feature_b]
-      target_cols: [outcome]
-    checks:
-      - pearson_r
-```
-
----
-
-## Scopes Reference
-
-| Scope | Description | Required Options |
-|-------|-------------|------------------|
-| `each_column` | Apply metrics to each column independently | None |
-| `per_group` | Group by a column, order within groups, then apply metrics | `group_by`, `order_by` |
-| `table` | Apply metrics to the full table, or an optional selected column range | None |
-| `column_range` | Apply metrics to each column in a specified range | `column_range` |
-| `correlation` | Analyze predictor-target relationships | `predictor_cols`, `target_cols` |
-| `each_row` | Evaluate compatible row-oriented metrics | None |
-| `sampled` | Evaluate a deterministic row sample | `n` or `fraction` |
-| `partitioned` | Evaluate each value partition independently | `partition_by` |
-| `windowed` | Evaluate ordered time windows | `timestamp_col`, `window_size` |
-
----
-
-## CLI Reference
-
-```bash
-heldtospec -c config.yaml                    # Run pipeline
-heldtospec -c config.yaml --format csv --out results.csv  # Save to CSV (--out needs --format)
-heldtospec -c config.yaml --validate         # Dry-run validation only
-heldtospec --list-metrics                    # Show available metrics
-heldtospec --version                         # Show version
-heldtospec --build-config                    # Interactive config builder
-```
-
----
-
-## Adding Custom Metrics
-
-```python
-# my_metrics.py
-import polars as pl
-from heldtospec import MetricResult, register
-
-
-@register
-def my_custom_check(lf: pl.LazyFrame) -> MetricResult:
-    """Calculate custom quality score."""
-    df = lf.collect()
-    return MetricResult(value=df.height / 1000)
-
-
-# Or as a class:
-@register
-class MyMetric:
-    name = "my_metric"
-
-    def __call__(self, lf: pl.LazyFrame) -> MetricResult:
-        return MetricResult(value=lf.collect().height)
-```
-
-Reference in your config:
-
-```yaml
-metric_packages:
-  - my_metrics
-
-validate:
-  - name: custom_analysis
-    dataset: my_data
-    scope: each_column
-    checks:
-      - my_custom_check
-      - my_metric
-```
-
----
-
-## Extending HeldToSpec
-
-- **Custom Data Loaders**: See [docs/plugins.md](docs/plugins.md) for custom file format support.
-- **Custom Metrics**: See [docs/CUSTOM_METRICS.md](docs/CUSTOM_METRICS.md) for advanced metric development.
-
----
+Some sources require optional dependencies. See the [configuration
+reference](docs/CONFIG_REFERENCE.md#sources) for exact fields, extras, path
+resolution, and execution limits.
 
 ## Documentation
 
 - [Getting Started](docs/GETTING_STARTED.md): Setup and first steps
 - [Choosing HeldToSpec](docs/CHOOSING_HELDTOSPEC.md): Fit, non-goals, tradeoffs, and alternatives
+- [Examples](docs/examples.md): Runnable scenarios with prerequisites and expected outcomes
 - [Brand Guide](docs/BRAND.md): Positioning, voice, naming, logo assets, and color
 - [Configuration Reference](docs/CONFIG_REFERENCE.md): Complete YAML schema
 - [Built-in Metrics](docs/METRICS.md): Complete list of built-in metrics

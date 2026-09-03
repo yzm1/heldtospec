@@ -1,8 +1,8 @@
-# Getting Started with HeldToSpec
+# Get started with HeldToSpec
 
-Welcome! This guide will get you up and running with HeldToSpec in less than 10 minutes.
+Run your first data-quality gate in less than 10 minutes.
 
-## What is HeldToSpec?
+## What HeldToSpec does
 
 HeldToSpec provides **open-source data quality gates for Python pipelines**.
 Define what good data looks like in reviewable YAML, enforce the same rules with
@@ -14,9 +14,7 @@ orchestrated batch jobs. Polars powers supported lazy and columnar paths.
 - Python 3.10 or newer
 - Basic familiarity with YAML and command-line tools
 
-## Installation
-
-### From source
+## Install from source
 
 ```bash
 git clone https://github.com/yzm1/heldtospec.git
@@ -24,59 +22,9 @@ cd heldtospec
 pip install -e .
 ```
 
-### Optional Features
+## Run your first quality check
 
-HeldToSpec has optional packages for ML and LLM metrics. They live in this
-repository under `packages/` and are **not published to PyPI**, so the
-commands below need a source checkout — `pip install heldtospec` alone does not
-provide them, and neither does `heldtospec[all]`, whose extras cover optional
-*dependencies* rather than these distributions.
-
-Without them, `linreg_r2` and the LLM metrics are simply absent from the
-registry; a config naming one fails with `Metric '<name>' not found`.
-
-**ML Metrics (scikit-learn, etc.):**
-```bash
-pip install -e .
-pip install -e packages/heldtospec-ml
-```
-
-**LLM Metrics (core heuristics):**
-```bash
-pip install -e .
-pip install -e packages/heldtospec-llm
-```
-
-Install `pip install -e "packages/heldtospec-llm[openai]"` as well when using the
-optional OpenAI provider utilities.
-
-### Shell Completion (Optional)
-
-HeldToSpec supports command-line completion for bash, zsh, and fish shells. To enable:
-
-**Automatic Installation:**
-```bash
-heldtospec --install-completion
-# Completion will be installed for your current shell
-# Restart your shell or source your rc file
-```
-
-**View Completion Script:**
-```bash
-heldtospec --show-completion
-# Outputs the completion script for your shell
-```
-
-After installation, you'll get autocomplete for:
-- Commands: `heldtospec profile`, `heldtospec infer`, `heldtospec diff`, and the other
-  subcommands listed in the [CLI reference](CLI.md#subcommands).
-- Flags: `--config`, `--format`, `--help`, etc.
-
-For detailed setup and troubleshooting, see [Shell Completion](CLI.md#shell-completion) in the CLI docs.
-
-## Quick Start: Your First Quality Check
-
-### Step 1: Prepare Sample Data
+### 1. Prepare sample data
 
 Create `data.csv`:
 
@@ -88,7 +36,7 @@ id,name,score
 4,Diana,92
 ```
 
-### Step 2: Create a Config File
+### 2. Create a configuration file
 
 Create `config.yaml`:
 
@@ -109,7 +57,7 @@ validate:  # Define validation checks (aliases: analysis_tasks)
       - column_mean
 ```
 
-### Step 3: Run HeldToSpec
+### 3. Run HeldToSpec
 
 ```bash
 heldtospec -c config.yaml
@@ -136,11 +84,12 @@ Metric input shape controls dispatch. In this mixed `each_column` task,
 for each selected column. The aggregate record has `column: null` in structured
 output.
 
-**Congratulations!** You've run your first data quality pipeline.
+You have now run the same validation path you can use in local development,
+CI, and an orchestrated batch job.
 
-## Next Steps
+## Make the check enforceable
 
-### Add Thresholds for CI/CD
+### Add a threshold for CI
 
 Update your config to fail when null percentage exceeds 10%:
 
@@ -165,7 +114,7 @@ echo "Exit code: $?"
 
 If any column has >10% nulls, HeldToSpec exits with code `3` (threshold violation).
 
-### Explore More Metrics
+### Explore more metrics
 
 List all available metrics:
 
@@ -179,7 +128,7 @@ Some popular ones:
 - `duplicate_row_count` – full-row duplicates
 - `column_stddev`, `column_min`, `column_max` – numeric stats
 
-### Output Formats
+### Choose an output format
 
 - **JSON** for machine parsing: `--format json`
 - **CSV** for spreadsheets: `--format csv`
@@ -195,7 +144,7 @@ HeldToSpec supports:
 
 The source `path` syntax is otherwise the same for local and remote files.
 
-### Validate Before Running
+### Validate before running
 
 Check your config for typos:
 
@@ -203,7 +152,33 @@ Check your config for typos:
 heldtospec -c config.yaml --validate-config
 ```
 
-## Learn More
+## Optional packages
+
+HeldToSpec has separate ML and LLM metric packages under `packages/`. They are
+not yet published to PyPI, so install them from a source checkout:
+
+```bash
+pip install -e packages/heldtospec-ml
+pip install -e packages/heldtospec-llm
+```
+
+Install `pip install -e "packages/heldtospec-llm[openai]"` when you also need
+the optional OpenAI provider utilities. Without these packages, their metrics
+are absent from the registry and a configuration naming one fails clearly.
+
+## Optional shell completion
+
+HeldToSpec can install completion for bash, zsh, and fish:
+
+```bash
+heldtospec --install-completion
+```
+
+Restart the shell or source its configuration file afterward. Use
+`heldtospec --show-completion` to print the generated script, and see [Shell
+completion](CLI.md#shell-completion) for manual installation and troubleshooting.
+
+## Learn more
 
 - [Configuration Reference](CONFIG_REFERENCE.md) – all YAML options
 - [Built-in Metrics](METRICS.md) – metric catalog
@@ -211,10 +186,8 @@ heldtospec -c config.yaml --validate-config
 - [Performance Tips](PERFORMANCE.md) – optimize for large datasets
 - [Debugging Guide](DEBUGGING.md) – troubleshoot common issues
 
-## Community & Support
+## Community and support
 
 - **GitHub Issues**: [https://github.com/yzm1/heldtospec/issues](https://github.com/yzm1/heldtospec/issues)
 - **Contributing**: See the [contribution guide](https://github.com/yzm1/heldtospec/blob/main/CONTRIBUTING.md)
-- **Security**: See the [security policy](https://github.com/yzm1/heldtospec/blob/main/SECURITY.md)
-
-Happy data quality checking! 🚀
+- **Security**: See the [security policy](SECURITY.md)

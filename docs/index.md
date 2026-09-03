@@ -15,9 +15,10 @@ explainable pass/fail decisions wherever Python batch pipelines run.</p>
 
 </div>
 
-**Open-source data quality gates for Python pipelines.** This local-first CLI
-and library runs in your environment and applies the same rules on a laptop,
-in CI, or from an orchestrator.
+**Open-source data quality gates for Python pipelines.** HeldToSpec is a
+**local-first Python data validation library and CLI** that
+turns reviewable YAML into explainable quality gates for batch pipelines. It
+applies the same rules on a laptop, in CI, or from an orchestrator.
 
 !!! note "Pre-1.0 project"
     HeldToSpec is under active development and has not been published as a
