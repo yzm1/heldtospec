@@ -3,7 +3,7 @@
 <img class="hts-hero__mark" src="assets/brand/heldtospec-mark.svg" alt="HeldToSpec logo">
 <p class="hts-eyebrow">OPEN SOURCE · LOCAL FIRST · AUTOMATION READY</p>
 
-# Define what good data looks like. hold every run to it.
+# Define what good data looks like. Hold every run to it.
 
 <p class="hts-hero__lede">HeldToSpec turns version-controlled YAML into
 explainable pass/fail decisions wherever Python batch pipelines run.</p>

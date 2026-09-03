@@ -126,7 +126,7 @@ print('__HELDTOSPEC_METRICS__' + json.dumps(sorted(get_all_metadata())))
     registered = set(json.loads(payload))
 
     text = (REPO_ROOT / "docs" / "METRICS.md").read_text(encoding="utf-8")
-    table = text.split("### All Metrics (Alphabetical)", 1)[1].split("\n---", 1)[0]
+    table = text.split("### All metrics (alphabetical)", 1)[1].split("\n---", 1)[0]
     documented = set(re.findall(r"^\| `([^`]+)` \|", table, flags=re.MULTILINE))
 
     assert documented == registered
@@ -265,7 +265,7 @@ def test_cli_reference_documents_exactly_the_exit_codes_that_exist() -> None:
     from heldtospec.errors import ExitCode
 
     text = (REPO_ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
-    section = text.split("\n## Exit Codes\n", 1)[1]
+    section = text.split("\n## Exit codes\n", 1)[1]
     documented = {
         int(code) for code in re.findall(r"^\| `(\d+)` \|", section, re.MULTILINE)
     }
@@ -292,7 +292,7 @@ def test_every_documented_exit_code_is_actually_produced() -> None:
 def test_cli_reference_representative_commands_parse() -> None:
     """Every command advertised in the subcommand table must match argparse."""
     text = (REPO_ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
-    section = text.split("\n## Subcommands\n", 1)[1].split("\n## Output Formats\n", 1)[
+    section = text.split("\n## Subcommands\n", 1)[1].split("\n## Output formats\n", 1)[
         0
     ]
     commands = re.findall(
@@ -400,7 +400,7 @@ def test_current_full_config_blocks_use_compatible_metric_input_shapes() -> None
 
 def test_config_reference_complete_example_matches_schema() -> None:
     text = (REPO_ROOT / "docs" / "CONFIG_REFERENCE.md").read_text(encoding="utf-8")
-    section = text.split("\n## Complete Example\n", 1)[1]
+    section = text.split("\n## Complete example\n", 1)[1]
     yaml_text = re.search(r"```yaml\n(.*?)```", section, flags=re.DOTALL)
     assert yaml_text is not None
 
@@ -493,7 +493,7 @@ def test_config_reference_lists_every_executable_model_field() -> None:
         "table",
         "query",
         "sampling",
-    } <= table_fields("\n#### FileSource Fields\n", "\n#### Supported File Formats")
+    } <= table_fields("\n#### FileSource fields\n", "\n#### Supported file formats")
     assert {
         "alias",
         "connection_uri",
@@ -502,7 +502,7 @@ def test_config_reference_lists_every_executable_model_field() -> None:
         "cols",
         "rename",
         "sampling",
-    } <= table_fields("\n#### DatabaseSource Fields\n", "\n#### Supported Databases")
+    } <= table_fields("\n#### DatabaseSource fields\n", "\n#### Supported databases")
     assert {
         "name",
         "description",
@@ -525,7 +525,7 @@ def test_config_reference_lists_every_executable_model_field() -> None:
         "column_validators",
         "anomaly_detection",
     } <= table_fields(
-        "\n### ValidationTask Fields\n", "\n---\n\n### Cross-Table References"
+        "\n### ValidationTask fields\n", "\n---\n\n### Cross-table references"
     )
 
     schema = RootConfig.model_json_schema(by_alias=True, mode="serialization")
@@ -607,7 +607,7 @@ def test_readme_quickstart_runs_from_a_fresh_source_checkout(tmp_path: Path) -> 
 def test_custom_metric_integration_tutorial_executes(tmp_path: Path) -> None:
     """Run the guide's complete plugin example in an isolated interpreter."""
     text = (REPO_ROOT / "docs" / "CUSTOM_METRICS.md").read_text(encoding="utf-8")
-    section = text.split("\n### Integration Testing\n", 1)[1].split("\n---", 1)[0]
+    section = text.split("\n### Integration testing\n", 1)[1].split("\n---", 1)[0]
     python_block = re.search(r"```python\n(.*?)```", section, flags=re.DOTALL)
     assert python_block is not None
 
@@ -626,7 +626,7 @@ def test_feature_overview_extension_examples_execute() -> None:
     """The short extension examples must be complete, importable programs."""
     text = (REPO_ROOT / "docs" / "FEATURES.md").read_text(encoding="utf-8")
     section = text.split("\n## Extensibility\n", 1)[1].split(
-        "\n---\n\n## Performance Features", 1
+        "\n---\n\n## Performance features", 1
     )[0]
     blocks = re.findall(r"```python\n(.*?)```", section, flags=re.DOTALL)
 
@@ -855,7 +855,7 @@ def test_output_plugin_adr_lists_every_builtin_output() -> None:
     text = (REPO_ROOT / "docs" / "ADR" / "0020-output-target-plugins.md").read_text(
         encoding="utf-8"
     )
-    table = text.split("### Built-in Outputs", 1)[1].split("###", 1)[0]
+    table = text.split("### Built-in outputs", 1)[1].split("###", 1)[0]
     documented = set(re.findall(r"^\| `([^`]+)` \|", table, flags=re.MULTILINE))
     assert documented == source_names
 
