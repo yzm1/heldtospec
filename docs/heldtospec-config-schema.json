@@ -23,16 +23,19 @@
           "title": "Description"
         },
         "dataset": {
+          "description": "Name of the source dataset this task validates.",
           "title": "Dataset",
           "type": "string"
         },
         "scope": {
+          "description": "Registered scope that determines the rows and columns metrics see.",
           "minLength": 1,
           "title": "Scope",
           "type": "string"
         },
         "scope_options": {
           "additionalProperties": true,
+          "description": "Options passed to the selected scope implementation.",
           "title": "Scope Options",
           "type": "object"
         },
@@ -52,6 +55,7 @@
             }
           ],
           "default": null,
+          "description": "Shorthand for the scope's group_by option.",
           "title": "Group By"
         },
         "order_by": {
@@ -70,6 +74,7 @@
             }
           ],
           "default": null,
+          "description": "Shorthand for the scope's order_by option.",
           "title": "Order By"
         },
         "sample_size": {
@@ -82,6 +87,7 @@
             }
           ],
           "default": null,
+          "description": "Shorthand for the scope's row-count sampling option.",
           "title": "Sample Size"
         },
         "sample_seed": {
@@ -94,6 +100,7 @@
             }
           ],
           "default": null,
+          "description": "Shorthand seed for deterministic sampling.",
           "title": "Sample Seed"
         },
         "expr": {
@@ -106,6 +113,7 @@
             }
           ],
           "default": null,
+          "description": "Shorthand Polars SQL expression added as an expr_check metric.",
           "title": "Expr"
         },
         "columns": {
@@ -131,6 +139,7 @@
             }
           ],
           "default": null,
+          "description": "Shorthand mapping from individual columns to their metrics.",
           "title": "Columns"
         },
         "table": {
@@ -153,6 +162,7 @@
             }
           ],
           "default": null,
+          "description": "Metrics evaluated once against the complete table.",
           "title": "Table"
         },
         "references": {
@@ -164,6 +174,7 @@
           "type": "object"
         },
         "checks": {
+          "description": "Metrics applied to the slices produced by this task's scope.",
           "items": {
             "anyOf": [
               {
@@ -178,6 +189,7 @@
           "type": "array"
         },
         "column_metrics": {
+          "description": "Column selectors and the metrics evaluated for each selection.",
           "items": {
             "$ref": "#/$defs/ColumnMetricRule"
           },
@@ -188,6 +200,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/ThresholdRule"
           },
+          "description": "Default accepted bounds keyed by metric name.",
           "title": "Thresholds",
           "type": "object"
         },
@@ -198,6 +211,7 @@
             },
             "type": "object"
           },
+          "description": "Column-specific accepted bounds keyed by column and metric.",
           "title": "Column Thresholds",
           "type": "object"
         },
@@ -245,7 +259,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Optional comparison of metric values with learned history."
         }
       },
       "required": [
@@ -262,11 +277,13 @@
       "properties": {
         "enabled": {
           "default": true,
+          "description": "Evaluate this task's metrics against stored baselines.",
           "title": "Enabled",
           "type": "boolean"
         },
         "sensitivity": {
           "default": "medium",
+          "description": "Detection sensitivity; higher values flag smaller deviations.",
           "enum": [
             "low",
             "medium",
@@ -277,6 +294,7 @@
         },
         "algorithm": {
           "default": "zscore",
+          "description": "Statistical method used to compare a value with its baseline.",
           "enum": [
             "zscore",
             "iqr",
@@ -287,6 +305,7 @@
         },
         "min_samples": {
           "default": 10,
+          "description": "Baseline observations required before judging a value.",
           "minimum": 1,
           "title": "Min Samples",
           "type": "integer"
@@ -299,6 +318,7 @@
       "additionalProperties": false,
       "properties": {
         "cols": {
+          "description": "Column names or regular-expression selectors for this metric group.",
           "items": {
             "type": "string"
           },
@@ -306,6 +326,7 @@
           "type": "array"
         },
         "metrics": {
+          "description": "Metrics evaluated for every selected column.",
           "items": {
             "anyOf": [
               {
@@ -419,10 +440,12 @@
       "description": "Data source definition.\n\nAttributes:\n    name: Data source name/alias\n    files: List of file or database sources\n    join: Join rules for multiple sources",
       "properties": {
         "name": {
+          "description": "Unique dataset name referenced by validation tasks.",
           "title": "Name",
           "type": "string"
         },
         "files": {
+          "description": "File, table, or query sources used to construct this dataset.",
           "items": {
             "anyOf": [
               {
@@ -437,6 +460,7 @@
           "type": "array"
         },
         "join": {
+          "description": "Ordered joins combining multiple source aliases.",
           "items": {
             "$ref": "#/$defs/JoinRule"
           },
@@ -455,14 +479,17 @@
       "additionalProperties": false,
       "properties": {
         "alias": {
+          "description": "Unique alias used to address this query result.",
           "title": "Alias",
           "type": "string"
         },
         "connection_uri": {
+          "description": "Database connection URI; use environment expansion for secrets.",
           "title": "Connection Uri",
           "type": "string"
         },
         "query": {
+          "description": "SQL query whose result becomes this source.",
           "title": "Query",
           "type": "string"
         },
@@ -476,6 +503,7 @@
             }
           ],
           "default": null,
+          "description": "Optional predicate applied to the loaded query result.",
           "title": "Row Filter"
         },
         "cols": {
@@ -495,12 +523,14 @@
             }
           ],
           "default": "All",
+          "description": "Columns to retain from the query result.",
           "title": "Cols"
         },
         "rename": {
           "additionalProperties": {
             "type": "string"
           },
+          "description": "Mapping from query-result column names to validation names.",
           "title": "Rename",
           "type": "object"
         },
@@ -513,7 +543,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Optional sampling applied to the query result."
         }
       },
       "required": [
@@ -768,12 +799,14 @@
             }
           ],
           "default": "All",
+          "description": "Columns to load, or 'All'/'None' for the corresponding selection.",
           "title": "Cols"
         },
         "rename": {
           "additionalProperties": {
             "type": "string"
           },
+          "description": "Mapping from source column names to names used during validation.",
           "title": "Rename",
           "type": "object"
         },
@@ -787,6 +820,7 @@
             }
           ],
           "default": null,
+          "description": "Optional Polars SQL predicate applied after loading the source.",
           "title": "Row Query"
         },
         "data_path": {
@@ -799,6 +833,7 @@
             }
           ],
           "default": null,
+          "description": "Dotted path selecting the record collection in JSON, YAML, or TOML.",
           "title": "Data Path"
         },
         "xpath": {
@@ -811,6 +846,7 @@
             }
           ],
           "default": null,
+          "description": "XPath expression selecting record elements from an XML document.",
           "title": "Xpath"
         },
         "json_prefix": {
@@ -839,6 +875,7 @@
             }
           ],
           "default": null,
+          "description": "Struct or JSON columns to flatten after loading.",
           "title": "Json Columns To Normalize"
         },
         "table": {
@@ -851,6 +888,7 @@
             }
           ],
           "default": null,
+          "description": "Table to read from a database or table-format source.",
           "title": "Table"
         },
         "query": {
@@ -863,6 +901,7 @@
             }
           ],
           "default": null,
+          "description": "SQL query to execute instead of reading a complete table.",
           "title": "Query"
         },
         "sampling": {
@@ -874,7 +913,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Optional source-level sampling configuration."
         }
       },
       "required": [
@@ -889,11 +929,13 @@
       "properties": {
         "enabled": {
           "default": false,
+          "description": "Start the opt-in health and metrics HTTP server for this run.",
           "title": "Enabled",
           "type": "boolean"
         },
         "port": {
           "default": 8080,
+          "description": "TCP port for the health server; zero asks the OS to choose one.",
           "maximum": 65535,
           "minimum": 0,
           "title": "Port",
@@ -901,6 +943,7 @@
         },
         "host": {
           "default": "127.0.0.1",
+          "description": "Health-server bind address; use 0.0.0.0 only intentionally.",
           "title": "Host",
           "type": "string"
         }
@@ -913,15 +956,18 @@
       "description": "A join between two file aliases within a data source.\n\n`outer` is accepted and still works, but Polars renamed it to `full` in\n0.20.29 and warns on every use. Both spellings are allowed here so\nexisting configs keep loading; `outer` is normalised to `full` before\nreaching Polars.",
       "properties": {
         "left": {
+          "description": "Left join key in '<source alias>.<column>' form.",
           "title": "Left",
           "type": "string"
         },
         "right": {
+          "description": "Right join key in '<source alias>.<column>' form.",
           "title": "Right",
           "type": "string"
         },
         "how": {
           "default": "inner",
+          "description": "Join strategy; 'outer' is accepted as a deprecated alias of 'full'.",
           "enum": [
             "inner",
             "left",
@@ -949,6 +995,7 @@
       "properties": {
         "format": {
           "default": "text",
+          "description": "Log serialization format.",
           "enum": [
             "text",
             "json"
@@ -958,6 +1005,7 @@
         },
         "level": {
           "default": "INFO",
+          "description": "Minimum emitted log severity.",
           "enum": [
             "DEBUG",
             "INFO",
@@ -977,11 +1025,13 @@
       "description": "Represents a metric with parameters.\n\nUsed in YAML configs for metrics that accept runtime parameters.\n\nExample YAML:\n    metrics:\n      - name: regex_match\n        parameters:\n          pattern: \"^[A-Z]{3}$\"\n          case_sensitive: true",
       "properties": {
         "name": {
+          "description": "Registered metric name.",
           "title": "Name",
           "type": "string"
         },
         "parameters": {
           "additionalProperties": true,
+          "description": "Keyword arguments validated against the metric's parameter schema.",
           "title": "Parameters",
           "type": "object"
         }
@@ -997,10 +1047,12 @@
       "description": "Runtime configuration for execution behavior.\n\nAttributes:\n    health: Health check configuration\n    logging: Logging configuration",
       "properties": {
         "health": {
-          "$ref": "#/$defs/HealthConfig"
+          "$ref": "#/$defs/HealthConfig",
+          "description": "Opt-in health-server configuration."
         },
         "logging": {
-          "$ref": "#/$defs/LoggingConfig"
+          "$ref": "#/$defs/LoggingConfig",
+          "description": "Log level and serialization settings."
         }
       },
       "title": "RuntimeConfig",
@@ -1081,6 +1133,7 @@
             }
           ],
           "default": null,
+          "description": "Inclusive minimum accepted metric value.",
           "title": "Min"
         },
         "max": {
@@ -1093,6 +1146,7 @@
             }
           ],
           "default": null,
+          "description": "Inclusive maximum accepted metric value.",
           "title": "Max"
         },
         "eq": {
@@ -1105,6 +1159,7 @@
             }
           ],
           "default": null,
+          "description": "Exact accepted metric value.",
           "title": "Eq"
         }
       },
@@ -1176,6 +1231,7 @@
       "description": "Optional metadata about this configuration (name, version, description, etc.)."
     },
     "sources": {
+      "description": "Named file, table, query, or joined datasets available to tasks.",
       "items": {
         "$ref": "#/$defs/DataSourceDefinition"
       },
@@ -1183,6 +1239,7 @@
       "type": "array"
     },
     "validate": {
+      "description": "Validation tasks that select data, metrics, and accepted bounds.",
       "items": {
         "$ref": "#/$defs/AnalysisTask"
       },
@@ -1198,6 +1255,7 @@
       "type": "array"
     },
     "metric_packages": {
+      "description": "Trusted Python modules imported to register custom metrics.",
       "items": {
         "type": "string"
       },
@@ -1205,9 +1263,11 @@
       "type": "array"
     },
     "degradation": {
-      "$ref": "#/$defs/DegradationPolicy"
+      "$ref": "#/$defs/DegradationPolicy",
+      "description": "Policy controlling whether independent failures stop the run."
     },
     "outputs": {
+      "description": "Ordered configured result destinations and action policies.",
       "items": {
         "additionalProperties": true,
         "type": "object"

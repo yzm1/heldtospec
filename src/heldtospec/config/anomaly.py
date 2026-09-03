@@ -17,9 +17,22 @@ class AnomalyDetectionConfig(BaseModel):
     # than they configured and nothing says so.
     model_config = ConfigDict(extra="forbid")
 
-    enabled: bool = True
-    sensitivity: Literal["low", "medium", "high"] = "medium"
-    algorithm: Literal["zscore", "iqr", "mad"] = "zscore"
+    enabled: bool = Field(
+        default=True,
+        description="Evaluate this task's metrics against stored baselines.",
+    )
+    sensitivity: Literal["low", "medium", "high"] = Field(
+        default="medium",
+        description="Detection sensitivity; higher values flag smaller deviations.",
+    )
+    algorithm: Literal["zscore", "iqr", "mad"] = Field(
+        default="zscore",
+        description="Statistical method used to compare a value with its baseline.",
+    )
     #: Minimum baseline observations required before a value is judged.
     #: Enforced in `heldtospec.cli.watch.run_detection`.
-    min_samples: int = Field(default=10, ge=1)
+    min_samples: int = Field(
+        default=10,
+        ge=1,
+        description="Baseline observations required before judging a value.",
+    )

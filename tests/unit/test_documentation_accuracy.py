@@ -12,6 +12,7 @@ import subprocess
 import sys
 import textwrap
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -203,13 +204,14 @@ def test_cli_reference_lists_every_root_option_and_subcommand() -> None:
     )
     assert not missing_commands
 
-    # Each subcommand's *own* options, which this test used to skip entirely.
-    # It checked the root parser and the list of subcommand names, so eight
-    # user-facing flags across six subcommands were undocumented and nothing
-    # noticed -- including `generate --seed`, which is the one someone
-    # reaching for reproducible synthetic data goes looking for.
+    # Descend through every nested parser. Checking only the root and each
+    # immediate child missed options on commands such as `watch run`,
+    # `lineage impact`, and `migrate config` even though this page calls itself
+    # the CLI reference.
     undocumented: dict[str, list[str]] = {}
-    for name, subparser in subparsers.choices.items():
+    pending = [((name,), child) for name, child in subparsers.choices.items()]
+    while pending:
+        path, subparser = pending.pop()
         absent = sorted(
             option
             for action in subparser._actions
@@ -217,11 +219,35 @@ def test_cli_reference_lists_every_root_option_and_subcommand() -> None:
             if option.startswith("--") and option != "--help" and option not in cli_text
         )
         if absent:
-            undocumented[name] = absent
+            undocumented[" ".join(path)] = absent
+
+        nested = next(
+            (
+                action
+                for action in subparser._actions
+                if isinstance(action, argparse._SubParsersAction)
+            ),
+            None,
+        )
+        if nested is not None:
+            pending.extend(
+                (path + (name,), child) for name, child in nested.choices.items()
+            )
     assert not undocumented, (
         f"subcommand options missing from docs/CLI.md: {undocumented}. A flag "
         "nobody documents is a flag nobody finds."
     )
+
+
+def test_generated_cli_index_matches_the_parser() -> None:
+    completed = subprocess.run(
+        [sys.executable, "scripts/generate_cli_reference.py", "--check"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert completed.returncode == 0, completed.stderr
 
 
 def test_cli_reference_documents_exactly_the_exit_codes_that_exist() -> None:
@@ -365,7 +391,10 @@ def test_current_full_config_blocks_use_compatible_metric_input_shapes() -> None
                 )
             )
 
-    assert config_count >= 20
+    # This is only a guard against the collector silently finding nothing. Do
+    # not make reader-facing pages duplicate complete configurations merely to
+    # satisfy a test count; the README was intentionally reduced to one path.
+    assert config_count >= 15
     assert not failures
 
 
@@ -719,6 +748,40 @@ def test_checked_in_json_schema_matches_root_config() -> None:
     task_properties = checked_in["$defs"]["AnalysisTask"]["properties"]
     assert "checks" in task_properties
     assert "default_metrics" not in task_properties
+
+
+def test_every_public_config_property_has_editor_help() -> None:
+    """Every property promised as an editor hover has a useful description."""
+    schema = RootConfig.model_json_schema(by_alias=True, mode="serialization")
+    missing: list[str] = []
+
+    def visit(node: Any, path: str = "$") -> None:
+        if not isinstance(node, dict):
+            return
+
+        properties = node.get("properties", {})
+        if isinstance(properties, dict):
+            for name, subschema in properties.items():
+                property_path = f"{path}.{name}"
+                if not str(subschema.get("description", "")).strip():
+                    missing.append(property_path)
+                visit(subschema, property_path)
+
+        definitions = node.get("$defs", {})
+        if isinstance(definitions, dict):
+            for name, subschema in definitions.items():
+                visit(subschema, f"{path}.$defs.{name}")
+
+        for key in ("items", "additionalProperties"):
+            visit(node.get(key), path)
+        for key in ("allOf", "anyOf", "oneOf"):
+            choices = node.get(key, [])
+            if isinstance(choices, list):
+                for choice in choices:
+                    visit(choice, path)
+
+    visit(schema)
+    assert not missing, f"schema properties without editor help: {missing}"
 
 
 def test_accepted_adrs_do_not_publish_unfinished_or_retired_contracts() -> None:

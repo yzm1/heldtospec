@@ -123,6 +123,16 @@ subcommand prints the full list.
 | `export-dbt` | `--source <name>` | Emit only the named source rather than every one in the config. |
 | `export-dbt` | `--dbt-version <n>` | dbt schema version to target. Defaults to `2`. |
 | `create-plugin` | `--output-dir <path>` | Where to scaffold the project. Defaults to the current directory. |
+| `contract init` | `--name <name>` | Set the contract name instead of deriving it from the destination. |
+| `watch learn` | `--min-samples <n>` | Require this many history samples before establishing a baseline. |
+| `watch run` | `--sensitivity <level>` | Select `low`, `medium`, or `high` anomaly sensitivity. |
+| `watch run` | `--algorithm <name>` | Select the `zscore`, `iqr`, or `mad` detector. |
+| `lineage show` | `--orientation <direction>` | Choose the rendered graph orientation. |
+| `lineage impact` | `--column <name>` | Find the downstream impact of a column. |
+| `lineage impact` | `--dataset <name>` | Limit impact analysis to a dataset. |
+| `lineage impact` | `--file <path>` | Read lineage from a saved graph file. |
+| `lineage deps` | `--check <name>` | Find the dependencies of one check. |
+| `migrate config` | `--backup` / `--no-backup` | Enable or disable the backup created for an in-place migration. |
 
 `plugins list` renders four of the six plugin entry-point groups —
 `--metrics`, `--loaders`, `--outputs`, `--scopes` — and shows all four when
@@ -382,3 +392,296 @@ mkdir -p ~/.config/fish/completions                   # Fish
 - [Environment Variables Reference](ENV_REFERENCE.md) - All environment variables
 - [Configuration Reference](CONFIG_REFERENCE.md) - YAML configuration options
 - [Performance Guide](PERFORMANCE.md) - Performance tuning tips
+
+<!-- BEGIN GENERATED CLI INDEX -->
+## Complete command and option index
+
+This section is generated from the argparse tree. Run
+`python scripts/generate_cli_reference.py` after changing a command.
+
+### `heldtospec`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `-c, --config CONFIG` | Path to a YAML config file. Repeat to merge multiple configs in order. |
+| `--out OUT` | Output file path (defaults to stdout when omitted). |
+| `--stream STREAM` | Stream results to Parquet file. |
+| `--format {table,markdown,json,csv,parquet,yaml,junit}` | Output format (default: table). Parquet requires --out. |
+| `--validate, --dry-run` | Validate config and exit without running the pipeline. |
+| `--validate-config` | Validate config syntax/schema only, without loading data or running. |
+| `--show-resolved` | Display the fully resolved config (after inheritance and includes) and exit. |
+| `--plan` | Generate an execution plan without running analysis. |
+| `--no-cache` | Disable file caching (equivalent to setting HELDTOSPEC_FILE_CACHE_SIZE=0). |
+| `--timeout TIMEOUT` | Global timeout for the pipeline execution in seconds. |
+| `--profile-execution` | Enable Python cProfile for performance debugging. |
+| `--schema-cache-path SCHEMA_CACHE_PATH` | Path to directory for caching inferred schemas. |
+| `--sample` | Enable data sampling (auto strategy if not specified). |
+| `--sample-size SAMPLE_SIZE` | Sample size (rows) when sampling is active (default: 1000). |
+| `--sample-seed SAMPLE_SEED` | Random seed for sampling (default: 42). |
+| `--sample-strategy {head,tail,random,stratified,auto}` | Sampling strategy to use (default: head). |
+| `--stratify-col COLUMN` | Column to stratify by. Required by --sample-strategy stratified, which cannot run without it. |
+| `--parallel` | Enable parallel execution (auto-detects CPU count if --workers not specified). |
+| `-j, --workers WORKERS` | Number of parallel workers for ingestion and evaluation (default: 1). |
+| `--degradation-mode {strict,allow_partial}` | Degradation mode: 'strict' (fail fast) or 'allow_partial' (continue on error). Overrides the config's degradation.continue_on_error; defaults to strict unless the config opts into partial runs. |
+| `--retry-attempts RETRY_ATTEMPTS` | Enable retries for remote sources, with this many attempts. Retries are OFF unless this or --retry-delay is given; passing only --retry-delay uses 3 attempts. |
+| `--retry-delay RETRY_DELAY` | Enable retries for remote sources, with this initial delay in seconds. Retries are OFF unless this or --retry-attempts is given; passing only --retry-attempts uses 1.0s. |
+| `--health-port HEALTH_PORT` | Port to bind the health check server (enables health server if set). |
+| `--explain` | Show Polars logical query plan (explain) for each data source. |
+| `--explain-optimized` | Show Polars optimized query plan for each data source. |
+| `--polars-threads POLARS_THREADS` | Set POLARS_MAX_THREADS (per process). Recommended with --workers > 1. |
+| `--streaming` | Enable streaming mode for data processing (reduces memory usage). |
+| `--profile-timing` | Output detailed timing information per task and data source. |
+| `--progress` | Display slice-evaluation progress on stderr (disabled by --quiet). |
+| `--no-batch-metrics` | Disable metric computation batching (vertical fusion) optimization. |
+| `-v, --verbose` | Increase verbosity: -v=DEBUG, -vv=DEBUG+libs, -vvv=full trace. |
+| `-q, --quiet` | Suppress output unless an error occurs. |
+| `--log-level LOG_LEVEL` | Explicit log level (DEBUG, INFO, WARNING, ERROR, CRITICAL). |
+| `--log-format {text,json}` | Log output format (text=rich console, json=structured data). |
+| `--redact-secrets, --no-redact-secrets` | Redact potential secrets in logs (enabled by default; use --no-redact-secrets only in a controlled environment). |
+| `--list-metrics` | List all registered metrics and exit. |
+| `--build-config BUILD_CONFIG` | Interactive builder. |
+| `--migrate-config MIGRATE_CONFIG` | Migrate a configuration file to the latest version. |
+| `--version` | show program's version number and exit |
+| `--install-completion` | Install shell completion for the current shell |
+| `--show-completion` | Show shell completion script |
+| `--completion-shell {bash,zsh,fish}` | Specify shell for completion (auto-detected if not provided) |
+| `--store-results` | Store execution results in the local history database. |
+| `--db-path DB_PATH` | Path to the history SQLite database. |
+| `--compare-to-baseline` | Report each metric against its historical baseline (avg of the last N runs). Use --baseline-tolerance to make a deviation fail the run. |
+| `--baseline-runs BASELINE_RUNS` | Number of previous runs to use for baseline calculation. |
+| `--baseline-tolerance PCT` | Fail the run when a metric deviates from its baseline by more than this percentage. Off by default, so --compare-to-baseline alone only reports. |
+
+### `heldtospec contract`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+
+### `heldtospec create-plugin`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `name` | Name of the plugin package (e.g., 'heldtospec-my-plugin') |
+| `--output-dir, -o OUTPUT_DIR` | Directory where to create the plugin (default: current dir) |
+
+### `heldtospec diff`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `old` | Path to the original dataset |
+| `new` | Path to the new dataset |
+| `--schema-only` | Only compare schemas (faster) |
+| `--format {console,json}` | Output format |
+| `--exit-code` | Exit 1 when differences are found, like `git diff --exit-code`. Off by default so existing scripts keep their exit codes. |
+
+### `heldtospec doctor`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `-c, --config CONFIG` | Path to configuration file to validate. |
+
+### `heldtospec export-dbt`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `-c, --config CONFIG` | Path to HeldToSpec config file |
+| `-o, --output OUTPUT` | Path to write dbt schema.yml output |
+| `--dbt-version {1,2}` | dbt schema version (default: 2) |
+| `--source SOURCE` | Filter to specific source name |
+
+### `heldtospec generate`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `-c, --config CONFIG` | Path to config file(s) |
+| `-o, --output OUTPUT` | Output directory or file |
+| `--rows ROWS` | Number of rows (int or dataset:count,dataset:count) |
+| `--seed SEED` | Random seed |
+| `--format {csv,parquet,json}` | Output format |
+| `--preview` | Preview data without writing |
+
+### `heldtospec infer`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `path` | Path to the dataset |
+| `--output, -o OUTPUT` | File path to write the generated config |
+| `--strictness {strict,moderate,relaxed}` | Strictness of inferred rules |
+
+### `heldtospec init`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `--output, -o OUTPUT` | Output file path for the generated config (default: heldtospec.yaml) |
+| `--non-interactive, -n` | Generate a minimal template without prompts |
+| `--template, -t {minimal,basic,comprehensive}` | Template type for non-interactive mode (default: basic) |
+
+### `heldtospec lineage`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+
+### `heldtospec migrate`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+
+### `heldtospec plugins`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+
+### `heldtospec profile`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `path` | Path to the dataset |
+| `--minimal` | Skip expensive statistics |
+| `--format {console,json}` | Output format |
+
+### `heldtospec watch`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+
+### `heldtospec contract docs`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `contract_path` | Path to the contract YAML file |
+| `--output, -o OUTPUT` | Output markdown file (defaults to stdout) |
+
+### `heldtospec contract init`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `path` | Path to data file |
+| `--name NAME` | Contract name |
+| `--output, -o OUTPUT` | Output file |
+
+### `heldtospec contract lint`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `path` | Path to the contract YAML file |
+
+### `heldtospec contract verify`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `contract_path` | Path to the contract YAML file |
+| `data_path` | Path to the data file (CSV, Parquet, JSON) |
+
+### `heldtospec lineage deps`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `-c, --config CONFIG` | Path to config file(s) |
+| `--check CHECK` | Check name |
+
+### `heldtospec lineage impact`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `-c, --config CONFIG` | Path to config file(s) |
+| `--column COLUMN` | Column name (dataset.column) |
+| `--dataset DATASET` | Dataset name |
+| `--file FILE` | File path |
+
+### `heldtospec lineage show`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `-c, --config CONFIG` | Path to config file(s) |
+| `--format {mermaid,dot}` | Output format |
+| `--orientation ORIENTATION` | Graph orientation (LR, TD, etc.) |
+
+### `heldtospec lineage validate`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `-c, --config CONFIG` | Path to config file(s) |
+
+### `heldtospec migrate config`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `config` | Path to the configuration file to migrate |
+| `-o, --output OUTPUT` | Output path (defaults to overwriting input) |
+| `--dry-run` | Simulate migration and print result without saving |
+| `--backup` | Create a backup (.bak) of the original file. Already on by default when migrating in place; use --no-backup to skip it. |
+| `--no-backup` | Overwrite the input without keeping a .bak copy. |
+
+### `heldtospec migrate gx`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `suite` | Path to GX suite JSON file |
+| `-o, --output OUTPUT` | Output HeldToSpec YAML file path (required unless --preview is used) |
+| `--preview, --dry-run` | Preview the generated configuration without saving to file |
+
+### `heldtospec plugins entrypoints`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+
+### `heldtospec plugins list`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `--metrics, -m` | Show only metrics |
+| `--loaders, -l` | Show only file loaders |
+| `--outputs, -o` | Show only output targets |
+| `--scopes, -s` | Show only scopes |
+| `--verbose, -v` | Show additional details (parameters, etc.) |
+
+### `heldtospec watch learn`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `--history-dir HISTORY_DIR` | Directory containing historical JSON run results |
+| `--min-samples MIN_SAMPLES` | Minimum samples required to learn baseline |
+
+### `heldtospec watch run`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `-c, --config CONFIG` | Path to configuration file |
+| `--sensitivity {low,medium,high}` | Anomaly detection sensitivity |
+| `--algorithm {zscore,iqr,mad}` | Detection algorithm |
+| `-v, --verbose` | Verbose output |
+
+### `heldtospec watch status`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+
+<!-- END GENERATED CLI INDEX -->

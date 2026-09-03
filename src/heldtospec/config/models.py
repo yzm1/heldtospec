@@ -57,8 +57,11 @@ class ParameterizedMetric(BaseModel):
               case_sensitive: true
     """
 
-    name: str
-    parameters: dict[str, Any] = Field(default_factory=dict)
+    name: str = Field(description="Registered metric name.")
+    parameters: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Keyword arguments validated against the metric's parameter schema.",
+    )
 
     model_config = ConfigDict(extra="forbid")
 
@@ -117,21 +120,49 @@ class FileSource(BaseModel):
 
     alias: str = Field(description="Unique identifier for this data source")
     path: str = Field(description="File path or URL")
-    cols: list[str] | Literal["All", "None"] = "All"
-    rename: dict[str, str] = Field(default_factory=dict)
-    row_filter: str | None = Field(default=None, alias="row_query")
-    data_path: str | None = None
-    xpath: str | None = None
+    cols: list[str] | Literal["All", "None"] = Field(
+        default="All",
+        description="Columns to load, or 'All'/'None' for the corresponding selection.",
+    )
+    rename: dict[str, str] = Field(
+        default_factory=dict,
+        description="Mapping from source column names to names used during validation.",
+    )
+    row_filter: str | None = Field(
+        default=None,
+        alias="row_query",
+        description="Optional Polars SQL predicate applied after loading the source.",
+    )
+    data_path: str | None = Field(
+        default=None,
+        description="Dotted path selecting the record collection in JSON, YAML, or TOML.",
+    )
+    xpath: str | None = Field(
+        default=None,
+        description="XPath expression selecting record elements from an XML document.",
+    )
     json_prefix: str | None = Field(
         default=None,
         description="ijson-style prefix path for streaming large JSON files. "
         "Examples: 'item' for top-level arrays, 'data.records.item' for nested arrays. "
         "When set, enables streaming mode via ijson (requires heldtospec[streaming]).",
     )
-    json_columns_to_normalize: list[str] | None = None
-    table: str | None = None
-    query: str | None = None
-    sampling: SamplingConfig | None = None
+    json_columns_to_normalize: list[str] | None = Field(
+        default=None,
+        description="Struct or JSON columns to flatten after loading.",
+    )
+    table: str | None = Field(
+        default=None,
+        description="Table to read from a database or table-format source.",
+    )
+    query: str | None = Field(
+        default=None,
+        description="SQL query to execute instead of reading a complete table.",
+    )
+    sampling: SamplingConfig | None = Field(
+        default=None,
+        description="Optional source-level sampling configuration.",
+    )
 
     @model_validator(mode="after")
     def _table_and_query_are_mutually_exclusive(self) -> "FileSource":
@@ -143,13 +174,27 @@ class FileSource(BaseModel):
 
 
 class DatabaseSource(BaseModel):
-    alias: str
-    connection_uri: str
-    query: str
-    row_filter: str | None = None
-    cols: list[str] | Literal["All", "None"] = "All"
-    rename: dict[str, str] = Field(default_factory=dict)
-    sampling: SamplingConfig | None = None
+    alias: str = Field(description="Unique alias used to address this query result.")
+    connection_uri: str = Field(
+        description="Database connection URI; use environment expansion for secrets."
+    )
+    query: str = Field(description="SQL query whose result becomes this source.")
+    row_filter: str | None = Field(
+        default=None,
+        description="Optional predicate applied to the loaded query result.",
+    )
+    cols: list[str] | Literal["All", "None"] = Field(
+        default="All",
+        description="Columns to retain from the query result.",
+    )
+    rename: dict[str, str] = Field(
+        default_factory=dict,
+        description="Mapping from query-result column names to validation names.",
+    )
+    sampling: SamplingConfig | None = Field(
+        default=None,
+        description="Optional sampling applied to the query result.",
+    )
 
     model_config = ConfigDict(extra="forbid")
 
@@ -163,10 +208,13 @@ class JoinRule(BaseModel):
     reaching Polars.
     """
 
-    left: str
-    right: str
+    left: str = Field(description="Left join key in '<source alias>.<column>' form.")
+    right: str = Field(description="Right join key in '<source alias>.<column>' form.")
     how: Literal["inner", "left", "right", "outer", "full", "cross", "semi", "anti"] = (
-        "inner"
+        Field(
+            default="inner",
+            description="Join strategy; 'outer' is accepted as a deprecated alias of 'full'.",
+        )
     )
 
     model_config = ConfigDict(extra="forbid")
@@ -188,23 +236,41 @@ class DataSourceDefinition(BaseModel):
         join: Join rules for multiple sources
     """
 
-    name: str
-    files: list[FileSource | DatabaseSource]
-    join: list[JoinRule] = Field(default_factory=list)
+    name: str = Field(description="Unique dataset name referenced by validation tasks.")
+    files: list[FileSource | DatabaseSource] = Field(
+        description="File, table, or query sources used to construct this dataset."
+    )
+    join: list[JoinRule] = Field(
+        default_factory=list,
+        description="Ordered joins combining multiple source aliases.",
+    )
     model_config = ConfigDict(extra="forbid")
 
 
 class ColumnMetricRule(BaseModel):
-    cols: list[str]
-    metrics: list[MetricSpec]  # Changed from list[str] to support parameterized metrics
+    cols: list[str] = Field(
+        description="Column names or regular-expression selectors for this metric group."
+    )
+    metrics: list[MetricSpec] = Field(
+        description="Metrics evaluated for every selected column."
+    )
 
     model_config = ConfigDict(extra="forbid")
 
 
 class ThresholdRule(BaseModel):
-    min: float | None = None
-    max: float | None = None
-    eq: float | None = None  # Exact value match
+    min: float | None = Field(
+        default=None,
+        description="Inclusive minimum accepted metric value.",
+    )
+    max: float | None = Field(
+        default=None,
+        description="Inclusive maximum accepted metric value.",
+    )
+    eq: float | None = Field(
+        default=None,
+        description="Exact accepted metric value.",
+    )
 
     model_config = ConfigDict(extra="forbid")
 
@@ -283,7 +349,9 @@ class AnalysisTask(BaseModel):
         description="Optional human-readable description of the validation task",
     )
     data_source_name: str = Field(
-        serialization_alias="dataset", validation_alias="dataset"
+        serialization_alias="dataset",
+        validation_alias="dataset",
+        description="Name of the source dataset this task validates.",
     )
     # Scope names are registry keys, so this must remain open to third-party
     # `heldtospec.scopes` entry points. A Literal of built-ins made the documented
@@ -293,19 +361,42 @@ class AnalysisTask(BaseModel):
         serialization_alias="scope",
         validation_alias=AliasChoices("scope", "view"),
         min_length=1,
+        description="Registered scope that determines the rows and columns metrics see.",
     )
 
     scope_options: dict[str, Any] = Field(
         default_factory=dict,
         validation_alias=AliasChoices("scope_options", "strategy_options"),
+        description="Options passed to the selected scope implementation.",
     )
-    group_by: str | list[str] | None = None
-    order_by: str | list[str] | None = None
-    sample_size: int | None = None
-    sample_seed: int | None = None
-    expr: str | None = None
-    columns: dict[str, list[MetricSpec]] | None = None
-    table: list[MetricSpec] | None = None
+    group_by: str | list[str] | None = Field(
+        default=None,
+        description="Shorthand for the scope's group_by option.",
+    )
+    order_by: str | list[str] | None = Field(
+        default=None,
+        description="Shorthand for the scope's order_by option.",
+    )
+    sample_size: int | None = Field(
+        default=None,
+        description="Shorthand for the scope's row-count sampling option.",
+    )
+    sample_seed: int | None = Field(
+        default=None,
+        description="Shorthand seed for deterministic sampling.",
+    )
+    expr: str | None = Field(
+        default=None,
+        description="Shorthand Polars SQL expression added as an expr_check metric.",
+    )
+    columns: dict[str, list[MetricSpec]] | None = Field(
+        default=None,
+        description="Shorthand mapping from individual columns to their metrics.",
+    )
+    table: list[MetricSpec] | None = Field(
+        default=None,
+        description="Metrics evaluated once against the complete table.",
+    )
 
     # Cross-table validation: references to other data sources
     references: dict[str, str] = Field(
@@ -362,10 +453,20 @@ class AnalysisTask(BaseModel):
         default_factory=list,
         validation_alias=AliasChoices("default_metrics", "checks"),
         serialization_alias="checks",
-    )  # Changed to support parameterized metrics
-    column_metrics: list[ColumnMetricRule] = Field(default_factory=list)
-    thresholds: dict[str, ThresholdRule] = Field(default_factory=dict)
-    column_thresholds: dict[str, dict[str, ThresholdRule]] = Field(default_factory=dict)
+        description="Metrics applied to the slices produced by this task's scope.",
+    )
+    column_metrics: list[ColumnMetricRule] = Field(
+        default_factory=list,
+        description="Column selectors and the metrics evaluated for each selection.",
+    )
+    thresholds: dict[str, ThresholdRule] = Field(
+        default_factory=dict,
+        description="Default accepted bounds keyed by metric name.",
+    )
+    column_thresholds: dict[str, dict[str, ThresholdRule]] = Field(
+        default_factory=dict,
+        description="Column-specific accepted bounds keyed by column and metric.",
+    )
 
     # Pluggable validators (11.8.4) - more flexible than ThresholdRule
     validators: dict[str, ValidatorConfig] | None = Field(
@@ -381,6 +482,7 @@ class AnalysisTask(BaseModel):
     anomaly_detection: AnomalyDetectionConfig | None = Field(
         default=None,
         validation_alias=AliasChoices("anomaly_detection", "anomaly"),
+        description="Optional comparison of metric values with learned history.",
     )
 
     @model_validator(mode="after")
@@ -714,19 +816,30 @@ class RootConfig(BaseModel):
         default_factory=list,
         validation_alias=AliasChoices("data_sources", "sources", "datasets"),
         serialization_alias="sources",
+        description="Named file, table, query, or joined datasets available to tasks.",
     )
     analysis_tasks: list[AnalysisTask] = Field(
         default_factory=list,
         validation_alias=AliasChoices("analysis_tasks", "validate", "estimators"),
         serialization_alias="validate",
+        description="Validation tasks that select data, metrics, and accepted bounds.",
     )
     document: list[DocumentValidation] = Field(
         default_factory=list,
         description="Non-tabular document validation tasks (JSON, YAML, TOML files).",
     )
-    metric_packages: list[str] = Field(default_factory=list)
-    degradation: DegradationPolicy = Field(default_factory=DegradationPolicy)
-    outputs: list[dict[str, Any]] = Field(default_factory=list)
+    metric_packages: list[str] = Field(
+        default_factory=list,
+        description="Trusted Python modules imported to register custom metrics.",
+    )
+    degradation: DegradationPolicy = Field(
+        default_factory=DegradationPolicy,
+        description="Policy controlling whether independent failures stop the run.",
+    )
+    outputs: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Ordered configured result destinations and action policies.",
+    )
     runtime: RuntimeConfig = Field(
         default_factory=RuntimeConfig,
         description="Runtime execution configuration (health and logging)",
