@@ -120,6 +120,7 @@ tradeoffs, and current limits.
 - [Getting Started](GETTING_STARTED.md) — complete first-run tutorial
 - [Features](FEATURES.md) — implemented capabilities and formats
 - [Metrics Library](METRICS.md) — built-in validation metrics
+- [Custom Metrics Quick Start](CUSTOM_METRICS_QUICKSTART.md) — write and load a project metric
 - [Data Contracts](CONTRACTS.md) — contract structure and verification behavior
 - [Examples](examples.md) — configurations for representative workflows
 - [Privacy and Network Access](PRIVACY.md) — local behavior and opt-in integrations

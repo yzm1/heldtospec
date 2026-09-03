@@ -110,7 +110,7 @@ def test_brand_assets_are_valid_published_svg_files():
 
     assert "docs/assets/brand/heldtospec-mark.svg" in readme
     assert "assets/brand/heldtospec-mark.svg" in mkdocs
-    assert "recursive-include docs *.md *.svg *.png" in manifest
+    assert "recursive-include docs *.md *.txt *.html *.svg *.png *.json" in manifest
     assert "BRAND.md" in mkdocs
 
 

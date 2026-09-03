@@ -8,6 +8,7 @@ from pathlib import Path
 
 import jsonschema
 import polars as pl
+import pytest
 
 from heldtospec.api import ValidationResult
 
@@ -16,9 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 def test_result_envelope_matches_the_published_schema() -> None:
     schema = json.loads(
-        (REPO_ROOT / "docs/heldtospec-result-schema.json").read_text(
-            encoding="utf-8"
-        )
+        (REPO_ROOT / "docs/heldtospec-result-schema.json").read_text(encoding="utf-8")
     )
     jsonschema.Draft202012Validator.check_schema(schema)
 
@@ -71,9 +70,39 @@ def test_reader_interfaces_are_published_in_navigation() -> None:
 
     for page in (
         "CONFIGURATION.md",
+        "CUSTOM_METRICS_QUICKSTART.md",
         "RESULT_FORMATS.md",
         "GLOSSARY.md",
         "FAQ.md",
         "SECURITY.md",
     ):
         assert page in navigation
+
+
+def test_site_publishes_discovery_and_social_metadata() -> None:
+    mkdocs = (REPO_ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    override = (REPO_ROOT / "docs/overrides/main.html").read_text(encoding="utf-8")
+    llms = (REPO_ROOT / "docs/llms.txt").read_text(encoding="utf-8")
+
+    assert "custom_dir: docs/overrides" in mkdocs
+    for attribute in ("og:title", "og:description", "og:image", "twitter:card"):
+        assert attribute in override
+    assert "https://yzm1.github.io/heldtospec/" in llms
+    assert "Configuration reference" in llms
+
+
+def test_custom_metric_quickstart_code_executes(registry_cleanup) -> None:
+    guide = (REPO_ROOT / "docs/CUSTOM_METRICS_QUICKSTART.md").read_text(
+        encoding="utf-8"
+    )
+    first_python_block = re.search(r"```python\n(.*?)```", guide, flags=re.DOTALL)
+    assert first_python_block is not None
+    namespace: dict[str, object] = {"__name__": "my_metrics"}
+    exec(
+        compile(first_python_block.group(1), "<custom-metric-quickstart>", "exec"),
+        namespace,
+    )
+
+    metric = namespace["required_id_rate"]
+    assert callable(metric)
+    assert metric(pl.LazyFrame({"id": [1, None, 3]})) == pytest.approx(200 / 3)

@@ -155,7 +155,7 @@ resolution, and execution limits.
 - [Brand Guide](docs/BRAND.md): Positioning, voice, naming, logo assets, and color
 - [Configuration Reference](docs/CONFIG_REFERENCE.md): Complete YAML schema
 - [Built-in Metrics](docs/METRICS.md): Complete list of built-in metrics
-- [Custom Metrics](docs/CUSTOM_METRICS.md): Writing your own metrics
+- [Custom Metrics Quick Start](docs/CUSTOM_METRICS_QUICKSTART.md): Write and load a project metric
 - [Performance Guide](docs/PERFORMANCE.md): Optimization tips
 - [Benchmark Methodology](benchmarks/README.md): Workloads, baselines, and regression rules
 - [Privacy and Network Access](docs/PRIVACY.md): Telemetry policy and opt-in network behavior

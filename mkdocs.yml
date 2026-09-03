@@ -13,6 +13,7 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  custom_dir: docs/overrides
   logo: assets/brand/heldtospec-mark.svg
   favicon: assets/brand/heldtospec-mark.svg
   # Use system fonts so the documentation build does not request remote fonts.
@@ -163,7 +164,7 @@ nav:
       - Schema Inference: SCHEMA_INFERENCE.md
 
   - Extensions:
-      - Custom Metrics: CUSTOM_METRICS.md
+      - Custom Metrics Quick Start: CUSTOM_METRICS_QUICKSTART.md
       - Custom Scopes: CUSTOM_SCOPES.md
       - Custom Data Sources: CUSTOM_DATA_SOURCES.md
       - Custom Outputs: CUSTOM_OUTPUTS.md
@@ -173,6 +174,7 @@ nav:
   - Reference:
       - Configuration: CONFIG_REFERENCE.md
       - Metrics Library: METRICS.md
+      - Custom Metrics Handbook: CUSTOM_METRICS.md
       - CLI: CLI.md
       - Result Formats: RESULT_FORMATS.md
       - Environment Variables: ENV_REFERENCE.md
@@ -212,6 +214,7 @@ nav:
 
   - About:
       - Frequently Asked Questions: FAQ.md
+      - Support Policy: https://github.com/yzm1/heldtospec/blob/main/SUPPORT.md
       - Code of Conduct: https://github.com/yzm1/heldtospec/blob/main/CODE_OF_CONDUCT.md
       - License: https://github.com/yzm1/heldtospec/blob/main/LICENSE
       - Changelog: https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md

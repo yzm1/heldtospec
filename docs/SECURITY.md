@@ -26,6 +26,14 @@ Expressions in `expr_check` and `row_filter` go through Polars' SQL expression
 parser rather than Python evaluation. That does not reduce the broader trust
 granted to sources, plugins, and outputs.
 
+## Custom Python extensions
+
+Custom metrics and plugins are ordinary Python code, not sandboxed formulas.
+Installing a package makes its import-time code available to Python; selecting
+it through `metric_packages` or an entry point then loads it into the
+HeldToSpec process. Pin and review third-party extension packages, and run them
+with the least filesystem, network, and credential access the validation needs.
+
 ## What HeldToSpec protects
 
 Security reports are especially useful when they demonstrate:

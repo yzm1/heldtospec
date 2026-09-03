@@ -1,0 +1,40 @@
+# HeldToSpec
+
+> HeldToSpec is an open-source, local-first Python data validation library and
+> CLI. It turns reviewable YAML into explainable quality gates for batch
+> pipelines.
+
+HeldToSpec is pre-1.0 software. Prefer the versioned documentation that matches
+the installed package, and do not assume a feature exists unless its reference
+page documents it.
+
+## Start here
+
+- [Overview](https://yzm1.github.io/heldtospec/): Category, fit, and quick start
+- [Getting started](https://yzm1.github.io/heldtospec/GETTING_STARTED/): Runnable first validation
+- [Choosing HeldToSpec](https://yzm1.github.io/heldtospec/CHOOSING_HELDTOSPEC/): Scope, tradeoffs, and non-goals
+- [Configuration basics](https://yzm1.github.io/heldtospec/CONFIGURATION/): Small configurations and composition
+- [Examples](https://yzm1.github.io/heldtospec/examples/): Runnable scenarios and prerequisites
+
+## Reference
+
+- [Configuration reference](https://yzm1.github.io/heldtospec/CONFIG_REFERENCE/): Complete YAML fields and semantics
+- [CLI reference](https://yzm1.github.io/heldtospec/CLI/): Generated commands, options, and exit codes
+- [Metrics library](https://yzm1.github.io/heldtospec/METRICS/): Built-in metrics and value scales
+- [Result formats](https://yzm1.github.io/heldtospec/RESULT_FORMATS/): Versioned result envelope and tabular exports
+- [Environment variables](https://yzm1.github.io/heldtospec/ENV_REFERENCE/): Runtime environment contract
+- [Glossary](https://yzm1.github.io/heldtospec/GLOSSARY/): HeldToSpec vocabulary
+
+## Extend and embed
+
+- [Python library usage](https://yzm1.github.io/heldtospec/LIBRARY_USAGE/): Stable entry points and examples
+- [Custom metrics quick start](https://yzm1.github.io/heldtospec/CUSTOM_METRICS_QUICKSTART/): First project metric
+- [Plugin system](https://yzm1.github.io/heldtospec/plugins/): Entry points and plugin discovery
+- [API reference](https://yzm1.github.io/heldtospec/api/core/): Generated Python API documentation
+
+## Trust and maintenance
+
+- [Security and trust model](https://yzm1.github.io/heldtospec/SECURITY/): Executable inputs, boundaries, and private reporting
+- [Privacy and network access](https://yzm1.github.io/heldtospec/PRIVACY/): Local defaults and opt-in network behavior
+- [Maintenance policy](https://yzm1.github.io/heldtospec/MAINTENANCE/): Supported Python versions and deprecation policy
+- [Repository](https://github.com/yzm1/heldtospec): Source, issues, policies, and changelog

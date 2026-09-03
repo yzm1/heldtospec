@@ -23,7 +23,7 @@ recursive-include examples *.yaml *.json *.csv
 prune examples/data/runs
 
 # Documentation and brand assets
-recursive-include docs *.md *.svg *.png *.json
+recursive-include docs *.md *.txt *.html *.svg *.png *.json
 
 # The plugin scaffold is package data, including its own tests. Keep this
 # directive before the global exclusions so local bytecode can never leak into
