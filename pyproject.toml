@@ -157,6 +157,7 @@ dev = [
     "pytest-cov",
     "pytest-asyncio>=0.24",  # For heldtospec.ratelimit.TokenBucket tests
     "hypothesis",
+    "jsonschema>=4.23",  # Validate published configuration/result schemas
     "ruff",
     "mypy",
     "bandit",     # Step 4 of the CONTRIBUTING gate; pinned for CI in
@@ -181,7 +182,7 @@ dev = [
 [project.urls]
 Homepage = "https://github.com/yzm1/heldtospec"
 Changelog = "https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md"
-Documentation = "https://github.com/yzm1/heldtospec/tree/main/docs"
+Documentation = "https://yzm1.github.io/heldtospec/"
 Issues = "https://github.com/yzm1/heldtospec/issues"
 Repository = "https://github.com/yzm1/heldtospec"
 

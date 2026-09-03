@@ -5,6 +5,7 @@
 site_name: HeldToSpec
 site_description: Open-source data quality gates for Python pipelines.
 site_author: HeldToSpec Contributors
+site_url: https://yzm1.github.io/heldtospec/
 
 repo_name: yzm1/heldtospec
 repo_url: https://github.com/yzm1/heldtospec
@@ -147,17 +148,11 @@ nav:
   - Getting Started:
       - Quick Start: GETTING_STARTED.md
       - Choosing HeldToSpec: CHOOSING_HELDTOSPEC.md
-      - Configuration Basics: CONFIG_REFERENCE.md
-      - Schema Inference: SCHEMA_INFERENCE.md
+      - Configuration Basics: CONFIGURATION.md
       - Examples: examples.md
 
   - User Guide:
       - Features: FEATURES.md
-      - Metrics Library: METRICS.md
-      - Custom Metrics: CUSTOM_METRICS.md
-      - Custom Scopes: CUSTOM_SCOPES.md
-      - Custom Data Sources: CUSTOM_DATA_SOURCES.md
-      - Custom Outputs: CUSTOM_OUTPUTS.md
       - Contracts & SLOs: CONTRACTS.md
       - Test Data Generation: TEST_DATA.md
       - Diff Analysis: DIFF.md
@@ -165,20 +160,33 @@ nav:
       - Profiling: PROFILING.md
       - History & Baselines: HISTORY_FEATURE.md
       - Anomaly Detection: ANOMALY_DETECTION.md
-      - CLI Reference: CLI.md
+      - Schema Inference: SCHEMA_INFERENCE.md
+
+  - Extensions:
+      - Custom Metrics: CUSTOM_METRICS.md
+      - Custom Scopes: CUSTOM_SCOPES.md
+      - Custom Data Sources: CUSTOM_DATA_SOURCES.md
+      - Custom Outputs: CUSTOM_OUTPUTS.md
+      - Plugin System: plugins.md
+      - Plugin Compatibility: PLUGIN_API_VERSIONING.md
+
+  - Reference:
+      - Configuration: CONFIG_REFERENCE.md
+      - Metrics Library: METRICS.md
+      - CLI: CLI.md
+      - Result Formats: RESULT_FORMATS.md
+      - Environment Variables: ENV_REFERENCE.md
+      - Glossary: GLOSSARY.md
 
   - Advanced:
       - Performance Optimization: PERFORMANCE.md
       - Library Usage: LIBRARY_USAGE.md
       - Orchestrator Integration: ORCHESTRATORS.md
-      - Plugin System: plugins.md
-      - Plugin Compatibility: PLUGIN_API_VERSIONING.md
       - API Versioning: API_VERSIONING.md
       - Storage Protocols: STORAGE_PROTOCOLS.md
-      - Environment Variables: ENV_REFERENCE.md
       - Deployment: DEPLOYMENT.md
       - Debugging: DEBUGGING.md
-      - Security: SECURITY.md
+      - Security and Trust Model: SECURITY.md
       - Privacy and Network Access: PRIVACY.md
 
   - API Reference:
@@ -203,6 +211,7 @@ nav:
       - Migrating from Great Expectations: MIGRATING_FROM_GX.md
 
   - About:
+      - Frequently Asked Questions: FAQ.md
       - Code of Conduct: https://github.com/yzm1/heldtospec/blob/main/CODE_OF_CONDUCT.md
       - License: https://github.com/yzm1/heldtospec/blob/main/LICENSE
       - Changelog: https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md

@@ -197,15 +197,18 @@ def test_scope_privacy_and_maintenance_guides_are_publicly_linked():
     assert "No public package release" in readme
 
 
-def test_documentation_config_has_no_provisional_tracking_or_dead_site_url():
+def test_documentation_config_has_canonical_public_url_and_no_tracking():
     mkdocs = yaml.load(
         (REPO_ROOT / "mkdocs.yml").read_text(encoding="utf-8"),
         Loader=yaml.BaseLoader,
     )
 
-    assert "site_url" not in mkdocs
+    assert mkdocs["site_url"] == "https://yzm1.github.io/heldtospec/"
     assert "analytics" not in mkdocs["extra"]
     assert mkdocs["theme"]["font"] == "false"
+
+    project = _pyproject()["project"]
+    assert project["urls"]["Documentation"] == mkdocs["site_url"]
 
 
 def test_notice_distinguishes_original_work_from_separate_dependencies():
