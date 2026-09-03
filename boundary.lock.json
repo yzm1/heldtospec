@@ -229,7 +229,7 @@
       ],
       "external_consumers": [],
       "fingerprints": {
-        "exact": "a47fb66d7d89c398a7cc0c9eea2187f38f0bc7f9de55dc06bcf9a28aa1568499",
+        "exact": "98979b2da7fcff6a7e8ac1dcfaf9f3924f022433e63cd087fdb59ac61b026c66",
         "behavior": null,
         "boundary": "91da049ac843350e83644d9c3082daefb9df57a0a379389a18c39cd0f24cb0a3",
         "compat": null
@@ -273,9 +273,9 @@
         "project-maintainers"
       ],
       "fingerprints": {
-        "exact": "f8873333acbee0d04e95c38e89b202028276e8d28bc231309a7e585791515fbc",
+        "exact": "072e5fc0f7a9c85a68fb467587ea5e7987546394ad4176058b97ecdfa21af347",
         "behavior": null,
-        "boundary": "edfa1251798959ea5c1348a784c54d54525463a33dec453142a95e7b8e937c46",
+        "boundary": "8833e3fd7953a664ad907b181376762625e72b34c01651f41c715097ddda776f",
         "compat": null
       },
       "semver": {
@@ -391,12 +391,12 @@
         "quality-tooling",
         "release-automation"
       ],
-      "fingerprint": "e9bb61f686b3b6a04c7db252b323cd6f494f2c14bc509d5fed9e22b9a624cf5f",
+      "fingerprint": "a8466385981426b7e592042a54814d85b01078496e91265e8b6f074acf042866",
       "component_digests": {
         "benchmark-contract": "5f8923630e068bb34ed3902e8e38bd165eb2f6c42c6c69ac898a616db6ca01d1",
         "ci-tool-profile": "fea5a701a3ac782fc1a7cb834aa4d59432e8a5de4d0af7fd8d3293ff0b5624b1",
-        "quality-tooling": "a47fb66d7d89c398a7cc0c9eea2187f38f0bc7f9de55dc06bcf9a28aa1568499",
-        "release-automation": "f8873333acbee0d04e95c38e89b202028276e8d28bc231309a7e585791515fbc"
+        "quality-tooling": "98979b2da7fcff6a7e8ac1dcfaf9f3924f022433e63cd087fdb59ac61b026c66",
+        "release-automation": "072e5fc0f7a9c85a68fb467587ea5e7987546394ad4176058b97ecdfa21af347"
       }
     }
   }
