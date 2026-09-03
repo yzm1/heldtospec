@@ -1,4 +1,4 @@
-# 20. Output Target Plugin System
+# 20. Output target plugin system
 
 Date: 2026-01-04
 
@@ -58,7 +58,7 @@ Installable plugins expose the class through the `heldtospec.outputs` entry-poin
 group. Import-time decorator registration remains useful for in-process
 extensions.
 
-### Config Usage
+### Config usage
 
 ```yaml
 outputs:
@@ -88,7 +88,7 @@ outputs:
       Authorization: Bearer ${API_TOKEN}
 ```
 
-### Built-in Outputs
+### Built-in outputs
 
 | Type | Description |
 |------|-------------|
@@ -104,7 +104,7 @@ outputs:
 | `email` | SMTP email |
 | `prometheus` | Prometheus textfile or Pushgateway |
 
-### Example Plugin Outputs
+### Example plugin outputs
 
 | Type | Package | Description |
 |------|---------|-------------|

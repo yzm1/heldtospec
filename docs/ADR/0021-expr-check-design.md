@@ -1,4 +1,4 @@
-# 21. Expr Check Design
+# 21. Expr check design
 
 Date: 2026-01-04
 
@@ -55,7 +55,7 @@ if self.expr:
     self.default_metrics.append(metric)
 ```
 
-### Expression Evaluation
+### Expression evaluation
 
 ```python
 @register_metric(category="validation")
@@ -76,7 +76,7 @@ def expr_check(df: pl.LazyFrame, expression: str) -> MetricResult:
     )
 ```
 
-### Security: Safe Expression Parsing
+### Security: safe expression parsing
 
 Expressions are parsed in a restricted namespace:
 - Only `pl.col()`, `pl.lit()`, and Polars expression methods allowed

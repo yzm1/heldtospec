@@ -1,4 +1,4 @@
-# Core API Reference
+# Core API reference
 
 Use the top-level `heldtospec` package for application code. It exposes the
 configuration model, validation functions, result type, and public exception

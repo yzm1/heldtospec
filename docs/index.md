@@ -3,7 +3,7 @@
 <img class="hts-hero__mark" src="assets/brand/heldtospec-mark.svg" alt="HeldToSpec logo">
 <p class="hts-eyebrow">OPEN SOURCE · LOCAL FIRST · AUTOMATION READY</p>
 
-# Define what good data looks like. Hold every run to it.
+# Define what good data looks like. hold every run to it.
 
 <p class="hts-hero__lede">HeldToSpec turns version-controlled YAML into
 explainable pass/fail decisions wherever Python batch pipelines run.</p>
@@ -27,7 +27,7 @@ applies the same rules on a laptop, in CI, or from an orchestrator.
 
 ## The gap HeldToSpec fills
 
-Data checks are easy to write and expensive to operationalize. Each script
+Data checks start small and become expensive to operationalize. Each script
 eventually needs configuration, repeatable execution, stable exit behavior,
 structured output, and useful failure evidence. A hosted platform solves a
 broader problem, but can be more machinery than a local batch gate needs.

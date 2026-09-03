@@ -1,4 +1,4 @@
-# Maintenance and Support Policy
+# Maintenance and support policy
 
 HeldToSpec is pre-1.0 software under active development. There is no committed
 release date or fixed release cadence.

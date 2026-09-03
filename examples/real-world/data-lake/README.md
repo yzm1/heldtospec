@@ -1,4 +1,4 @@
-# Data Lake Star Schema Validation Example
+# Data lake star schema validation example
 
 This example demonstrates data quality validation for a data lake with multiple related tables using HeldToSpec.
 
@@ -6,7 +6,7 @@ This example demonstrates data quality validation for a data lake with multiple 
 
 Modern data lakes often follow star or snowflake schemas with fact and dimension tables. This example showcases validation checks across multiple tables, simulating a typical e-commerce data warehouse with orders (fact), customers, products, and warehouses (dimensions).
 
-## Sample Data
+## Sample data
 
 ### Tables
 
@@ -17,7 +17,7 @@ Modern data lakes often follow star or snowflake schemas with fact and dimension
 | products.csv | Dimension | 6 | Product catalog |
 | warehouses.csv | Dimension | 3 | Warehouse locations |
 
-### Intentional Data Quality Issues
+### Intentional data quality issues
 
 | Issue | Table | Row | Description |
 |-------|-------|-----|-------------|
@@ -29,9 +29,9 @@ The config declares the three dimension tables under each fact-table task's
 `references` map and checks all three foreign keys with
 `referential_integrity`.
 
-## Validation Checks
+## Validation checks
 
-### Orders (Fact Table)
+### Orders (fact table)
 
 | Check | Metric | Threshold | Purpose |
 |-------|--------|-----------|---------|
@@ -41,7 +41,7 @@ The config declares the three dimension tables under each fact-table task's
 | Quantity positive | `column_min` | min: 1 | Valid order quantities |
 | Discount range | `column_min`/`column_max` | 0-100% | Valid discount percentages |
 
-### Customers (Dimension)
+### Customers (dimension)
 
 | Check | Metric | Threshold | Purpose |
 |-------|--------|-----------|---------|
@@ -51,7 +51,7 @@ The config declares the three dimension tables under each fact-table task's
 | Region valid | `regex_match` | min: 100% | NORTH/SOUTH/EAST/WEST |
 | Email format | `email_format` | min: 95% | Valid email addresses |
 
-### Products (Dimension)
+### Products (dimension)
 
 | Check | Metric | Threshold | Purpose |
 |-------|--------|-----------|---------|
@@ -60,7 +60,7 @@ The config declares the three dimension tables under each fact-table task's
 | Price positive | `column_min` | min: 0.01 | Valid pricing |
 | Stock non-negative | `column_min` | min: 0 | Valid inventory |
 
-### Warehouses (Dimension)
+### Warehouses (dimension)
 
 | Check | Metric | Threshold | Purpose |
 |-------|--------|-----------|---------|
@@ -69,7 +69,7 @@ The config declares the three dimension tables under each fact-table task's
 | Capacity positive | `column_min` | min: 1 | Valid capacity |
 | Region valid | `regex_match` | min: 100% | NORTH/SOUTH/EAST/WEST |
 
-## Running the Example
+## Running the example
 
 From the repository root:
 
@@ -81,12 +81,12 @@ heldtospec -c examples/real-world/data-lake/config.yaml
 heldtospec -c examples/real-world/data-lake/config.yaml --format json --out results.json
 ```
 
-## Expected Results
+## Expected results
 
 The per-table checks pass. The three referential-integrity tasks fail as
 intended, identifying the orphan customer, product, and warehouse references.
 
-## Use Cases
+## Use cases
 
 This example is applicable for:
 
@@ -96,7 +96,7 @@ This example is applicable for:
 - **Medallion architecture**: Bronze/Silver/Gold layer validation
 - **Star/snowflake schemas**: Dimension and fact table quality
 
-## Schema Overview
+## Schema overview
 
 ```
                     ┌─────────────────┐
@@ -123,9 +123,9 @@ This example is applicable for:
                      └───────────────┘
 ```
 
-## Extending This Example
+## Extending this example
 
-### Cross-Table Validation
+### Cross-table validation
 ```yaml
 - name: orders_customer_fk
   dataset: orders
@@ -143,7 +143,7 @@ This example is applicable for:
       min: 1.0
 ```
 
-### Additional Checks to Consider
+### Additional checks to consider
 
 - **Cardinality validation**: Ensure expected 1:N relationships
 - **Date consistency**: Order dates after customer creation dates

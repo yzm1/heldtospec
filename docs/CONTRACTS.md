@@ -1,4 +1,4 @@
-# Data Contracts
+# Data contracts
 
 A HeldToSpec contract records dataset ownership, consumers, schema declarations,
 column constraints, and selected service-level checks in a standalone YAML

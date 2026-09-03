@@ -1,9 +1,9 @@
-# Benchmark Results: 10M Row Ingestion Test
+# Benchmark results: 10M row ingestion test
 
 **Date**: 2026-01-02  
 **Task**: 7.1.6 - Run benchmarks on 10M row CSV and report throughput
 
-## Results Summary
+## Results summary
 
 | Format  | Rows       | Time (s) | Throughput (rows/s) |
 |---------|------------|----------|---------------------|
@@ -18,7 +18,7 @@
 | Parquet | 1,000,000  | 0.0563   | 17,767,600          |
 | **Parquet** | **10,000,000** | **0.3183** | **31,415,611** |
 
-## Key Findings
+## Key findings
 
 1. **10M Row Performance**:
    - CSV: 0.62 seconds → **16.25M rows/second**
@@ -35,7 +35,7 @@
    - CSV is acceptable for datasets < 1M rows
    - HeldToSpec can handle 10M+ row datasets efficiently
 
-## Test Environment
+## Test environment
 
 - Python: 3.12.12
 - Polars: Latest

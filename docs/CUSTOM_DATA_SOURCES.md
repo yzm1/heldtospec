@@ -1,4 +1,4 @@
-# Custom Data Sources
+# Custom data sources
 
 HeldToSpec supports a plugin system for adding custom data sources. This allows you to ingest data from formats or systems not supported out-of-the-box (e.g., proprietary file formats, APIs, specialized databases).
 
@@ -26,14 +26,14 @@ class DataSourcePlugin(Protocol):
         ...
 ```
 
-## Creating a Plugin
+## Creating a plugin
 
 To create a custom data source plugin:
 
 1.  Create a class that implements the `DataSourcePlugin` protocol.
 2.  Decorate it with `@register_source` (if part of the codebase) or register it via entry points (for external packages).
 
-### Example: Custom API Source
+### Example: custom API source
 
 Suppose you want to load data from a REST API.
 
@@ -65,7 +65,7 @@ class MyApiPlugin:
         return pl.DataFrame(data).lazy()
 ```
 
-## Registering via Entry Points
+## Registering via entry points
 
 If you are distributing your plugin as a separate Python package, you can use `entry_points` in your `pyproject.toml` or `setup.py`.
 
@@ -84,7 +84,7 @@ Plugins work with the existing `FileSource` or `DatabaseSource` configuration mo
 -   `FileSource`: Use the `path` field to pass connection strings or identifiers (e.g., `s3://...`, `api://...`).
 -   `DatabaseSource`: Use `connection_uri` and `query`.
 
-## Built-in Plugins
+## Built-in plugins
 
 HeldToSpec comes with built-in plugins for:
 -   CSV, Parquet, JSON, Arrow, Avro (via `GenericFilePlugin` and `loaders`)

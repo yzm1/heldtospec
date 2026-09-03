@@ -1,4 +1,4 @@
-# 8. Strategy Simplification
+# 8. Strategy simplification
 
 Date: 2024-05-22
 

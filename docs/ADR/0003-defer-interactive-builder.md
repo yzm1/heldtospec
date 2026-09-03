@@ -1,4 +1,4 @@
-# 3. Defer Interactive Builder
+# 3. Defer interactive builder
 
 Date: 2024-05-22
 
@@ -8,7 +8,9 @@ Accepted
 
 ## Context
 
-An interactive configuration builder was initially planned for the v0.1 release to help users generate YAML configuration files. However, the initial implementation was brittle and added significant complexity to the codebase at a time when the core configuration schema was still evolving.
+The v0.1 plan included an interactive builder for generating YAML
+configuration files. The initial implementation proved brittle and added
+significant complexity while the core configuration schema still changed.
 
 ## Decision
 

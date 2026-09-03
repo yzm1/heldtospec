@@ -1,4 +1,4 @@
-# Orchestrator Integration
+# Orchestrator integration
 
 HeldToSpec does not require orchestrator-specific packages. Call the public
 `heldtospec.validate(...)` API inside an Airflow task, Dagster asset, or Prefect

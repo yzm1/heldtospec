@@ -1,4 +1,4 @@
-# 19. Orchestrator Integration Approach
+# 19. Orchestrator integration approach
 
 Date: 2026-01-04
 
@@ -15,7 +15,7 @@ Data teams use workflow orchestrators (Airflow, Dagster, Prefect) to schedule an
 
 ## Decision
 
-### Principle: Python API is the Integration Point
+### Principle: Python API is the integration point
 
 HeldToSpec core provides a clean programmatic entry point:
 
@@ -39,10 +39,10 @@ argument.
 
 All orchestrator integrations call this API from a native Python task.
 
-### No Orchestrator-specific Packages
+### No orchestrator-specific packages
 
 The original proposal called for separate `heldtospec-airflow`, `heldtospec-dagster`,
-and `heldtospec-prefect` distributions. That package split was not adopted. It
+and `heldtospec-prefect` distributions. Maintainers rejected that package split. It
 would duplicate a small Python wrapper three times and create release and
 compatibility obligations without adding a capability unavailable through
 the public API.
@@ -54,7 +54,7 @@ The supported integration is therefore:
 3. Fail or branch on `result.passed`, and persist only the result details the
    workflow needs.
 
-### Why Not Extensible Operators?
+### Why not extensible operators?
 
 Operators are **not** user-extensible because:
 1. Each orchestrator has its own plugin/operator pattern

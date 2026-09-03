@@ -1,4 +1,4 @@
-# Security Policy
+# Security policy
 
 ## Supported versions
 
@@ -99,6 +99,6 @@ Thank you for helping keep HeldToSpec and its users safe.
 
 Continuous integration scans the complete reachable Git history with Gitleaks,
 not only the current checkout. The committed exceptions are limited to exact
-fingerprints for reviewed synthetic fixtures. A secret remains recoverable from
-Git history even after its file is changed or deleted; if a real secret is ever
-committed, revoke it immediately before considering any history rewrite.
+fingerprints for reviewed synthetic fixtures. Git history retains a secret even
+after you change or delete its file; if a real secret ever enters a commit,
+revoke it immediately before considering any history rewrite.

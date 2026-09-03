@@ -1,4 +1,4 @@
-# Schema Inference
+# Schema inference
 
 `heldtospec infer` examines one local dataset and writes a runnable validation
 configuration based on the values it observes.
@@ -46,7 +46,7 @@ Depending on the observed columns, the output can contain:
 
 Pattern inference recognizes UUID, ISO date/timestamp, email, integer-string,
 and alphanumeric forms. Low-cardinality detection excludes fully unique small
-samples so an identifier is not turned into a closed enum.
+samples so inference does not turn an identifier into a closed enum.
 
 ### What inference does not check: row count
 
@@ -73,7 +73,7 @@ Two ways to cover it:
 
 - Or learn it from history with [`heldtospec watch`](ANOMALY_DETECTION.md), which
   is built for exactly the question a single sample cannot answer: it records
-  what past runs actually produced and flags departures from that.
+  the values recorded by past runs and flags departures from that history.
 
 ## Validate and run the result
 

@@ -1,19 +1,19 @@
-# 1BRC Research: One Billion Row Challenge
+# 1BRC research: one billion row challenge
 
 ## Overview
 
 The [One Billion Row Challenge (1BRC)](https://github.com/gunnarmorling/1brc) is a performance benchmark originally designed for Java, created by Gunnar Morling in January 2024. The goal is to process a 1 billion row text file as fast as possible.
 
-## Data Format
+## Data format
 
-### File Structure
+### File structure
 
 - **Format**: Plain text CSV (semicolon-delimited)
 - **Line ending**: `\n` on all platforms
 - **Encoding**: UTF-8
 - **File size**: ~12-13 GB for 1 billion rows
 
-### Row Format
+### Row format
 
 ```
 <station_name>;<temperature>
@@ -28,14 +28,14 @@ St. John's;15.2
 Cracow;12.6
 ```
 
-### Column Specifications
+### Column specifications
 
 | Field | Type | Constraints |
 |-------|------|-------------|
 | `station_name` | String | Non-null, 1-100 bytes UTF-8, no `;` or `\n` chars |
 | `temperature` | Float | Non-null, -99.9 to 99.9, exactly 1 decimal place |
 
-### Data Characteristics
+### Data characteristics
 
 - **Maximum unique stations**: 10,000
 - **Default station set**: 413 distinct weather stations
@@ -49,9 +49,9 @@ Calculate min, mean, and max temperature per weather station, sorted alphabetica
 {Abha=-23.0/18.0/59.2, Abidjan=-16.2/26.0/67.3, ...}
 ```
 
-## Performance Results (Reference)
+## Performance results (reference)
 
-### 8-Core Benchmark (Official)
+### 8-core benchmark (official)
 
 Top results on AMD EPYC 7502P (32 cores, using 8):
 
@@ -63,7 +63,7 @@ Top results on AMD EPYC 7502P (32 cores, using 8):
 | ... | ... | ... | ... |
 | Baseline | 4:49 | Gunnar Morling | Java Streams |
 
-### 32-Core Benchmark (All Threads)
+### 32-core benchmark (all threads)
 
 | Rank | Time | Notes |
 |------|------|-------|
@@ -71,7 +71,7 @@ Top results on AMD EPYC 7502P (32 cores, using 8):
 | 2 | 0.326s | GraalVM native |
 | 3 | 0.349s | GraalVM native |
 
-## Key Optimization Techniques
+## Key optimization techniques
 
 From the top implementations:
 
@@ -84,9 +84,9 @@ From the top implementations:
 7. **Fixed-point arithmetic** - Avoid floating-point parsing
 8. **Custom string handling** - Avoid String object creation
 
-## Relevance for HeldToSpec Benchmarking
+## Relevance for HeldToSpec benchmarking
 
-### Test Scenarios for HeldToSpec
+### Test scenarios for HeldToSpec
 
 1. **Large file ingestion benchmark**
    - 1B rows CSV read time
@@ -104,7 +104,7 @@ From the top implementations:
    - Original data has no nulls
    - Variant: inject nulls for completeness checks
 
-### Proposed HeldToSpec Benchmark Dataset
+### Proposed HeldToSpec benchmark dataset
 
 To adapt for HeldToSpec testing:
 
@@ -121,7 +121,7 @@ Bulawayo,8.9
 - `100M_rows.csv` - Performance tests (~1.2 GB)
 - `1B_rows.csv` - Full benchmark (~12 GB)
 
-### Metrics to Benchmark
+### Metrics to benchmark
 
 | Metric | Type | Expected Performance |
 |--------|------|---------------------|
@@ -132,7 +132,7 @@ Bulawayo,8.9
 | `column_mean` | Column | O(n) scan |
 | `column_uniqueness_percentage` | Column | O(n log n) or O(n) with hash |
 
-### Data Generation
+### Data generation
 
 The 1BRC repository provides scripts:
 - `create_measurements.sh` - Java generator (authoritative)
@@ -156,7 +156,7 @@ def generate_1brc_data(n_rows: int, output_path: str):
     df.write_csv(output_path)
 ```
 
-## Implementation Plan
+## Implementation plan
 
 1. **Task 11.4.1** ✅ - Research complete
 2. **Task 11.4.2** - Generate test data (Python script)

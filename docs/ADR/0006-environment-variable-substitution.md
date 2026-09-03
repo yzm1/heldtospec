@@ -1,4 +1,4 @@
-# 6. Environment Variable Substitution
+# 6. Environment variable substitution
 
 Date: 2024-05-22
 

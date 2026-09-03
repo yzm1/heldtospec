@@ -1,4 +1,4 @@
-# Airflow Integration Examples
+# Airflow integration examples
 
 This directory contains examples of integrating HeldToSpec with Apache Airflow for data quality validation in production pipelines.
 
@@ -40,7 +40,7 @@ airflow users create \
     --password admin
 ```
 
-### 2. Configure DAGs Directory
+### 2. Configure DAGs directory
 
 Option A: Copy DAGs to Airflow's default location:
 ```bash
@@ -76,7 +76,7 @@ Access UI at: http://localhost:8080
 
 ## Examples
 
-### 1. Simple Validation Gate (`validate_etl_pipeline.py`)
+### 1. Simple validation gate (`validate_etl_pipeline.py`)
 
 A basic ETL pipeline with validation between transform and load:
 
@@ -104,7 +104,7 @@ airflow dags trigger validate_etl_pipeline
 - If validation fails, task fails and downstream load is skipped
 - Validation results are logged and pushed to XCom
 
-### 2. Multi-Stage Validation (`data_quality_gates.py`)
+### 2. Multi-stage validation (`data_quality_gates.py`)
 
 Advanced pipeline with branching based on validation results:
 
@@ -134,7 +134,7 @@ airflow dags trigger multi_stage_quality_gates
 
 ## Configuration
 
-### Using Airflow Variables
+### Using Airflow variables
 
 Store config paths as Airflow Variables for easier management:
 
@@ -150,7 +150,7 @@ Set variable:
 airflow variables set heldtospec_orders_config /path/to/orders.yaml
 ```
 
-## Sample Data
+## Sample data
 
 The `data/` directory contains sample CSV files:
 
@@ -162,24 +162,24 @@ The `config/` directory contains HeldToSpec validation configs:
 - **orders_validation.yaml**: Validates order completeness, uniqueness, value ranges, status values
 - **customers_validation.yaml**: Validates customer completeness, email format, uniqueness
 
-## Best Practices
+## Best practices
 
-### 1. Validation Placement
+### 1. Validation placement
 - Run validation **AFTER** transforms, **BEFORE** loads
 - Fail fast: validate source data before expensive transforms
 - Gate critical steps: validate before irreversible operations
 
-### 2. Error Handling
+### 2. Error handling
 - Always fail tasks on validation failures (use `raise`)
 - Log detailed error messages for debugging
 - Use Airflow's built-in retry mechanism for transient issues
 
-### 3. XCom Usage
+### 3. XCom usage
 - Push validation results to XCom for downstream tasks
 - Use for metrics tracking and alerting
 - Keep XCom payloads small (summaries, not full DataFrames)
 
-### 4. Configuration Management
+### 4. Configuration management
 - Store configs in version control
 - Use Airflow Variables for environment-specific paths
 - Reference configs by commit hash for reproducibility
@@ -202,7 +202,7 @@ The `config/` directory contains HeldToSpec validation configs:
 python dags/validate_etl_pipeline.py
 ```
 
-### Issue: Validation config not found
+### Issue: validation config not found
 **Solution**: Use absolute paths or ensure relative paths are correct:
 ```python
 config_path = Path(__file__).parent.parent / "config" / "orders_validation.yaml"
@@ -210,7 +210,7 @@ config_path = Path(__file__).parent.parent / "config" / "orders_validation.yaml"
 config_path = "/opt/airflow/config/orders_validation.yaml"
 ```
 
-### Issue: Import errors for heldtospec
+### Issue: import errors for heldtospec
 **Solution**: Ensure heldtospec is installed in Airflow's Python environment:
 ```bash
 # Check installed packages
@@ -220,7 +220,7 @@ pip list | grep heldtospec
 pip install -e ../../..
 ```
 
-### Issue: Task fails but validation log is unclear
+### Issue: task fails but validation log is unclear
 **Solution**: Enable debug logging:
 ```python
 import logging
@@ -233,9 +233,9 @@ logging.getLogger("heldtospec").setLevel(logging.DEBUG)
 JSON-serializable summary through `context["task_instance"]`. Do not push the
 Polars results DataFrame itself.
 
-## Advanced Patterns
+## Advanced patterns
 
-### Dynamic Config Selection
+### Dynamic config selection
 Choose config based on execution date or other parameters:
 ```python
 def validate_with_dynamic_config(**context):
@@ -246,7 +246,7 @@ def validate_with_dynamic_config(**context):
     # ...
 ```
 
-### Incremental Validation
+### Incremental validation
 Validate only new/changed data:
 ```python
 def validate_incremental(**context):
@@ -259,7 +259,7 @@ def validate_incremental(**context):
     # ...
 ```
 
-### Parallel Validation
+### Parallel validation
 Validate multiple sources in parallel:
 ```python
 with DAG("parallel_validation", ...) as dag:
@@ -270,15 +270,15 @@ with DAG("parallel_validation", ...) as dag:
     [validate_orders, validate_customers, validate_products] >> load
 ```
 
-## Next Steps
+## Next steps
 
-### Production Use
+### Production use
 
 Wrap `heldtospec.validate(...)` in a `PythonOperator`, raise when the result does
 not pass, and pass a compact serializable summary through XCom. The DAGs in
 this directory demonstrate that supported integration pattern.
 
-### Related Examples
+### Related examples
 
 - **Dagster Integration**: `examples/orchestration/dagster/`
 - **Prefect Integration**: `examples/orchestration/prefect/`

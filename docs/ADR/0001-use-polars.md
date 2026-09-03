@@ -1,43 +1,43 @@
-# Use Polars for Data Processing
+# Use Polars for data processing
 
 * Status: Accepted
 * Deciders: Core Team
 * Date: 2023-10-27
 
-## Context and Problem Statement
+## Context and problem statement
 
 We need a high-performance data processing library for HeldToSpec to handle large datasets efficiently. The library should support lazy evaluation, strong typing, and be memory efficient.
 
-## Decision Drivers
+## Decision drivers
 
 * Performance (speed and memory usage)
 * Lazy evaluation support
 * API ergonomics
 * Integration with Arrow ecosystem
 
-## Considered Options
+## Considered options
 
 * Pandas
 * Polars
 * Dask
 * PySpark
 
-## Decision Outcome
+## Decision outcome
 
 Chosen option: "Polars", because it offers superior performance on single machines compared to Pandas, supports lazy evaluation out of the box, and has a modern, expressive API.
 
-### Positive Consequences
+### Positive consequences
 
 * Significant performance improvements for large datasets.
 * Lower memory footprint due to Rust implementation and Arrow memory format.
 * Lazy API allows for query optimization.
 
-### Negative Consequences
+### Negative consequences
 
 * Smaller ecosystem compared to Pandas (though growing rapidly).
 * Learning curve for users familiar with Pandas.
 
-## Pros and Cons of the Options
+## Pros and cons of the options
 
 ### Polars
 

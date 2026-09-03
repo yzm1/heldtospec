@@ -1,4 +1,4 @@
-# ADR 0030: Property-Based Testing Strategy
+# ADR 0030: property-based testing strategy
 
 **Status**: Accepted  
 **Date**: 2026-01-20  
@@ -13,7 +13,7 @@ HeldToSpec relies on deterministic unit tests for metrics and configuration vali
 
 We will adopt **Hypothesis-based property testing** with curated, bounded strategies and a small, stable set of invariants. The approach prioritizes shrink-friendly assertions, predictable runtime, and clear diagnostics when failures occur.
 
-### Strategy Guidelines
+### Strategy guidelines
 
 1. **Bounded DataFrames**
    - Limit rows and columns to modest sizes (e.g., 1–200 rows, 1–20 columns).
@@ -32,7 +32,7 @@ We will adopt **Hypothesis-based property testing** with curated, bounded strate
    - Use monotonic or bounded invariants rather than precise equality when possible.
    - Prefer assertions that stay valid as data shrinks (e.g., "metric output is non-negative").
 
-### Core Invariants (Baseline Set)
+### Core invariants (baseline set)
 
 - **Null Safety**: Metrics should not crash with nulls anywhere in the input.
 - **Type Stability**: Metric outputs must match declared result types.
@@ -42,7 +42,7 @@ We will adopt **Hypothesis-based property testing** with curated, bounded strate
 - **Stddev Bounds**: Standard deviation is $\ge 0$.
 - **Uniqueness Bounds**: Unique counts are $\le$ row counts.
 
-### Hypothesis Settings
+### Hypothesis settings
 
 - Use conservative defaults in CI (e.g., `max_examples=50`, `deadline=None`).
 - Suppress known slow health checks when necessary, but keep to a minimum.
@@ -59,7 +59,7 @@ We will adopt **Hypothesis-based property testing** with curated, bounded strate
 - **Increased test runtime** if bounds are not kept tight.
 - **Potential flakiness** if strategies are too broad or assertions too strict.
 
-## Alternatives Considered
+## Alternatives considered
 
 1. **Example-only testing**
    - Pros: Simple and fast
@@ -73,13 +73,13 @@ We will adopt **Hypothesis-based property testing** with curated, bounded strate
    - Pros: Realistic distributions
    - Cons: Slow and difficult to debug; noisy failures
 
-## Implementation Notes
+## Implementation notes
 
 - Strategies live in tests/conftest.py to maximize reuse.
 - Property tests live in tests/property/ and target one invariant per test.
 - Keep property tests deterministic under CI settings.
 
-## Related Work
+## Related work
 
 - [ADR 0026: Parallel Execution](0026-parallel-execution.md)
 - [docs/TEST_DATA.md](../TEST_DATA.md)

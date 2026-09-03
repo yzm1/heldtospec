@@ -164,7 +164,8 @@ pip install -e packages/heldtospec-llm
 
 Install `pip install -e "packages/heldtospec-llm[openai]"` when you also need
 the optional OpenAI provider utilities. Without these packages, their metrics
-are absent from the registry and a configuration naming one fails clearly.
+are absent from the registry, and a configuration naming one reports the
+missing metric before it runs.
 
 ## Optional shell completion
 

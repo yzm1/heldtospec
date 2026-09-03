@@ -1,4 +1,4 @@
-# 29. Rename View Strategies to Scope
+# 29. Rename view strategies to scope
 
 **Status**: Accepted (implemented; aligned 2026-08-25)
 **Date**: 2024-05-23
@@ -42,7 +42,7 @@ This terminology is implementation-heavy ("strategy", "iterative", "global") rat
 - Breaking change for existing configurations (though aliases will be provided).
 - Requires migration of existing configs.
 
-## Implementation Status
+## Implementation status
 
 Implemented. `AnalysisTask` serializes the field as `scope` and accepts `view`
 as a legacy input alias. The registry exposes `each_column`, `per_group`,

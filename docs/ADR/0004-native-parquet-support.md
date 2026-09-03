@@ -1,4 +1,4 @@
-# 4. Native Parquet Support
+# 4. Native Parquet support
 
 Date: 2024-05-22
 

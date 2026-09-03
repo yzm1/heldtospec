@@ -4,7 +4,7 @@ HeldToSpec can convert a Great Expectations (GX) expectation-suite JSON file int
 a valid HeldToSpec YAML configuration. The converter reports unsupported
 expectations instead of silently treating them as migrated.
 
-## Convert a Suite
+## Convert a suite
 
 Preview the generated configuration without writing a file:
 
@@ -22,7 +22,7 @@ The command prints the supported and unsupported expectation counts. It exits
 with a configuration error for an unreadable suite or when `--output` is
 omitted outside preview mode.
 
-## Supported Automatic Mappings
+## Supported automatic mappings
 
 The current converter maps these GX expectation types:
 
@@ -45,7 +45,7 @@ Other expectation types are listed as unsupported and omitted from the
 generated checks. Add an equivalent built-in or [custom metric](CUSTOM_METRICS.md)
 after reviewing the generated file.
 
-## Generated Configuration
+## Generated configuration
 
 Given this suite:
 
@@ -104,7 +104,7 @@ heldtospec -c config.yaml --validate-config
 heldtospec -c config.yaml
 ```
 
-## Threshold Conversion
+## Threshold conversion
 
 GX's `mostly` value is a fraction, while HeldToSpec's percentage metrics return a
 number from 0 to 100. The converter performs the required scaling and direction
@@ -121,7 +121,7 @@ Metric parameters and pass/fail thresholds remain separate. Bounds passed to
 `range_check` live under `parameters`, while the required compliance percentage
 lives under the task's threshold map.
 
-## Manual Conversion Example
+## Manual conversion example
 
 A hand-written equivalent of common GX checks looks like this:
 
@@ -153,7 +153,7 @@ validate:
         range_check: {min: 100.0}
 ```
 
-## Post-Migration Checklist
+## Post-migration checklist
 
 1. Replace the placeholder data path.
 2. Review the unsupported-expectation list printed by the converter.

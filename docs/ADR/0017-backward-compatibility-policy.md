@@ -1,4 +1,4 @@
-# 17. Backward Compatibility Policy
+# 17. Backward compatibility policy
 
 Date: 2026-01-04
 
@@ -30,7 +30,7 @@ Rationale:
 - Clean API is more valuable than migration support
 - Simpler codebase enables faster iteration
 
-### Removal Checklist
+### Removal checklist
 
 | Item | Action |
 |------|--------|
@@ -41,7 +41,7 @@ Rationale:
 | `cli/migrate.py` | Delete or repurpose for future migrations |
 | Old strategy names in config validation | Remove from Literal union |
 
-### Future Policy
+### Future policy
 
 Once HeldToSpec has external users:
 1. Follow semver strictly
@@ -63,7 +63,7 @@ Once HeldToSpec has external users:
 
 ### Mitigations
 - Update all internal projects in a single batch (Task 10.6.13)
-- Document the "new" (only) way clearly
+- Document the single supported replacement without ambiguity
 
 ## References
 

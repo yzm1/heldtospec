@@ -1,4 +1,4 @@
-# Evaluator Internals
+# Evaluator internals
 
 The evaluator applies registered metrics to the slices produced by a scope.
 Most callers should use `heldtospec.validate`; these functions are documented for

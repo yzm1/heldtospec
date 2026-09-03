@@ -1,4 +1,4 @@
-# Output API Reference
+# Output API reference
 
 Output targets receive a `ValidationResult` plus target-specific configuration.
 Use `ValidationResult.to_dict()` or `to_json()` when forwarding the complete

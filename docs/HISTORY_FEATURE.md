@@ -1,4 +1,4 @@
-# History and Trend Comparison
+# History and trend comparison
 
 HeldToSpec can store pipeline results in SQLite and compare numeric metrics in the
 current run with their recent historical average.
@@ -29,8 +29,8 @@ heldtospec -c config.yaml --compare-to-baseline --baseline-runs 5
 
 For each numeric metric with history, HeldToSpec logs the current value, the mean
 of up to the requested number of previous matching values, and the percentage
-change. The current run is not included in its own baseline. Comparison does
-not store the current run unless `--store-results` is also supplied.
+change. The baseline excludes the current run. Comparison stores the current
+run only when you also supply `--store-results`.
 
 Reporting alone does not change the exit code. To make excessive deviation a
 quality-gate failure, provide a percentage tolerance:
@@ -49,7 +49,7 @@ infinite relative change and therefore exceeds every finite tolerance.
 
 ## Common scheduled-run pattern
 
-Use both flags so each run compares with history first and is then recorded:
+Use both flags so each run compares with history first and then records itself:
 
 ```bash
 heldtospec -c config.yaml \

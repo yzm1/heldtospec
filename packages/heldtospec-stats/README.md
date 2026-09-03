@@ -1,4 +1,4 @@
-# HeldToSpec Stats
+# HeldToSpec stats
 
 Direct-import compatibility for HeldToSpec's SciPy-powered statistical checks.
 

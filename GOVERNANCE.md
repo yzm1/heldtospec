@@ -31,8 +31,8 @@ or decision record where they were made.
 
 ## Conflicts and recusal
 
-Participants should disclose relevant conflicts of interest. A maintainer who
-is directly involved in a conduct complaint should recuse themselves when an
+Participants should disclose relevant conflicts of interest. Any maintainer
+directly involved in a conduct complaint should recuse themselves when an
 uninvolved maintainer is available. Until the project has additional
 maintainers, reports will be handled as privately and impartially as possible.
 

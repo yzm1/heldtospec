@@ -1,4 +1,4 @@
-# 18. Schema Inference
+# 18. Schema inference
 
 Date: 2026-01-04
 
@@ -40,7 +40,7 @@ Inference reads data through the same source plugin used by a real run. An
 unsupported extension, missing path, or load error returns the data-error exit
 code rather than falling back to a different parser.
 
-### Generated Rules
+### Generated rules
 
 Depending on the observed columns, the generator emits current v0.2
 `sources:` and `validate:` configuration for:
@@ -57,7 +57,7 @@ Generated parameterized checks use the public `{name, parameters}` shape and
 place pass/fail bounds under `thresholds`. The generated source path is the
 path the user supplied, not a placeholder.
 
-### Review Boundary
+### Review boundary
 
 Inference describes the sample; it cannot prove future business intent. The
 output begins with an `AUTO-GENERATED` warning and is printed to stdout unless

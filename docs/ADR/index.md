@@ -1,4 +1,4 @@
-# Architecture Decision Records (ADRs)
+# Architecture decision records (ADRs)
 
 This directory contains Architecture Decision Records documenting significant technical decisions made during HeldToSpec's development.
 
@@ -8,7 +8,7 @@ ADRs are short documents that capture important architectural decisions along wi
 
 ## Index
 
-### Core Architecture
+### Core architecture
 
 - [ADR-0001: Use Polars](0001-use-polars.md) - Why Polars over Pandas/Spark
 - [ADR-0002: YAML Configuration](0002-yaml-configuration.md) - Declarative config design
@@ -20,7 +20,7 @@ ADRs are short documents that capture important architectural decisions along wi
 - [ADR-0029: Rename View Strategies to Scope](0029-rename-view-strategies-to-scope.md) - Renumbered from a duplicate 0001
 - [Unify Configuration Vocabulary](config-vocabulary.md) - One name per concept across config, CLI and docs
 
-### Plugin System
+### Plugin system
 
 - [ADR-0012: Enhanced Metric Registration](0012-enhanced-metric-registration.md) - Decorator-based metrics
 - [ADR-0013: Parameterized Metrics](0013-parameterized-metrics.md) - Dynamic metric parameters
@@ -28,13 +28,13 @@ ADRs are short documents that capture important architectural decisions along wi
 - [ADR-0016: Package Split Strategy](0016-package-split-strategy.md) - Which metrics ship separately
 - [ADR-0020: Output Target Plugin System](0020-output-target-plugins.md) - Pluggable result destinations
 
-### Data Sources
+### Data sources
 
 - [ADR-0014: Native Database Support](0014-native-database-support.md) - ConnectorX integration
 - [ADR-0027: DuckDB Integration](0027-duckdb-integration.md) - In-process SQL analytics
 - [ADR-0024: File Format Support Strategy](0024-file-formats.md) - Which formats are first-class
 
-### Validation Features
+### Validation features
 
 - [ADR-0007: Metric Result Wrapper](0007-metric-result-wrapper.md) - Standardized result format
 - [ADR-0009: Unified Column Filtering](0009-unified-column-filtering.md) - Consistent column selection
@@ -55,7 +55,7 @@ ADRs are short documents that capture important architectural decisions along wi
 - [ADR-0030: Property-Based Testing Strategy](0030-property-testing.md) - Hypothesis-based testing guidance
 - [ADR-0031: Best-in-Class Quality Architecture](0031-best-in-class-quality-architecture.md) - Runtime result boundary and release gates
 
-### Project Management
+### Project management
 
 - [ADR-0011: Project Non-Goals](0011-project-non-goals.md) - Superseded early scope decision
 - [ADR-0032: Current Project Scope](0032-current-project-scope.md) - Current product boundaries and non-goals
@@ -86,6 +86,6 @@ What did we decide to do?
 What becomes easier or more difficult?
 ```
 
-## See Also
+## See also
 
 - [Development Guide](../DEVELOPMENT.md) - Contributing to HeldToSpec

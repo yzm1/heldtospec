@@ -1,9 +1,9 @@
-# Synthetic Test Data
+# Synthetic test data
 
 `heldtospec generate` builds synthetic datasets from the columns and constraints in
 a HeldToSpec validation config.
 
-## Command Line
+## Command line
 
 ```bash
 # Generate 1,000 rows for every data source
@@ -32,7 +32,7 @@ The default destination is `generated_data/`. An unknown dataset name, an
 invalid row count, or a config from which no columns can be inferred produces a
 non-zero configuration error.
 
-## Config-Driven Inference
+## Config-driven inference
 
 The planner creates columns explicitly listed in a file source's `cols` or
 mentioned by a validation task's `column_metrics`/`columns` rules. For example:
@@ -139,7 +139,7 @@ plan = GenerationPlan(tables=[users], seed=42)
 frame = DataGenerator(plan).generate()["users"]
 ```
 
-### Data Types
+### Data types
 
 Generation strategies support `string`, `integer`, `float`, `boolean`, `date`,
 and `datetime` columns.
@@ -167,7 +167,7 @@ back to uniform, rather than being substituted silently.
 `nullable` is true. A column requested as both unique and nullable is generated
 without nulls so its uniqueness contract is preserved.
 
-## Generation Boundaries
+## Generation boundaries
 
 Each table and column is generated independently. Config relationships do not
 currently make generated foreign keys referentially consistent, and there is

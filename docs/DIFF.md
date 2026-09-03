@@ -1,4 +1,4 @@
-# Dataset Diff
+# Dataset diff
 
 `heldtospec diff` compares two local tabular datasets. It reports schema changes,
 row-count changes, and changed aggregate statistics for columns shared by both

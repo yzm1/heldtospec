@@ -1,8 +1,8 @@
-# HeldToSpec Configuration Reference
+# HeldToSpec configuration reference
 
 This document provides a complete reference for all configuration options available in HeldToSpec YAML files.
 
-## Table of Contents
+## Table of contents
 
 1. [Root Configuration](#root-configuration)
    - [Versioning](#versioning)
@@ -25,7 +25,7 @@ This document provides a complete reference for all configuration options availa
 6. [Metric Packages](#metric-packages)
 7. [Complete Example](#complete-example)
 
-### Degradation (Partial Failures)
+### Degradation (partial failures)
 HeldToSpec is strict by default: a source/task failure stops the run. To continue
 independent work after a failure, set `continue_on_error: true` or pass
 `--degradation-mode allow_partial`.
@@ -37,7 +37,7 @@ degradation:
   max_failure_percentage: 0.1 # Optional: stop if > 10% tasks fail
 ```
 
-### Complete Example
+### Complete example
 ```yaml
 version: "v0.2"
 degradation:
@@ -52,7 +52,7 @@ sources:
 
 ---
 
-## Root Configuration
+## Root configuration
 
 ### Versioning
 HeldToSpec uses explicit versioning to ensure backward compatibility. It is recommended to specify the version at the top of your configuration file.
@@ -65,7 +65,7 @@ sources: ...
 If no version is specified, HeldToSpec attempts to detect it. You can upgrade legacy configurations using the CLI:
 `heldtospec migrate config config.yaml`
 
-### Templates & Inheritance
+### Templates & inheritance
 HeldToSpec supports configuration re-use through loading external files (mixins) and inheritance.
 
 **`defaults` (Mixins - Legacy)**:
@@ -153,7 +153,7 @@ heldtospec --config production.yaml --show-resolved
 
 This outputs the complete, resolved configuration in YAML format, showing exactly what HeldToSpec will use.
 
-### Main Sections
+### Main sections
 The root level contains `sources` and `validate`, plus optional composition,
 output, runtime, degradation, document-validation, and extension settings:
 
@@ -207,7 +207,7 @@ sources:
     join: []                      # Optional join rules
 ```
 
-### SourceDefinition Fields
+### SourceDefinition fields
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -217,7 +217,7 @@ sources:
 
 ---
 
-### File Sources
+### File sources
 
 Defines a file-based data source (CSV, TSV, JSON, JSONL, Parquet,
 Arrow/Feather, Excel, YAML, TOML, XML, SQLite, DuckDB, Avro, Delta Lake, or
@@ -242,7 +242,7 @@ HTTP/HTTPS).
   # query: "SELECT * FROM users"        # Alternative to table (not both)
 ```
 
-#### FileSource Fields
+#### FileSource fields
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
@@ -278,7 +278,7 @@ directory. A missing file names both the path as written and the absolute
 location searched, so the two mistakes that produce it -- a typo, and the
 wrong working directory -- can be told apart.
 
-#### Supported File Formats
+#### Supported file formats
 
 - **CSV**: `.csv` - standard comma-separated values
 - **TSV**: `.tsv`, `.tab` - tab-separated values
@@ -400,7 +400,7 @@ For complete examples, see:
 - [examples/ex_jsonl.yaml](https://github.com/yzm1/heldtospec/blob/main/examples/ex_jsonl.yaml) - JSON Lines streaming
 - [examples/ex_cross_format_join.yaml](https://github.com/yzm1/heldtospec/blob/main/examples/ex_cross_format_join.yaml) - CSV + JSON join
 
-#### Remote File Examples
+#### Remote file examples
 
 **S3 with AWS credentials:**
 ```yaml
@@ -414,7 +414,7 @@ path: "https://example.com/data.csv?token=abc123"
 # Query parameters are automatically handled
 ```
 
-#### DuckDB File Databases
+#### DuckDB file databases
 
 DuckDB is an embedded OLAP database that's useful for local analytics and multi-format data lakes. HeldToSpec can read DuckDB files directly or use SQL queries against DuckDB tables.
 
@@ -469,7 +469,7 @@ sources:
 
 ---
 
-### Database Sources
+### Database sources
 
 Defines a database query as a data source.
 
@@ -481,7 +481,7 @@ Defines a database query as a data source.
   rename: {user_id: id}                              # Optional: column renaming
 ```
 
-#### DatabaseSource Fields
+#### DatabaseSource fields
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
@@ -495,7 +495,7 @@ Defines a database query as a data source.
 
 > **Security Warning:** Avoid hardcoding credentials (passwords, API keys) directly in `connection_uri`. Use environment variables (e.g., `${DB_PASSWORD}`) or secret management systems. HeldToSpec supports environment variable substitution in configuration files.
 
-#### Source Sampling
+#### Source sampling
 
 `sampling` is available on file and database entries:
 
@@ -510,7 +510,7 @@ Defines a database query as a data source.
 See the [performance guide](PERFORMANCE.md#sampling) for execution and
 materialization behavior.
 
-#### Supported Databases
+#### Supported databases
 
 Requires `heldtospec[db]` installation:
 ```bash
@@ -526,7 +526,7 @@ Supported via connection URIs:
 
 ---
 
-### Join Rules
+### Join rules
 
 Defines how to join multiple files or database sources within a data source.
 
@@ -537,7 +537,7 @@ join:
     how: inner              # Optional: join type (default: inner)
 ```
 
-#### JoinRule Fields
+#### JoinRule fields
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
@@ -545,7 +545,7 @@ join:
 | `right` | string | Yes | - | Right side of join in format `alias.column_name` |
 | `how` | string | No | `"inner"` | Join type: `inner`, `left`, `right`, `full` (`outer` is a compatibility alias), `cross`, `semi`, or `anti` |
 
-#### Join Example
+#### Join example
 
 ```yaml
 sources:
@@ -563,11 +563,11 @@ sources:
 
 ---
 
-## Runtime Configuration
+## Runtime configuration
 
 The **runtime** section configures the optional health server and logging.
 
-### Health Check
+### Health check
 
 Configure health check endpoint:
 
@@ -611,7 +611,7 @@ validate:
     column_thresholds: {}                # Column-specific thresholds
 ```
 
-### ValidationTask Fields
+### ValidationTask fields
 
 | Field | Type | Required | Aliases | Default | Description |
 |-------|------|----------|---------|---------|-------------|
@@ -675,7 +675,7 @@ the listed metrics are carried to that generated task.
 
 ---
 
-### Cross-Table References
+### Cross-table references
 
 The `references` field enables cross-table validation by mapping alias names to data sources. This allows metrics to access multiple tables for referential integrity checks, lookup coverage analysis, and other multi-table validations.
 
@@ -750,7 +750,7 @@ checks:
 
 **Notes:**
 
-- References are optional—only needed for cross-table metrics
+- Cross-table metrics alone require references
 - Each analysis task can define its own references
 - References use the data source's lazy frame (efficient, no duplication)
 - The `parent` parameter in metrics refers to the alias, not the data source name
@@ -784,9 +784,9 @@ A **scope** determines how data is prepared and presented to metrics.
 
 ---
 
-### Scope Options
+### Scope options
 
-#### each_column
+#### The `each_column` scope
 
 No options required.
 
@@ -795,7 +795,7 @@ scope: each_column
 scope_options: {}  # Empty or omit
 ```
 
-#### per_group
+#### The `per_group` scope
 
 ```yaml
 scope: per_group
@@ -808,7 +808,7 @@ order_by: "timestamp"  # Required: column to order by within groups
 | `group_by` | string | Yes | Column name to group by (e.g., user ID, session ID) |
 | `order_by` | string | Yes | Column name to order by within each group (e.g., timestamp, sequence number) |
 
-#### column_range
+#### The `column_range` scope
 
 ```yaml
 scope: column_range
@@ -820,7 +820,7 @@ scope_options:
 |--------|------|----------|-------------|
 | `column_range` | string | Yes | Column range in format `"start_col,end_col"` (inclusive). Metrics applied to each column individually. |
 
-#### table
+#### The `table` scope
 
 ```yaml
 scope: table
@@ -832,7 +832,7 @@ scope_options:
 |--------|------|----------|-------------|
 | `column_range` | string | No | Column range in format `"start_col,end_col"` (inclusive). Omit it to use the full table. |
 
-#### correlation
+#### The `correlation` scope
 
 ```yaml
 scope: correlation
@@ -848,14 +848,14 @@ scope_options:
 | `target_cols` | list[string] | Yes | - | List of target/dependent variable columns (min 1) |
 | `group_by` | list[string] | No | `[]` | Optional columns to group by before computing correlations |
 
-#### each_row
+#### The `each_row` scope
 
 `each_row` accepts the shared `columns` / `exclude_columns` filters and passes
 the resulting table to compatible row-oriented metrics once. The metric itself
 evaluates its expression across rows; HeldToSpec does not invoke the metric once per
 physical row.
 
-#### sampled
+#### The `sampled` scope
 
 ```yaml
 scope: sampled
@@ -867,7 +867,7 @@ scope_options:
 
 The sampled frame is evaluated once with the task's table-level `checks`.
 
-#### partitioned
+#### The `partitioned` scope
 
 ```yaml
 scope: partitioned
@@ -878,7 +878,7 @@ scope_options:
 Each distinct `partition_by` value produces one aggregate slice, and the task's
 table-level `checks` run once per slice.
 
-#### windowed
+#### The `windowed` scope
 
 ```yaml
 scope: windowed
@@ -890,9 +890,9 @@ scope_options:
 
 ---
 
-### Checks Configuration
+### Checks configuration
 
-#### checks
+#### The `checks` list
 
 List of metric names to apply to all columns (or slices, depending on scope).
 
@@ -908,7 +908,7 @@ Input shape controls how entries in `checks` run: slice metrics such as
 column unless a matching `column_metrics` rule replaces the defaults for that
 column. Only column metrics may appear inside `column_metrics`.
 
-#### Parameterized Metrics
+#### Parameterized metrics
 
 Metrics can accept runtime parameters. Parameters are specified using a dict/object format:
 
@@ -952,7 +952,7 @@ For a complete list of metrics and their parameters, run:
 heldtospec --list-metrics
 ```
 
-#### Column Metric Rules
+#### Column metric rules
 
 Define column-specific metrics using exact column names or regex patterns.
 
@@ -968,7 +968,7 @@ column_metrics:
     metrics: [column_min, column_max]
 ```
 
-##### ColumnMetricRule Fields
+##### ColumnMetricRule fields
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -990,7 +990,7 @@ column_metrics:
 
 Thresholds allow you to define acceptable ranges for metric values. When a metric result falls outside the threshold range, HeldToSpec can warn or fail (exit code 3).
 
-#### Global Thresholds
+#### Global thresholds
 
 Apply to all columns using a specific metric:
 
@@ -1007,7 +1007,7 @@ thresholds:
     min: 1000          # Alert if <1000 rows total
 ```
 
-#### Column-Specific Thresholds
+#### Column-specific thresholds
 
 Apply different thresholds to specific columns:
 
@@ -1025,7 +1025,7 @@ column_thresholds:
       max: 1000000.0             # Average revenue must be ≤1,000,000
 ```
 
-#### ThresholdRule Fields
+#### ThresholdRule fields
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -1041,7 +1041,7 @@ column_thresholds:
   - Exit code 3 (threshold violation)
   - Logged details for troubleshooting
 
-#### Pluggable Validators
+#### Pluggable validators
 
 `validators` and `column_validators` provide named validation policies when a
 simple `min`/`max`/`eq` threshold is not enough. Each validator has this shape:
@@ -1072,7 +1072,7 @@ task runs.
 
 ---
 
-## Document Validation
+## Document validation
 
 The `document:` section enables validation of **non-tabular data** such as JSON, YAML, or TOML files. This is useful for validating:
 
@@ -1081,7 +1081,7 @@ The `document:` section enables validation of **non-tabular data** such as JSON,
 - Metadata documents
 - Any structured data that isn't naturally tabular
 
-### Basic Structure
+### Basic structure
 
 ```yaml
 document:
@@ -1095,7 +1095,7 @@ document:
         min_length: 1
 ```
 
-### DocumentValidation Fields
+### DocumentValidation fields
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -1103,7 +1103,7 @@ document:
 | `source` | string | Yes | Path or supported fsspec URL to a JSON, YAML, or TOML document |
 | `checks` | list[[DocumentCheck](#document-checks)] | Yes | Non-empty list of validation checks to perform |
 
-### Document Checks
+### Document checks
 
 Each check validates a specific path within the document using JSONPath syntax.
 
@@ -1248,7 +1248,7 @@ A value that cannot be parsed as an octal mode is an error rather than a
 fallback to the umask: a security option that quietly fails open leaves the
 file exactly as exposed as it was, under a config that says otherwise.
 
-Directories are not touched. A results file is only as private as the
+HeldToSpec does not touch directories. A results file is only as private as the
 directory holding it, so `file_mode` is not a substitute for putting reports
 somewhere sensible.
 
@@ -1257,7 +1257,7 @@ output plugin, and the [CLI reference](CLI.md) for how exit codes combine.
 
 ---
 
-## Metric Packages
+## Metric packages
 
 Optional list of Python packages/modules containing custom metrics. HeldToSpec will import these packages and register any metrics decorated with `@register`.
 
@@ -1275,7 +1275,7 @@ metric_packages:
 
 ---
 
-## Complete Example
+## Complete example
 
 ```yaml
 # Complete configuration demonstrating all features
@@ -1376,7 +1376,7 @@ validate:
 
 ---
 
-## See Also
+## See also
 
 - [Getting Started Guide](GETTING_STARTED.md) - Step-by-step tutorial
 - [Project overview](index.md) - Quick-start and overview

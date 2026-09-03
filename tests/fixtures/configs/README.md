@@ -1,4 +1,4 @@
-# Configuration Fixtures
+# Configuration fixtures
 
 This directory contains sample YAML configuration files for testing HeldToSpec's configuration loading, validation, and error handling.
 
@@ -21,14 +21,14 @@ configs/
     └── empty_scope.yaml         # Empty scope registry key
 ```
 
-## Valid Configuration Patterns
+## Valid configuration patterns
 
-### Minimal Config
+### Minimal config
 The simplest valid configuration with required fields only:
 - 1 dataset with 1 file source
 - 1 estimator with 1 metric
 
-### Full-Featured Config
+### Full-featured config
 Demonstrates all HeldToSpec features:
 - Multiple datasets with joins
 - Column selection, renaming, row filtering
@@ -37,42 +37,42 @@ Demonstrates all HeldToSpec features:
 - Quality thresholds (global and per-column)
 - Custom metric packages
 
-### Threshold Config
+### Threshold config
 Shows quality gate patterns:
 - Global thresholds applied to all metrics
 - Column-specific thresholds for targeted validation
 - Min/max value constraints
 
-### Join Config
+### Join config
 Multi-source data integration:
 - Inner, left, right, outer joins
 - Multiple file formats (CSV + JSON)
 - Column selection before join
 
-## Invalid Configuration Patterns
+## Invalid configuration patterns
 
-### File Errors
+### File errors
 - **missing_file.yaml**: References `path: /nonexistent/file.csv`
 - Expected error: `FileNotFoundError` or validation error
 
-### Metric Errors
+### Metric errors
 - **bad_metric.yaml**: Uses `metrics: [non_existent_metric]`
 - Expected error: Metric not found in registry
 
-### Join Errors
+### Join errors
 - **bad_join.yaml**: References column that doesn't exist in join
 - Expected error: Invalid join column reference
 
-### YAML Syntax Errors
+### YAML syntax errors
 - **malformed_yaml.yaml**: Broken indentation, missing colons
 - Expected error: YAML parse error
 
-### Schema Validation Errors
+### Schema validation errors
 - **missing_required.yaml**: Missing `name` or `dataset` field
 - **empty_scope.yaml**: Empty `scope` registry key
 - Expected error: Pydantic validation error
 
-## Usage in Tests
+## Usage in tests
 
 ```python
 import pytest
@@ -102,7 +102,7 @@ def test_invalid_bad_metric():
     assert [i for i in result.errors if i.severity == "error"]
 ```
 
-## Maintenance Notes
+## Maintenance notes
 
 - All valid configs should be loadable without errors
 - All invalid configs should raise specific, predictable exceptions

@@ -1,4 +1,4 @@
-# 11. Project Non-Goals
+# 11. Project non-goals
 
 Date: 2024-05-22
 
@@ -15,7 +15,7 @@ current output integrations or streaming terminology.
 
 ## Decision
 
-The following features are explicitly excluded from the v1.0 scope:
+The v1.0 scope explicitly excludes these features:
 - **GUI/Web Interface**: We are a CLI-first tool.
 - **Scheduling**: We rely on external schedulers (Airflow, cron).
 - **Alerting**: We provide exit codes and structured output; alerting is the responsibility of the caller (CI/CD).

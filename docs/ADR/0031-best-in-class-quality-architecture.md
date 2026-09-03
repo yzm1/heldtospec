@@ -1,4 +1,4 @@
-# ADR-0031: Best-in-Class Quality Architecture
+# ADR-0031: best-in-class quality architecture
 
 **Status**: Accepted
 **Date**: 2026-08-24
@@ -29,15 +29,15 @@ We adopt the lifecycle and gates in
 `heldtospec.ValidationResult` is the canonical public result. Execution-domain
 objects are converted exactly once, after all tasks reach a terminal state.
 CLI formatters, configured outputs, history persistence, hooks, notebooks, and
-library callers consume this object. Anonymous or duck-typed result wrappers
-are not permitted.
+library callers consume this object. Do not use anonymous or duck-typed result
+wrappers.
 
 Configuration diagnostics use a distinct `ConfigValidationReport` name. The
 word `ValidationResult` means a data-validation run at public boundaries.
 
 ### 2. Plan before execution
 
-Resolved configuration is semantically validated into an immutable plan. The
+Semantic validation turns resolved configuration into an immutable plan. The
 plan resolves sources, scopes, metrics, parameters, columns, outputs, plugin
 versions, and resource policy before data computation. Execution never mutates
 the caller's `RootConfig` and never discovers a typo halfway through a run.
@@ -47,9 +47,9 @@ the caller's `RootConfig` and never discovers a typo halfway through a run.
 Metric invocation shape is registry metadata, not an evaluator guess. A metric
 declares `column`, `slice`, or `predictor_target` input independently of the
 capabilities a scope provides. Planning rejects incompatible pairings. In a
-column-iterating scope, slice metrics execute once per yielded slice while
-column metrics execute once per selected column; aggregate metrics are never
-duplicated merely because a scope can also iterate columns.
+column-iterating scope, the executor runs slice metrics once per yielded slice
+and column metrics once per selected column; it never duplicates aggregate
+metrics merely because a scope can also iterate columns.
 
 ### 4. Fail closed, report precisely
 
@@ -93,4 +93,4 @@ better. Security defaults are safe without requiring users to discover a flag.
   checks permit regressions precisely where tests are weakest.
 - **Build a hosted control plane first.** HeldToSpec can match the operational
   correctness of larger platforms while preserving its local-first advantage;
-  a service is not required to make the engine trustworthy.
+  a trustworthy engine does not require a service.

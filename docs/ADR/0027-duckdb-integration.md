@@ -1,4 +1,4 @@
-# ADR 0027: DuckDB Integration Strategy
+# ADR 0027: DuckDB integration strategy
 
 **Status**: Accepted (implemented; aligned 2026-08-25)
 **Date**: 2026-01-10  
@@ -44,7 +44,7 @@ sources:
 If neither is provided, HeldToSpec reads the first table returned by DuckDB. A
 configuration that supplies both is rejected by the loader.
 
-### File Extension Disambiguation
+### File extension disambiguation
 
 Both SQLite and DuckDB commonly use `.db`. HeldToSpec reads the first 16 bytes and
 uses the database header to select the correct source plugin:
@@ -57,7 +57,7 @@ The unambiguous `.sqlite` and `.sqlite3` extensions route directly to SQLite;
 `.duckdb` routes directly to DuckDB. There is no `type:` override in the
 current `FileSource` schema.
 
-### Loader Contract
+### Loader contract
 
 `src/heldtospec/ingest/duckdb.py`:
 
@@ -88,7 +88,7 @@ escape hatch for quoted identifiers and complex SQL.
 - The DuckDB wheel increases an environment's size.
 - Query text is trusted configuration and must be reviewed like other SQL.
 
-## Alternatives Considered
+## Alternatives considered
 
 ### Use ConnectorX for DuckDB
 
@@ -100,7 +100,7 @@ connection and Polars conversion path for local DuckDB files.
 Rejected. DuckDB is a source adapter; Polars remains HeldToSpec's evaluation
 engine.
 
-### Add a `duckdb_query` Source Type
+### Add a `duckdb_query` source type
 
 Deferred. Cross-file DuckDB queries would require a new configuration model
 and lifecycle rules. The implemented file-source integration covers database
@@ -119,7 +119,7 @@ queries, and SQL identifier validation.
 - [0001: Use Polars](0001-use-polars.md)
 - [0024: File Formats](0024-file-formats.md)
 
-## Future Considerations
+## Future considerations
 
 Consider a separate DuckDB query-source mode only if cross-format SQL queries
-cannot be expressed safely and clearly through existing sources and joins.
+cannot be expressed safely and unambiguously through existing sources and joins.

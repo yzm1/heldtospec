@@ -102,7 +102,7 @@ validation configuration and contract formats are distinct.
 - Python import and CLI: `heldtospec`
 - Extensions: `heldtospec-stats`, `heldtospec-ml`, and `heldtospec-llm`
 
-Do not write “Held to Spec,” “Heldtospec,” or abbreviate the project as HTS in
+Do not write `Held to Spec` or `Heldtospec`, or abbreviate the project as HTS in
 public copy. The full name is short enough to use.
 
 ## Visual identity

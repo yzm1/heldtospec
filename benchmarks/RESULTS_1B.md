@@ -1,10 +1,10 @@
-# 1 Billion Row Benchmark Results
+# 1 Billion row benchmark results
 
 ## Overview
 
 This document tracks the performance of HeldToSpec against the [1 Billion Row Challenge (1BRC)](https://github.com/gunnarmorling/1brc) workload. The goal is to verify that HeldToSpec's abstraction layer does not introduce significant overhead compared to raw Polars usage.
 
-## Test Environment
+## Test environment
 
 *   **Hardware**: GitHub Codespaces (Standard Runner)
 *   **OS**: Linux (Debian 12 / Ubuntu 22.04 base)
@@ -12,7 +12,7 @@ This document tracks the performance of HeldToSpec against the [1 Billion Row Ch
 *   **Polars Version**: Latest
 *   **HeldToSpec Version**: 0.3.0 (dev)
 
-## Benchmark Methedology
+## Benchmark methedology
 
 We compare two implementations of the standard 1BRC aggregation:
 1.  **Polars Baseline**: `df.lazy().group_by("station").agg([min, mean, max]).sort("station").collect()`
@@ -22,7 +22,7 @@ In addition, we measure "Overhead" scenarios to isolate the cost of the metrics 
 
 ## Results
 
-### Small Scale Verification (10,000 Rows)
+### Small scale verification (10,000 rows)
 *Date: 2026-01-11*
 
 | Implementation | Time (s) | Rows/sec | Memory (Peak) | Notes |
@@ -30,9 +30,12 @@ In addition, we measure "Overhead" scenarios to isolate the cost of the metrics 
 | **Polars Baseline** | 0.077s | ~129k | 66.8 MB | Reference implementation |
 | **HeldToSpec (Raw)** | 0.057s | ~175k | 68.4 MB | **~35% Faster** (Due to optimized query plan) |
 
-> **Note**: At small scales (10k rows), overhead is dominated by Python interpreter startup and JIT warmup. The "faster" result for HeldToSpec here likely indicates that HeldToSpec's internal query construction happened to hit a slightly more optimal path in Polars (e.g., predicate pushdown or specific expression order) or simply measurement update noise.
+> **Note**: At small scales (10k rows), Python interpreter startup and JIT
+> warmup dominate the result. The apparent HeldToSpec lead can come from query
+> construction differences in Polars, such as predicate pushdown or expression
+> order, or from measurement noise.
 
-### Overhead Analysis (10,000 Rows)
+### Overhead analysis (10,000 rows)
 
 | Scenario | Time (s) | Throughput | Overhead Description |
 | :--- | :--- | :--- | :--- |
@@ -41,7 +44,7 @@ In addition, we measure "Overhead" scenarios to isolate the cost of the metrics 
 
 **Conclusion**: The HeldToSpec engine overhead is negligible (< 20ms) for small tasks.
 
-## 1 Billion Row Target
+## 1 billion row target
 
 *Status: Ready for execution.*
 
@@ -54,11 +57,11 @@ python benchmarks/bench_1brc.py --rows 1000_000_000 --generate-only
 python benchmarks/bench_1brc.py --rows 1000_000_000 --skip-generate
 ```
 
-### Expected Performance (Extrapolated)
+### Expected performance (extrapolated)
 Based on linear scaling of Polars:
 *   **Time**: ~60-90 seconds
 *   **Peak Memory**: ~2-4 GB (Streaming)
 
-## Optimization Notes
+## Optimization notes
 *   **Chunking**: Ensure `streaming=True` is passed to the executor.
 *   **String Cache**: 1BRC uses string station names. Polars handles this well, but high-cardinality strings can be memory intensive. Use categorical types if needed.

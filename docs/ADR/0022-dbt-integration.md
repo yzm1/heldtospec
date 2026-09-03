@@ -1,4 +1,4 @@
-# 22. dbt Integration Strategy
+# 22. dbt integration strategy
 
 Date: 2026-01-04
 
@@ -13,7 +13,7 @@ checks in HeldToSpec may need equivalent dbt tests in a model's `schema.yml`, bu
 most HeldToSpec metrics have no dbt analogue.
 
 The original proposal described importing dbt manifests and running HeldToSpec as
-a dbt-project executor. That direction was not implemented and would couple
+a dbt-project executor. The team did not implement that direction because it would couple
 HeldToSpec to dbt artifact versions and warehouse resolution. The smaller,
 deterministic integration is export from a resolved HeldToSpec configuration.
 

@@ -1,4 +1,4 @@
-# Sampling Performance Benchmark Results
+# Sampling performance benchmark results
 
 **Date**: 2026-01-12  
 **Environment**: Dev Container (Debian GNU/Linux 13)  
@@ -6,7 +6,7 @@
 **Sample Size**: 100,000 rows (1% sampling)  
 **Metric**: Simple row_count on table scope
 
-## Results Summary
+## Results summary
 
 | Strategy | Avg Duration (s) | Speedup vs No Sampling | Peak Memory (MB) | Memory Reduction |
 |----------|------------------|------------------------|------------------|------------------|
@@ -14,7 +14,7 @@
 | **Head Sampling** | 0.09 | **7.0x faster** | 0.01 | 20.0x less |
 | **Random Sampling** | 1.68 | 0.4x slower | 0.02 | 10.0x less |
 
-## Detailed Results
+## Detailed results
 
 ### Run 1
 ```
@@ -39,56 +39,56 @@ Random Sampling:         2.3505s, 0.02MB (2.7x slower)
 
 ## Analysis
 
-### Head Sampling Performance
+### Head sampling performance
 - **Best for**: Development, data profiling, quick validation checks
 - **Speed**: ~7x faster than full scan
 - **Memory**: 20x reduction in memory usage
 - **Trade-off**: Only samples first N rows, may miss patterns in later data
 
-### Random Sampling Performance
+### Random sampling performance
 - **Surprising Finding**: Random sampling is **slower** than no sampling at all
 - **Reason**: Polars `LazyFrame.sample()` requires materializing the DataFrame to compute random indices
 - **Memory**: Still achieves 10x memory reduction
 - **Trade-off**: Better statistical representation but higher computational cost
 
-### No Sampling (Baseline)
+### No sampling (baseline)
 - **Use case**: Production validation where all data must be checked
 - **Speed**: Moderate (~0.6s for 10M rows)
 - **Memory**: Highest usage but still efficient with Polars lazy evaluation
 
 ## Recommendations
 
-### When to Use Head Sampling
+### When to use head sampling
 - ✅ Development and testing
 - ✅ Quick data profiling
 - ✅ Schema inference
 - ✅ Rapid iteration on validation rules
-- ❌ Production validation (unless data is uniformly distributed)
+- ❌ Production validation without uniformly distributed data
 
-### When to Use Random Sampling
+### When to use random sampling
 - ✅ Statistical validation where representative sample needed
 - ✅ When memory is constrained and computational time is acceptable
 - ❌ Performance-critical paths
 - ❌ When data can be processed with streaming/lazy evaluation
 
-### When to Skip Sampling
+### When to skip sampling
 - ✅ Production validation (ensure all data checked)
 - ✅ When full scan is already fast enough (<1s)
 - ✅ When Polars lazy optimization is sufficient
 - ❌ Large datasets where even lazy evaluation struggles
 
-## Future Optimizations
+## Future optimizations
 
 1. **Lazy Random Sampling**: Investigate if Polars can support true lazy random sampling without materializing
 2. **Stratified Sampling**: Add support for stratified sampling by key columns
 3. **Reservoir Sampling**: Implement for streaming datasets
 4. **Adaptive Sampling**: Auto-adjust sample size based on data distribution
 
-## Benchmark Script
+## Benchmark script
 
 See `benchmarks/bench_sampling.py` for the complete benchmark implementation.
 
-## Related Documentation
+## Related documentation
 
 - [CONFIG_REFERENCE.md](../docs/CONFIG_REFERENCE.md) - Sampling configuration
 - [PERFORMANCE.md](../docs/PERFORMANCE.md) - Performance tuning guide

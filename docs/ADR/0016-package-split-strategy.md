@@ -1,4 +1,4 @@
-# 16. Package Split Strategy
+# 16. Package split strategy
 
 Date: 2026-01-04
 
@@ -27,11 +27,11 @@ Split HeldToSpec into multiple packages:
 | `heldtospec-llm` | HeldToSpec and Polars; provider/embedding dependencies are extras | LLM and semantic metrics |
 | `heldtospec-stats` | HeldToSpec, SciPy, NumPy, Polars | Advanced statistical metrics |
 
-The originally proposed Airflow, Dagster, and Prefect distributions were not
-created. Orchestrators use the public Python API directly, as recorded in
+Maintainers did not create the originally proposed Airflow, Dagster, and
+Prefect distributions. Orchestrators use the public Python API directly, as recorded in
 [ADR-0019](0019-orchestrator-integration.md).
 
-### Package Structure
+### Package structure
 
 ```
 heldtospec/                    # Monorepo root
@@ -60,7 +60,7 @@ pip install -e packages/heldtospec-stats
 `heldtospec[all]` covers optional features implemented by the core distribution;
 it does not install the three separate metric distributions.
 
-### Plugin Discovery
+### Plugin discovery
 
 Extension packages register their metrics via entry points (see ADR-0015). When `heldtospec-ml` is installed, its metrics automatically appear in the registry.
 

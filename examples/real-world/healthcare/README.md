@@ -1,4 +1,4 @@
-# Healthcare Patient Records Example
+# Healthcare patient records example
 
 This example demonstrates HeldToSpec's data quality validation for healthcare patient records,
 with focus on **PII detection/validation**, **date consistency**, and **regulatory compliance patterns**.
@@ -12,7 +12,7 @@ The data includes:
 - Clinical data (diagnosis codes, physicians, departments)
 - Temporal data (admission and discharge dates)
 
-## Data Quality Challenges
+## Data quality challenges
 
 Healthcare data has unique validation requirements:
 
@@ -22,7 +22,7 @@ Healthcare data has unique validation requirements:
 4. **Code Validation**: ICD-10 diagnosis codes must follow proper format
 5. **Uniqueness**: Patient IDs must be unique
 
-## Sample Data Issues
+## Sample data issues
 
 The included `patients.csv` file intentionally contains these quality issues for demonstration:
 
@@ -37,7 +37,7 @@ The included `patients.csv` file intentionally contains these quality issues for
 | P020 | Missing discharge | `discharge_date` | Null (still admitted) |
 | P021 | Invalid data | multiple | Invalid date, SSN, email formats |
 
-## Running the Example
+## Running the example
 
 From the repository root:
 
@@ -52,29 +52,29 @@ heldtospec -c examples/real-world/healthcare/config.yaml --format json
 heldtospec profile examples/real-world/healthcare/patients.csv
 ```
 
-## Validation Checks
+## Validation checks
 
-### 1. Completeness Check
+### 1. Completeness check
 Verifies critical fields have no null values:
 - Patient ID, names, dates
 - Flags fields exceeding 5% null threshold
 
-### 2. SSN Format Validation
+### 2. SSN format validation
 Validates Social Security Numbers match `XXX-XX-XXXX` pattern:
 ```yaml
 pattern: "^\\d{3}-\\d{2}-\\d{4}$"
 ```
 
-### 3. Email Format Validation
+### 3. Email format validation
 Uses built-in `email_format` metric for RFC-compliant email validation.
 
-### 4. Phone Format Validation
+### 4. Phone format validation
 Validates US phone number format `XXX-XXX-XXXX`:
 ```yaml
 pattern: "^\\d{3}-\\d{3}-\\d{4}$"
 ```
 
-### 5. Date Consistency
+### 5. Date consistency
 ```yaml
 checks:
   - name: expr_check
@@ -85,17 +85,17 @@ thresholds:
   expr_check: {min: 100.0}
 ```
 
-### 6. ICD-10 Code Validation
+### 6. ICD-10 code validation
 ```yaml
 - name: regex_match
   parameters:
     pattern: "^[A-Z]\\d{2}(\\.\\d{1,4})?$"
 ```
 
-### 7. Patient ID Uniqueness
+### Check 7: patient ID uniqueness
 Verifies 100% uniqueness of patient identifiers.
 
-## Expected Results
+## Expected results
 
 Running this example should show:
 - ~10% null rate for `discharge_date` (some patients still admitted - threshold violation!)
@@ -105,7 +105,7 @@ Running this example should show:
 - 100% patient ID uniqueness
 - Email validation catching invalid formats
 
-## HIPAA Considerations
+## HIPAA considerations
 
 This example uses **synthetic data** for demonstration. In production:
 
@@ -116,9 +116,9 @@ This example uses **synthetic data** for demonstration. In production:
 4. **Audit trails** - Log who runs quality checks and when
 5. **De-identification** - Consider validating de-identified data when possible
 
-## Extending This Example
+## Extending this example
 
-### Add New Validations
+### Add new validations
 
 ```yaml
 # Admission/discharge ordering
@@ -147,7 +147,7 @@ This example uses **synthetic data** for demonstration. In production:
     regex_match: {min: 100.0}
 ```
 
-### Cross-Table Validation
+### Cross-table validation
 
 For multi-table scenarios (patients + encounters + claims):
 
@@ -174,7 +174,7 @@ analysis_tasks:
       referential_integrity: {min: 1.0}
 ```
 
-## Related Examples
+## Related examples
 
 - [E-commerce](../ecommerce/) - Order validation with price ranges
 - [Finance](../finance/) - Transaction data with balance checks

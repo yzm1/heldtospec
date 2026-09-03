@@ -1,14 +1,14 @@
-# Metrics API Reference
+# Metrics API reference
 
 Built-in and custom metrics for data quality validation.
 
-## Metric Registration
+## Metric registration
 
 ::: heldtospec.registry.register
     options:
       show_source: true
 
-## Statistical Metrics
+## Statistical metrics
 
 ::: heldtospec.metrics.stats
     options:
@@ -16,7 +16,7 @@ Built-in and custom metrics for data quality validation.
       filters:
         - "!^_"
 
-## Completeness Metrics
+## Completeness metrics
 
 ::: heldtospec.metrics.completeness
     options:
@@ -24,7 +24,7 @@ Built-in and custom metrics for data quality validation.
       filters:
         - "!^_"
 
-## Validity Checks
+## Validity checks
 
 ::: heldtospec.metrics.validity_checks
     options:
@@ -32,7 +32,7 @@ Built-in and custom metrics for data quality validation.
       filters:
         - "!^_"
 
-## String Checks
+## String checks
 
 ::: heldtospec.metrics.string_checks
     options:
@@ -40,7 +40,7 @@ Built-in and custom metrics for data quality validation.
       filters:
         - "!^_"
 
-## Temporal Metrics
+## Temporal metrics
 
 ::: heldtospec.metrics.temporal
     options:
@@ -48,7 +48,7 @@ Built-in and custom metrics for data quality validation.
       filters:
         - "!^_"
 
-## Cross-Table Metrics
+## Cross-table metrics
 
 ::: heldtospec.metrics.cross_table
     options:
@@ -56,7 +56,7 @@ Built-in and custom metrics for data quality validation.
       filters:
         - "!^_"
 
-## Creating Custom Metrics
+## Creating custom metrics
 
 See [Custom Metrics Guide](../CUSTOM_METRICS.md) for detailed instructions.
 
@@ -82,7 +82,7 @@ def even_count(df: pl.LazyFrame) -> MetricResult:
     return MetricResult(value=count)
 ```
 
-## See Also
+## See also
 
 - [Metrics Reference](../METRICS.md) - Complete metrics list with examples
 - [Custom Metrics](../CUSTOM_METRICS.md) - How to create custom metrics

@@ -1,4 +1,4 @@
-# 15. Plugin Architecture
+# 15. Plugin architecture
 
 Date: 2026-01-04
 
@@ -20,7 +20,7 @@ Use Python package entry points for installable plugins and explicit
 registration functions/decorators for extensions imported in the current
 process.
 
-### Installable Plugin Groups
+### Installable plugin groups
 
 | Plugin type | Entry-point group | Loaded object | In-process registration |
 |---|---|---|---|
@@ -35,7 +35,7 @@ Validators and configuration providers have in-process registries
 (`register_validator` and `register_provider`) but no installable entry-point
 group. Adding one is a separate compatibility decision.
 
-### Example Metric Package
+### Example metric package
 
 ```python
 import polars as pl
@@ -56,7 +56,7 @@ custom_metrics = "my_package.metrics"
 The entry-point name is a package/discovery identity. Metric names remain the
 names registered by the loaded module.
 
-### Discovery and Contracts
+### Discovery and contracts
 
 Built-ins register when their modules are imported. External entry points are
 sorted by `(group, name, value)` and loaded when the relevant registry is first

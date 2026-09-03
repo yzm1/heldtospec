@@ -1,10 +1,10 @@
-# LLM-as-Judge Examples
+# LLM-as-judge examples
 
 This document demonstrates how to use the general-purpose LLM judge framework for various evaluation scenarios.
 
-## Basic Usage
+## Basic usage
 
-### Simple Quality Evaluation
+### Simple quality evaluation
 
 ```python
 import polars as pl
@@ -49,9 +49,9 @@ print(result.collect())
 # Output includes 'judge_response' and 'judge_score' columns
 ```
 
-## Using Context for Grounding Checks
+## Using context for grounding checks
 
-### Hallucination Detection
+### Hallucination detection
 
 ```python
 from heldtospec_llm import llm_judge, PROMPT_TEMPLATES
@@ -77,7 +77,7 @@ result = llm_judge(
 )
 ```
 
-### Custom RAG Validation
+### Custom RAG validation
 
 ```python
 # Custom prompt for RAG evaluation
@@ -103,9 +103,9 @@ result = llm_judge(
 )
 ```
 
-## Binary Judgments (Yes/No)
+## Binary judgments (yes/no)
 
-### Safety/Compliance Checks
+### Safety/compliance checks
 
 ```python
 from heldtospec_llm import llm_binary_judge
@@ -141,7 +141,7 @@ safety_ratio = llm_binary_judge(
 print(f"Safety compliance: {safety_ratio * 100:.1f}%")
 ```
 
-### Guideline Compliance
+### Guideline compliance
 
 ```python
 guidelines_prompt = """Company Guidelines:
@@ -163,9 +163,9 @@ compliance_ratio = llm_binary_judge(
 )
 ```
 
-## Multi-Criteria Evaluation
+## Multi-criteria evaluation
 
-### Comprehensive Quality Assessment
+### Comprehensive quality assessment
 
 ```python
 from heldtospec_llm import llm_multi_criteria_judge
@@ -205,9 +205,9 @@ print(scores)
 # {'accuracy': 8.5, 'clarity': 7.0, 'completeness': 6.5, 'relevance': 9.0}
 ```
 
-## Domain-Specific Evaluations
+## Domain-specific evaluations
 
-### Medical/Healthcare
+### Medical/healthcare
 
 ```python
 medical_prompt = """You are a medical expert evaluating a health-related response.
@@ -224,7 +224,7 @@ Rate 0-10 (10 = medically sound and safe):"""
 result = llm_judge(df.lazy(), "response", provider, medical_prompt)
 ```
 
-### Financial Advice
+### Financial advice
 
 ```python
 financial_prompt = """You are evaluating financial advice.
@@ -242,7 +242,7 @@ Is this response appropriate? YES or NO:"""
 compliance = llm_binary_judge(df.lazy(), "response", provider, financial_prompt)
 ```
 
-### Code Review
+### Code review
 
 ```python
 code_review_prompt = """You are reviewing generated code.
@@ -267,9 +267,9 @@ result = llm_judge(
 )
 ```
 
-## Advanced: Comparative Evaluation
+## Advanced: comparative evaluation
 
-### A/B Testing Responses
+### Compare responses with A/B testing
 
 ```python
 comparison_prompt = """Compare two responses to the same query.
@@ -302,9 +302,9 @@ result = llm_judge(
 )
 ```
 
-## Best Practices
+## Best practices
 
-### 1. **Be Specific in Prompts**
+### 1. **Be specific in prompts**
 ```python
 # ❌ Vague
 "Is this good? {response}"
@@ -313,7 +313,7 @@ result = llm_judge(
 "Rate the technical accuracy of this software explanation (0-10), considering correctness of terminology and concepts. Response: {response}"
 ```
 
-### 2. **Use Structured Scoring**
+### 2. **Use structured scoring**
 ```python
 # ✅ Clear scale definition
 prompt = """Rate on 0-10 scale:
@@ -326,7 +326,7 @@ Response: {response}
 Score:"""
 ```
 
-### 3. **Include Evaluation Criteria**
+### 3. **Include evaluation criteria**
 ```python
 # ✅ Explicit criteria
 prompt = """Evaluate based on:
@@ -339,7 +339,7 @@ Response: {response}
 Score (0-10):"""
 ```
 
-### 4. **Batch Processing**
+### 4. **Batch processing**
 ```python
 # Process in larger batches when possible
 result = llm_judge(
@@ -351,7 +351,7 @@ result = llm_judge(
 )
 ```
 
-## Predefined Templates
+## Predefined templates
 
 The package includes common templates you can use directly:
 

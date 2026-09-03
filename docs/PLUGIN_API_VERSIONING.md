@@ -1,4 +1,4 @@
-# Plugin Compatibility
+# Plugin compatibility
 
 HeldToSpec plugins are ordinary Python packages discovered through entry points.
 Compatibility is expressed with the plugin distribution's installed
@@ -118,7 +118,7 @@ Every group is ordered by `(group, name, value)` before loading. Two installed
 entry points with the same name in one group, or a plugin that replaces an
 already registered loader, output, scope, or metric name, fails with
 `PluginRegistrationError` by default. Import and contract failures raise
-`PluginLoadError`; they are never reduced to warnings followed by a partial
+`PluginLoadError`; the loader never reduces them to warnings followed by a partial
 registry.
 
 Replacement must be selected explicitly with

@@ -1,4 +1,4 @@
-# Output Plugins
+# Output plugins
 
 Output plugins receive completed validation results and send or serialize them
 to another destination. HeldToSpec resolves every configured output during
@@ -191,7 +191,7 @@ outputs:
     aws_profile: my-profile
 ```
 
-`endpoint_url` is also accepted for S3-compatible storage. The S3 output does
+`endpoint_url` also works with S3-compatible storage. The S3 output does
 not implement Parquet serialization.
 
 ### Slack
@@ -210,7 +210,7 @@ outputs:
 Optional Slack fields are `channel`, `username`, `icon_emoji`,
 `mention_on_failure`, and `timeout`.
 
-### Microsoft Teams
+### Microsoft teams
 
 ```yaml
 outputs:

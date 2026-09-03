@@ -1,4 +1,4 @@
-# ADR 0025: Document Validation for Non-Tabular Data
+# ADR 0025: document validation for non-tabular data
 
 **Status**: Accepted (implemented; aligned 2026-08-25)
 **Date**: 2026-01-10  
@@ -15,7 +15,7 @@ DataFrame.
 ## Decision
 
 Keep tabular analysis under `validate:` and add explicit hierarchical tasks
-under `document:`. Mode selection is never inferred from a file's shape, so a
+under `document:`. HeldToSpec never infers the mode from a file's shape, so a
 JSON, YAML, or TOML source can still be used as a normal tabular source when
 that is what its configuration requests.
 
@@ -31,7 +31,7 @@ document:
         min_length: 1
 ```
 
-### Task and Check Model
+### Task and check model
 
 Each document task has a unique `name`, a `source`, and one or more checks.
 Every check has a `path` and at least one assertion:
@@ -48,7 +48,7 @@ Invalid regular expressions, reversed numeric or length bounds, assertion-free
 checks, and `exists: false` combined with value assertions are rejected during
 configuration validation.
 
-### Selector Contract
+### Selector contract
 
 HeldToSpec implements a deterministic JSONPath subset:
 
@@ -58,11 +58,11 @@ HeldToSpec implements a deterministic JSONPath subset:
 - zero-based array indexes: `$.items[0]`
 - wildcards: `$.items[*].id`
 
-Recursive descent, filters, slices, unions, and script expressions are not
-supported. They produce an explicit configuration error instead of being
-partly interpreted.
+HeldToSpec rejects recursive descent, filters, slices, unions, and script
+expressions with an explicit configuration error instead of interpreting them
+partially.
 
-### Loading and Results
+### Loading and results
 
 JSON, YAML, and TOML are loaded through fsspec, so supported remote filesystem
 URLs use the same credential and transport setup as other HeldToSpec sources.
@@ -93,20 +93,20 @@ Planning and validation-only commands include document paths and checks.
 - Document checks do not benefit from Polars query optimization.
 - A separate task block is required instead of automatic mode detection.
 
-## Alternatives Considered
+## Alternatives considered
 
-### External JSON Schema Only
+### External JSON schema only
 
 Rejected as the only interface. JSON Schema is valuable for complete schema
 contracts, but it would not cover YAML/TOML authoring ergonomics or HeldToSpec's
 unified result flow without an adapter.
 
-### Convert Every Document to a Table
+### Convert every document to a table
 
 Rejected. Flattening nested data loses hierarchy and makes path assertions
 ambiguous.
 
-### Infer Document Mode
+### Infer document mode
 
 Rejected. The same JSON or YAML shape may legitimately be treated as a table;
 configuration should make the choice explicit.

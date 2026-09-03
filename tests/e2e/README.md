@@ -1,4 +1,4 @@
-# End-to-End Tests
+# End-to-end tests
 
 This directory contains end-to-end (E2E) tests that verify the complete HeldToSpec pipeline from start to finish.
 
@@ -10,7 +10,7 @@ E2E tests simulate real-world usage scenarios by:
 - Verifying integration between all system components
 - Ensuring realistic user workflows function correctly
 
-## Test Structure
+## Test structure
 
 E2E tests should:
 - Use subprocess to invoke `python -m heldtospec.cli` with real arguments
@@ -19,7 +19,7 @@ E2E tests should:
 - Test error handling with invalid inputs
 - Cover critical user journeys (basic analysis, joins, thresholds, etc.)
 
-## Example Test Scenarios
+## Example test scenarios
 
 - **Basic Pipeline**: CSV load → quality metrics → JSON output
 - **Threshold Violations**: Config with thresholds → exit code 3
@@ -28,7 +28,7 @@ E2E tests should:
 - **Remote Sources**: S3/HTTP data loading (with mocks)
 - **Output Formats**: Test all output formats (markdown, JSON, CSV, parquet)
 
-## Running E2E Tests
+## Running E2E tests
 
 ```bash
 # Run all E2E tests

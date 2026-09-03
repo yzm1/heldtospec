@@ -1,4 +1,4 @@
-# Environment Variables
+# Environment variables
 
 This page lists the environment variables read directly by HeldToSpec. Data-source
 libraries such as s3fs, gcsfs, adlfs, ConnectorX, and Polars may also read their
@@ -171,7 +171,7 @@ validate:
     checks: [row_count]
 ```
 
-The bare shell form `$NAME` is not substituted.
+HeldToSpec does not substitute the bare shell form `$NAME`.
 
 ## Cloud credentials
 

@@ -1,4 +1,4 @@
-# 28. Metric Computation Batching Strategy
+# 28. Metric computation batching strategy
 
 Date: 2024-10-24
 Status: Accepted
@@ -18,7 +18,8 @@ def __call__(self, df: pl.LazyFrame) -> MetricResult:
 
 This causes Polars to execute a separate query plan for each metric. While Polars is fast, the overhead of multiple passes (or even just multiple graph optimizations and allocations) adds up, especially on large datasets or when checking hundreds of columns.
 
-Polars supports "Vertical Fusion" or simply selecting multiple expressions in one context:
+Polars supports "vertical fusion," which selects multiple expressions in one
+context:
 ```python
 df.select(
     [
@@ -34,7 +35,7 @@ This allows Polars to scan the data once and compute all aggregates in parallel.
 
 We will introduce a `BatchableMetric` capability to the metric registry and interface.
 
-### 1. Metric Interface Extension
+### 1. Metric interface extension
 Metrics can optionally implement a method (or be decorated) to indicate they can provide a raw Polars Expression.
 
 Proposed Mixin/Protocol:
@@ -47,14 +48,14 @@ class BatchableMetric(Protocol):
 
 > **Note.** The parameter is `col`, not `col_name`. The evaluator calls
 > `metric_callable.expression(col=col_name, **params)`, so a metric declaring
-> `col_name` raises `TypeError` at execution time. This is easy to get wrong
+> `col_name` raises `TypeError` at execution time. This mismatch is subtle
 > because `BatchableMetric` is `runtime_checkable`, and `isinstance()` against
 > a `Protocol` verifies only that a method of that *name* exists - it never
 > checks the signature, so an incompatible metric still reports `True`.
 > See `src/heldtospec/batching.py` and all implementations in
 > `src/heldtospec/metrics/basic_stats.py`.
 
-### 2. Evaluator Refactoring
+### 2. Evaluator refactoring
 The `_evaluate_iterative_column_metrics` function in `src/heldtospec/evaluator.py` will be updated to:
 1.  Group metrics for a column into "Batchable" and "Non-Batchable".
 2.  For Batchable metrics:
@@ -64,7 +65,7 @@ The `_evaluate_iterative_column_metrics` function in `src/heldtospec/evaluator.p
 3.  For Non-Batchable metrics:
     - Execute sequentially as before.
 
-### 3. Metric Registration
+### 3. Metric registration
 Reference metrics (Basic Stats, Completeness) will be updated to support this interface.
 We will add `can_batch=True` metadata to the `MetricMetadata` in `registry.py` or infer it from the presence of the `expression` method.
 
@@ -83,7 +84,7 @@ We will add `can_batch=True` metadata to the `MetricMetadata` in `registry.py` o
 ### Neutral
 - Existing custom metrics utilizing the `call(df)` interface will continue to work without modification.
 
-## Implementation Status
+## Implementation status
 
 Implemented. `src/heldtospec/batching.py` defines the protocol, metric registration
 infers `can_batch` from a callable `expression` method, and

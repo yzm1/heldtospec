@@ -1,4 +1,4 @@
-# API and Configuration Versioning
+# API and configuration versioning
 
 HeldToSpec has three distinct versions:
 
@@ -7,10 +7,10 @@ HeldToSpec has three distinct versions:
 - the YAML configuration schema version, currently `v0.2`;
 - the serialized `ValidationResult` envelope version, currently `2.0`.
 
-The package is currently `0.3.x`; that does not imply a `v0.3` config schema.
+The package version currently reads `0.3.x`; that does not imply a `v0.3` config schema.
 Neither package nor configuration versions imply a result-envelope version.
 
-## Configuration Schema
+## Configuration schema
 
 An explicit version is recommended:
 
@@ -43,8 +43,8 @@ heldtospec migrate config old.yaml -o upgraded.yaml
 ```
 
 An in-place migration creates `old.yaml.bak` by default. Use `--no-backup` only
-when that backup is not wanted. A config declaring a version newer than the
-installed migrator supports is refused rather than rewritten.
+when you do not want that backup. The migrator refuses to rewrite a config that
+declares a version newer than it supports.
 
 ## Python API
 
@@ -60,11 +60,11 @@ if not result.passed:
         print(violation)
 ```
 
-`validate_config(...)` performs the data-free validation mode. Exception types,
-`MetricResult`, `register`, `register_scope`, and `ExitCode` are also exported;
+`validate_config(...)` performs the data-free validation mode. The package also
+exports exception types, `MetricResult`, `register`, `register_scope`, and `ExitCode`;
 inspect `heldtospec.__all__` for the exact installed-version list.
 
-## CLI Exit Codes
+## CLI exit codes
 
 | Code | Meaning |
 |------|---------|
@@ -81,7 +81,7 @@ inspect `heldtospec.__all__` for the exact installed-version list.
 
 Scripts should compare numeric codes or use `heldtospec.ExitCode` from Python.
 
-## Metric Identifiers
+## Metric identifiers
 
 Metrics are identified by their registered name. A metric specification is
 either a bare string or a mapping with `name` and `parameters`:
@@ -99,7 +99,7 @@ There is no per-metric `version` key. Metric parameter metadata and callable
 signatures are validated against the installed registry, so pin the HeldToSpec
 package when reproducibility across deployments matters.
 
-## Output Compatibility
+## Output compatibility
 
 The direct CLI JSON, CSV, and Parquet formats serialize the result table. YAML
 and JUnit use their validation-report formatters. Configured JSON output targets
@@ -110,7 +110,7 @@ single wire format. All runtime output implementations consume the same
 `ValidationResult` instance; `ValidationResult.to_dict()` and `to_json()` are
 the canonical full envelope when a consumer needs every field.
 
-## Upgrade Practice
+## Upgrade practice
 
 1. Pin a compatible package range in deployment dependencies.
 2. Keep `version: "v0.2"` in checked-in configs.

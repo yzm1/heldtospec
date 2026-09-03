@@ -1,14 +1,14 @@
-# Ingestion API Reference
+# Ingestion API reference
 
 Data loading and preprocessing for various file formats and databases.
 
-## Ingest Utilities
+## Ingest utilities
 
 ::: heldtospec.ingest.utils
     options:
       show_source: false
 
-## File Format Loaders
+## File format loaders
 
 ### CSV
 
@@ -34,7 +34,7 @@ Data loading and preprocessing for various file formats and databases.
     options:
       show_source: false
 
-## Database Loaders
+## Database loaders
 
 ::: heldtospec.ingest.db
     options:
@@ -48,7 +48,7 @@ Data loading and preprocessing for various file formats and databases.
     options:
       show_source: false
 
-## Cloud & Remote Sources
+## Cloud & remote sources
 
 Remote sources (S3, HTTP, etc.) are handled via `fsspec` integration in the base loaders.
 
@@ -58,7 +58,7 @@ Remote sources (S3, HTTP, etc.) are handled via `fsspec` integration in the base
     options:
       show_source: false
 
-## See Also
+## See also
 
 - [Custom Data Sources](../CUSTOM_DATA_SOURCES.md) - Implementing custom loaders
 - [Performance](../PERFORMANCE.md) - Optimization tips for large datasets

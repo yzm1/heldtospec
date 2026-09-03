@@ -11,7 +11,7 @@ For proposed work, implementation details, and accepted changes, use
 ## Before the first release
 
 - **Stabilize the automation contract.** Choose one canonical versioned result
-  envelope, publish its schema, and clearly distinguish it from tabular exports.
+  envelope, publish its schema, and distinguish it from tabular exports.
 - **Remove unnecessary pre-release compatibility paths.** Review deprecated
   configuration vocabulary, metric aliases, and public exceptions before users
   depend on them.

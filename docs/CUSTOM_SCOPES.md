@@ -1,4 +1,4 @@
-# Custom Scopes
+# Custom scopes
 
 Scopes decide what data slice a metric receives. A custom scope is a subclass
 of `Scope` registered under the name used by `validate[].scope`.

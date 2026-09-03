@@ -1,4 +1,4 @@
-# Jupyter Notebook Integration Example
+# Jupyter notebook integration example
 
 This example demonstrates how HeldToSpec integrates with Jupyter notebooks using rich HTML representations.
 
@@ -26,7 +26,7 @@ result  # Shows formatted table with status badge, metrics, violations
 
 ## Features
 
-### ValidationResult Display
+### ValidationResult display
 
 The `ValidationResult` object displays with:
 - **Status Badge**: Green for passed, red for failed
@@ -34,23 +34,23 @@ The `ValidationResult` object displays with:
 - **Violations Table**: Expandable table with metric, column, value, and threshold details
 - **Results Preview**: First 5 rows of the results DataFrame
 
-### TaskResult Display
+### TaskResult display
 
 Individual task results show:
 - Task name with status badge
 - Record count, violation count, duration
 - Expandable violations list
 
-### RunResult Display
+### RunResult display
 
 Pipeline run results display:
 - Overall status and statistics (tasks, metrics, violations, duration)
 - Global errors (if any)
 - Expandable task results list
 
-## Example Output
+## Example output
 
-### Successful Validation
+### Successful validation
 
 When all checks pass, you'll see:
 
@@ -61,7 +61,7 @@ Exit Code: 0
 [View Results Preview]
 ```
 
-### Failed Validation with Violations
+### Failed validation with violations
 
 When checks fail, you'll see:
 
@@ -80,7 +80,7 @@ Violations: 2
 └─────────────┴────────┴────────┴───────────┘
 ```
 
-## Programmatic Access
+## Programmatic access
 
 You can still access the underlying data:
 
@@ -105,12 +105,12 @@ for v in result.violations:
 ## Benefits
 
 1. **Interactive Exploration**: Expand/collapse sections to focus on what matters
-2. **Visual Status**: Color-coded badges make it easy to see pass/fail at a glance
+2. **Visual status**: Color-coded badges show pass/fail state at a glance
 3. **Contextual Details**: All relevant information in one place
 4. **Data Frame Preview**: Quick view of results without leaving the notebook
 5. **Copy-Paste Friendly**: HTML can be saved as notebook output
 
-## See Also
+## See also
 
 - [Getting Started Guide](../../docs/GETTING_STARTED.md)
 - [Library Usage](../../docs/LIBRARY_USAGE.md)

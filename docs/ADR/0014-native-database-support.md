@@ -1,4 +1,4 @@
-# 14. Native Database Support
+# 14. Native database support
 
 Date: 2024-05-22
 

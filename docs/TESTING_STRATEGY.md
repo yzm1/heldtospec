@@ -1,7 +1,7 @@
 # Testing strategy
 
-Which techniques earn their place here, ranked by the failure modes this
-project actually exhibits rather than by a taxonomy.
+Which techniques earn their place here, ranked by the failure modes observed
+in this project rather than by a taxonomy.
 
 The published copy of this map is at
 <https://claude.ai/code/artifact/3ce81ef2-37d2-4914-a39f-28005efac0b6>. This
@@ -24,7 +24,7 @@ came from, which makes the repository its own defect record. Counting the
 classes named across all test files gives the distribution below, and the plan
 follows from it.
 
-## The failure modes this project actually has
+## The failure modes this project has
 
 Counts are files whose docstrings describe that class of defect. Keyword-
 matched, so approximate -- the ranking is the signal, not the number.
@@ -258,7 +258,7 @@ an oversight. Each names what would make it wrong.
 | Load / spike | Not a service. Throughput is benchmarked, memory is soaked | A server mode, or a hosted offering |
 | Characterization | For code nobody understands; every module here records its intent | Inheriting a subsystem from outside this history |
 | Visual / accessibility | No UI beyond terminal output, which is asserted directly | A web or desktop surface |
-| Grammar-based config generation | Malformed configs are already handled cleanly (25 of 25), so the cheap half of this is done. Generating *valid* configs to reach the planner is item 3's territory by another route | Evidence that planner paths are reachable only through config shapes the suite does not build |
+| Grammar-based config generation | Malformed configs already fail cleanly (25 of 25), so the cheap half of this is done. Generating *valid* configs to reach the planner is item 3's territory by another route | Evidence that planner paths are reachable only through config shapes the suite does not build |
 
 Recovery is **not** on this list any more. The earlier version dismissed it on
 the grounds that a run is a process, which missed that `BaselineStore` already

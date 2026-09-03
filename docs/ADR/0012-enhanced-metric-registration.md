@@ -1,4 +1,4 @@
-# 12. Enhanced Metric Registration
+# 12. Enhanced metric registration
 
 Date: 2024-05-22
 

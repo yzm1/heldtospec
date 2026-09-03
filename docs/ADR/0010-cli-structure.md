@@ -1,4 +1,4 @@
-# 10. CLI Structure
+# 10. CLI structure
 
 Date: 2024-05-22
 
@@ -8,11 +8,12 @@ Accepted
 
 ## Context
 
-The CLI interface needs to be consistent and follow standard conventions to be easily usable and scriptable.
+The CLI interface needs consistent, conventional behavior for interactive and
+scripted use.
 
 ## Decision
 
-We will standardize the CLI using `argparse` (or `click`/`typer` if needed, but `argparse` is currently used).
+The project standardizes the CLI on `argparse`.
 - The main entry point is `heldtospec`.
 - Configuration is passed via `-c` or `--config`.
 - Output format is controlled via `--format`.

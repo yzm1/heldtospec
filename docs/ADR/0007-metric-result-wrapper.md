@@ -1,4 +1,4 @@
-# 7. MetricResult Wrapper
+# 7. MetricResult wrapper
 
 Date: 2024-05-22
 

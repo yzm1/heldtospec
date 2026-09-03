@@ -1,17 +1,17 @@
-# Code of Conduct
+# Code of conduct
 
-## Our Pledge
+## Our pledge
 
 We want HeldToSpec to be a welcoming, respectful, and productive community for everyone who participates.
 
-## Expected Behavior
+## Expected behavior
 
 - Be respectful and considerate in language and actions.
-- Assume good intent and communicate clearly.
+- Assume good intent and communicate directly.
 - Be open to feedback and differing viewpoints.
 - Focus on what is best for the project and its users.
 
-## Unacceptable Behavior
+## Unacceptable behavior
 
 - Harassment, bullying, or personal attacks.
 - Discriminatory language or behavior.

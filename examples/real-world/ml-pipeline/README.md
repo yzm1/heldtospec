@@ -1,4 +1,4 @@
-# ML Pipeline Feature Store Validation Example
+# ML pipeline feature store validation example
 
 This example demonstrates data quality validation for ML feature stores using HeldToSpec.
 
@@ -6,7 +6,7 @@ This example demonstrates data quality validation for ML feature stores using He
 
 ML pipelines require rigorous feature validation to ensure model training and inference quality. Poor data quality in feature stores can lead to model degradation, data leakage, or training failures. This example showcases validation checks commonly applied to production ML systems.
 
-## Sample Data
+## Sample data
 
 The `features.csv` file contains 30 customer feature records with intentional data quality issues:
 
@@ -17,7 +17,7 @@ The `features.csv` file contains 30 customer feature records with intentional da
 | **Inactive high-value** | F009 | is_active=0 but has recent transactions |
 | **New customers** | F017, F009 | Very recent account_age with low engagement |
 
-## Validation Checks
+## Validation checks
 
 | Check | Metric | Threshold | Purpose |
 |-------|--------|-----------|---------|
@@ -33,7 +33,7 @@ The `features.csv` file contains 30 customer feature records with intentional da
 | Train/test split | `regex_match` | min: 100% | Valid split labels |
 | Feature variance | `column_stddev` | min: 1.0 | Detect constant features |
 
-## Running the Example
+## Running the example
 
 From the repository root:
 
@@ -45,14 +45,14 @@ heldtospec -c examples/real-world/ml-pipeline/config.yaml
 heldtospec -c examples/real-world/ml-pipeline/config.yaml --format json --out results.json
 ```
 
-## Expected Results
+## Expected results
 
 The validation will detect **2 threshold violations**:
 
 1. **Credit score null**: 3.33% missing (exceeds 2% threshold)
 2. **Credit score minimum**: -50 (below FICO minimum of 300)
 
-## Use Cases
+## Use cases
 
 This example is applicable for:
 
@@ -63,7 +63,7 @@ This example is applicable for:
 - **Data drift detection**: Compare feature distributions over time
 - **Feature engineering**: Validate derived features
 
-## Data Model
+## Data model
 
 | Column | Type | Description |
 |--------|------|-------------|
@@ -86,14 +86,14 @@ This example is applicable for:
 | created_at | date | Feature record creation date |
 | split | string | Train/test split assignment |
 
-## ML-Specific Considerations
+## ML-specific considerations
 
-### Data Leakage Prevention
+### Data leakage prevention
 - Validate that features don't contain future information
 - Check temporal ordering of feature timestamps
 - Verify train/test splits don't overlap
 
-### Feature Distribution Monitoring
+### Feature distribution monitoring
 ```yaml
 # Example: Monitor feature distribution statistics
 - name: income_distribution
@@ -107,12 +107,12 @@ This example is applicable for:
         - column_percentile
 ```
 
-### Drift Detection
+### Drift detection
 - Compare current feature statistics against baseline
 - Monitor for distribution shifts using diff mode
 - Alert on significant variance changes
 
-## Extending This Example
+## Extending this example
 
 Consider adding:
 

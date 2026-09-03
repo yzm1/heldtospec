@@ -1,4 +1,4 @@
-# ADR: Unify Configuration Vocabulary
+# ADR: unify configuration vocabulary
 
 **Status**: Proposed
 **Date**: 2024-05-23
@@ -10,7 +10,7 @@ The current configuration vocabulary has evolved organically and contains some v
 - `data_sources` is verbose.
 - `analysis_tasks` is technical and doesn't convey the intent of "validation".
 - `default_metrics` is implementation-specific (metrics applied by default vs column_metrics).
-- `view` was recently aliased to `scope`, but we want to solidify the new structure.
+- The project recently aliased `view` to `scope`, but the new structure should use `scope`.
 
 We want a cleaner, more "declarative" syntax that reads like a specification of what to validate.
 
@@ -18,25 +18,25 @@ We want a cleaner, more "declarative" syntax that reads like a specification of 
 
 We will rename the top-level sections and key fields in the configuration YAML to be more concise and intent-driven.
 
-### 1. Top-Level Sections
+### 1. Top-level sections
 
 - Rename `data_sources` -> `sources`.
   - Rationale: Shorter, standard in many tools (dbt uses `sources`).
 - Rename `analysis_tasks` -> `validate`.
   - Rationale: Describes the *action* being performed. "I want to validate these datasets".
 
-### 2. Task-Level Fields
+### 2. Task-level fields
 
 - Rename `default_metrics` -> `checks`.
   - Rationale: "Checks" is a common term in data quality (Great Expectations, Soda). It implies both boolean validation and metric calculation.
 - Keep `column_metrics` for now, but consider `columns` as a shorthand (Task 10.4.5).
 
-### 3. Backward Compatibility
+### 3. Backward compatibility
 
 - The old keys (`data_sources`, `analysis_tasks`, `default_metrics`) will remain supported as aliases for at least one major version.
 - A migration tool (`heldtospec migrate-config`) will be provided to update existing YAML files.
 
-### Example Comparison
+### Example comparison
 
 **Old:**
 ```yaml
@@ -80,7 +80,7 @@ validate:
 - Documentation needs comprehensive updates.
 - Internal code needs to handle both sets of keys during the transition.
 
-## Alternatives Considered
+## Alternatives considered
 
 - `measure` instead of `checks`: `measure` implies calculating statistics, while `checks` implies validation rules. Since HeldToSpec does both, `checks` is slightly more generic and action-oriented.
 - `datasets` instead of `sources`: `datasets` is also good, but `sources` implies the *origin* of the data, which fits well with the file/db definitions.

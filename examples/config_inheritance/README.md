@@ -1,4 +1,4 @@
-# Config Inheritance Examples
+# Config inheritance examples
 
 This directory demonstrates HeldToSpec's config inheritance and composition features.
 
@@ -9,9 +9,9 @@ This directory demonstrates HeldToSpec's config inheritance and composition feat
 - **tasks.yaml**: Partial config with additional analysis tasks
 - **production.yaml**: Main config using `extends` and `includes`
 
-## How It Works
+## How it works
 
-### Single Inheritance (`extends`)
+### Single inheritance (`extends`)
 
 Use `extends` to inherit from a parent config:
 
@@ -38,7 +38,7 @@ includes:
 
 All included configs are merged in order, with later configs overriding earlier ones.
 
-### Combined Usage
+### Combined usage
 
 You can use both together:
 
@@ -52,7 +52,7 @@ includes:           # Merge additional configs
 # Add production-specific settings
 ```
 
-## Merge Order
+## Merge order
 
 Configs are merged in this order:
 1. Legacy `defaults` (if any)
@@ -62,7 +62,7 @@ Configs are merged in this order:
 
 Later configs override earlier ones.
 
-## Running the Example
+## Running the example
 
 ```bash
 # Validate schema and metric names without loading the placeholder data paths

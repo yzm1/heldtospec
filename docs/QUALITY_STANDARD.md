@@ -1,7 +1,7 @@
-# HeldToSpec Quality Standard
+# HeldToSpec quality standard
 
-This document is normative. A HeldToSpec release is not considered ready merely
-because its happy-path tests pass; it must satisfy every gate below from a clean
+This document is normative. Passing happy-path tests alone does not make a
+HeldToSpec release ready; it must satisfy every gate below from a clean
 checkout. The architecture behind these gates is pinned by
 [ADR-0031](ADR/0031-best-in-class-quality-architecture.md).
 
@@ -94,7 +94,7 @@ The status lattice is deterministic:
 5. threshold violation;
 6. success.
 
-No run with zero executed checks succeeds unless it was explicitly invoked as
+A run with zero executed checks succeeds only when the caller requests
 configuration-only validation. Skips carry a machine-readable reason.
 
 ### Extensions
@@ -115,7 +115,7 @@ All gates are blocking unless the table explicitly calls them scheduled.
 | Coverage | At least 90% line and 85% branch coverage for core runtime modules, 80% overall, and 95% changed-line coverage. Critical CLI/result/output/security paths have direct tests regardless of aggregate percentage. |
 | Compatibility | Config JSON Schema, CLI inventory, exit codes, documented imports, plugin scaffold, and `boundver` boundary lock all match the implementation. |
 | Packaging | Wheel and sdist build reproducibly, pass metadata checks, contain no caches/internal notes, install in a clean environment, and smoke-test on every supported Python version. Satellite packages run their own tests and artifact smoke checks. |
-| Documentation | Strict MkDocs build passes; every shipped YAML example loads and passes semantic checks; standalone CLI commands parse; runnable Python tutorials execute; illustrative Python fragments compile and documented imports resolve; generated inventories match their registries. |
+| Documentation | Strict MkDocs build passes; every shipped YAML example loads and passes semantic checks; standalone CLI commands parse; runnable Python tutorials execute; illustrative Python fragments compile and documented imports resolve; generated inventories match their registries; the prose gate reviews every public documentation surface and blocks new project-style violations. |
 | Security | Strict dependency audits cover core and every satellite base graph plus each shipped `all` runtime-extra graph on every supported Python; CodeQL passes; Gitleaks scans the complete reachable Git history with only exact reviewed-fingerprint exceptions; secrets are redacted by default; hostile names/values are tested at every renderer; release artifacts include provenance and a reproducible SBOM of the candidate's resolved runtime closure, excluding installer and generator tooling. |
 | Performance | CI compares the base and proposed commits on the same runner and dependency environment, using median wall time and peak RSS with metric-specific directionality; missing measurements fail rather than skip. The committed machine-readable snapshot remains a complete local reference and contract check, not a cross-machine CI comparator. A versioned manifest assigns every focused and extended benchmark to blocking PR, nightly, connector, soak, or manual external automation. Scheduled runs validate warm-state behavior, outputs/history/hooks, controls, scale exponents, cardinality/skew, join stress, wide schemas, small files, concurrency, difficult data, local connectors, streaming memory bounds, and long-duration leak behavior. Versioned histories retain 30 successful-run comparisons in 90-day artifacts; scheduled regressions open a deduplicated issue and recoveries close it. |
 | Reliability | Cancellation, timeout, retry, degradation, output failure, cleanup, and signal paths have deterministic integration tests. Every start notification has exactly one terminal notification. |
@@ -126,6 +126,16 @@ of `actions.py`, `api.py`, `evaluator.py`, `planning.py`,
 `pipeline_executor.py`, and `results.py`; `tools/check_coverage.py` is the
 machine-readable source of truth for that list. Adding or removing a module is
 an architecture change, not a way to make the percentage move.
+
+The prose gate covers every Markdown document in the repository root,
+`.github/`, `docs/`, `examples/`, `packages/`, `benchmarks/`, `completions/`,
+`src/`, and `tests/`, plus `docs/llms.txt`. Vale runs the Google developer
+documentation package at a pinned release and the project rules for naming,
+sentence-case headings, active voice, and avoidable filler. CI reports every
+finding and blocks errors on added lines, so the existing corpus forms a
+ratcheted baseline. The separate prose report ranks long sentences, possible
+passive constructions, and abstract nouns for human review; those heuristic
+counts do not determine pass or fail.
 
 ## CI topology
 

@@ -1,4 +1,4 @@
-# E-commerce Order Data Validation Example
+# E-commerce order data validation example
 
 This example demonstrates how to use HeldToSpec to validate e-commerce order data with real-world data quality requirements.
 
@@ -19,14 +19,14 @@ An e-commerce platform exports daily order data that needs validation before bei
 | `orders.csv` | Sample order data with intentional quality issues |
 | `config.yaml` | HeldToSpec configuration with validation rules |
 
-## Running the Example
+## Running the example
 
 ```bash
 # From the repository root
 heldtospec -c examples/real-world/ecommerce/config.yaml
 ```
 
-## Expected Output
+## Expected output
 
 The config runs quality metrics on all columns. Key findings in the sample data:
 
@@ -37,7 +37,7 @@ The config runs quality metrics on all columns. Key findings in the sample data:
 | `total_amount` | min | -50 | Negative price (row 14) |
 | `total_amount` | max | 9999.99 | Potential outlier (row 19) |
 
-## Expected Issues
+## Expected issues
 
 The sample data intentionally contains quality issues that HeldToSpec should detect:
 
@@ -48,21 +48,21 @@ The sample data intentionally contains quality issues that HeldToSpec should det
 | 14 | Invalid price | `total_amount` | Negative value (-50.00) |
 | 15 | Invalid status | `status` | "invalid_status" not in enum |
 
-## Data Quality Checks
+## Data quality checks
 
-### 1. Null Percentage Check
+### 1. Null percentage check
 Calculates null percentage for all columns. Threshold set to 5% - any higher triggers a failure.
 
-### 2. Numeric Range Metrics
+### 2. Numeric range metrics
 For numeric columns (`total_amount`, `discount_amount`, `items_count`):
 - `column_min` - Detect negative values
 - `column_max` - Detect outliers
 - `column_mean` - Statistical overview
 
-### 3. Uniqueness Check
+### 3. Uniqueness check
 Calculates uniqueness percentage - useful for identifying potential key columns.
 
-## Customizing for Your Data
+## Customizing for your data
 
 To adapt this example for your own e-commerce data:
 
@@ -91,7 +91,7 @@ Add this check to your data pipeline:
     fi
 ```
 
-## Related Examples
+## Related examples
 
 - [Finance example](../finance/) - Transaction data validation
 - [Healthcare example](../healthcare/) - Patient records with PII detection

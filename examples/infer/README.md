@@ -1,4 +1,4 @@
-# Inference Example
+# Inference example
 
 This example demonstrates how to bootstrap a HeldToSpec configuration from a raw CSV file.
 

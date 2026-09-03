@@ -1,4 +1,4 @@
-# Dagster Integration Examples
+# Dagster integration examples
 
 This directory contains examples of integrating HeldToSpec with Dagster for data quality validation in modern data pipelines.
 
@@ -16,7 +16,7 @@ These examples demonstrate how to use HeldToSpec for data quality validation wit
 
 ## Installation
 
-### Option 1: Install from requirements.txt
+### Option 1: install from requirements.txt
 
 ```bash
 cd examples/orchestration/dagster
@@ -26,14 +26,14 @@ pip install -r requirements.txt
 pip install -e ../../..
 ```
 
-### Option 2: Install dependencies individually
+### Option 2: install dependencies individually
 
 ```bash
 pip install dagster==1.6.0 dagster-webserver==1.6.0
 pip install -e ../../..
 ```
 
-## Running the Examples
+## Running the examples
 
 ### Launch Dagster UI
 
@@ -47,7 +47,7 @@ This will:
 2. Load all assets from the repository
 3. Open the UI at http://localhost:3000
 
-### Materialize Assets
+### Materialize assets
 
 In the Dagster UI:
 1. Navigate to **Assets** tab
@@ -59,7 +59,7 @@ Dagster will automatically materialize all upstream dependencies in the correct 
 
 ## Examples
 
-### 1. Simple Validation (`simple_validation.py`)
+### 1. Simple validation (`simple_validation.py`)
 
 **Pipeline:** `raw_orders` → `validated_orders` → `processed_orders`
 
@@ -80,7 +80,7 @@ This demonstrates the basic pattern:
 # It will automatically run raw_orders and validated_orders first
 ```
 
-### 2. Quality Gates (`quality_gates.py`)
+### 2. Quality gates (`quality_gates.py`)
 
 **Pipeline:** 
 ```
@@ -106,9 +106,9 @@ This demonstrates advanced patterns:
 # Watch all five stages execute with validation gates
 ```
 
-## Understanding the Integration
+## Understanding the integration
 
-### Dagster's Asset-Based Approach
+### Dagster's asset-based approach
 
 Unlike Airflow's task-based DAGs, Dagster focuses on **data assets**:
 
@@ -126,7 +126,7 @@ def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
     return {"status": "validated"}
 ```
 
-### Key Differences from Airflow
+### Key differences from Airflow
 
 | Aspect | Airflow | Dagster |
 |--------|---------|---------|
@@ -137,7 +137,7 @@ def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
 | UI Focus | Task logs | Asset metadata + lineage |
 | Paradigm | "Do this, then that" | "These data assets depend on those" |
 
-### Why Use HeldToSpec with Dagster?
+### Why use HeldToSpec with Dagster?
 
 1. **Asset-level quality**: Each asset can have its own validation
 2. **Fail-fast**: Validation failures prevent downstream execution
@@ -147,7 +147,7 @@ def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
 
 ## Configuration
 
-### Validation Configs
+### Validation configs
 
 The examples use YAML configs in the `config/` directory:
 
@@ -191,9 +191,9 @@ To adapt for your pipeline:
    results = validate(config_path)
    ```
 
-## Patterns and Best Practices
+## Patterns and best practices
 
-### Pattern 1: Validation as Dependency
+### Pattern 1: validation as dependency
 
 Use validation as a separate asset that gates downstream processing:
 
@@ -212,7 +212,7 @@ def processed_data(validated_data: dict) -> dict:
     return process(validated_data)
 ```
 
-### Pattern 2: Validation within Asset
+### Pattern 2: validation within asset
 
 Validate inside an asset's logic:
 
@@ -231,7 +231,7 @@ def quality_checked_data(context: AssetExecutionContext) -> dict:
     return process(data)
 ```
 
-### Pattern 3: Multiple Quality Gates
+### Pattern 3: multiple quality gates
 
 Use multiple validation checkpoints:
 
@@ -254,7 +254,7 @@ def output_validated(transformed: dict) -> dict:
     return {"status": "output_ok"}
 ```
 
-### Metadata Best Practices
+### Metadata best practices
 
 Attach validation results as metadata for visibility:
 
@@ -281,7 +281,7 @@ def validated_data(context: AssetExecutionContext) -> dict:
     return {"status": "validated"}
 ```
 
-### Logging Best Practices
+### Logging best practices
 
 Use Dagster's context logger (appears in UI):
 
@@ -301,9 +301,9 @@ def validated_data(context: AssetExecutionContext) -> dict:
     return {"status": "validated"}
 ```
 
-## Testing Failure Scenarios
+## Testing failure scenarios
 
-### Test 1: Validation Failure
+### Test 1: validation failure
 
 Modify a validation config to fail:
 
@@ -328,7 +328,7 @@ Materialize the asset and observe:
 - Downstream assets are skipped (shown in gray in UI)
 - Error details in logs
 
-### Test 2: Missing Data
+### Test 2: missing data
 
 Point a config to a non-existent file:
 
@@ -342,7 +342,7 @@ sources:
 
 Observe how the error is handled and logged.
 
-## Comparison with Airflow Integration
+## Comparison with Airflow integration
 
 Both Airflow and Dagster examples use the same underlying HeldToSpec API:
 
@@ -354,7 +354,7 @@ results = validate("config.yaml")
 
 The difference is in orchestration patterns:
 
-### Airflow (Task-Based)
+### Airflow (task-based)
 ```python
 def validate_orders(**context):
     results = validate("config.yaml")
@@ -369,7 +369,7 @@ validate_task = PythonOperator(
 )
 ```
 
-### Dagster (Asset-Based)
+### Dagster (asset-based)
 ```python
 @asset
 def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
@@ -386,7 +386,7 @@ def validated_orders(context: AssetExecutionContext, raw_orders: dict) -> dict:
 
 ## Troubleshooting
 
-### Issue: Assets not appearing in UI
+### Issue: assets not appearing in UI
 
 **Solution:**
 ```bash
@@ -397,7 +397,7 @@ cd examples/orchestration/dagster
 dagster dev
 ```
 
-### Issue: Import errors
+### Issue: import errors
 
 **Solution:**
 ```bash
@@ -406,7 +406,7 @@ pip install -e ../../..  # From repository root
 
 ```
 
-### Issue: Config files not found
+### Issue: config files not found
 
 **Solution:**
 The code uses relative paths. Ensure you run `dagster dev` from the `dagster/` directory:
@@ -415,12 +415,12 @@ cd examples/orchestration/dagster
 dagster dev
 ```
 
-### Issue: Validation always passes (or fails)
+### Issue: validation always passes (or fails)
 
 **Solution:**
 Check the sample data in `data/` and validation config in `config/`. The examples use simple CSV files that should pass basic validation. Modify configs to test failure scenarios.
 
-## Directory Structure
+## Directory structure
 
 ```
 dagster/
@@ -439,9 +439,9 @@ dagster/
     └── customers.csv                  # Sample customers data
 ```
 
-## Next Steps
+## Next steps
 
-### For Production Use
+### For production use
 
 1. **Replace sample data**: Point configs to your actual data sources
 2. **Customize validation**: Add tasks specific to your data quality requirements
@@ -449,7 +449,7 @@ dagster/
 4. **Integrate sensors**: React to upstream data changes
 5. **Add asset checks**: Use Dagster 1.5+ asset checks feature
 
-### Exploring Dagster Features
+### Exploring Dagster features
 
 1. **Asset groups**: Organize assets into logical groups
 2. **Partitioned assets**: Handle time-series or sharded data
@@ -457,7 +457,7 @@ dagster/
 4. **Sensors**: Trigger pipelines on events
 5. **Schedules**: Automate pipeline runs
 
-### Related Documentation
+### Related documentation
 
 - **Airflow Integration**: `../airflow/README.md`
 - **HeldToSpec Configuration**: `../../../docs/CONFIG_REFERENCE.md`

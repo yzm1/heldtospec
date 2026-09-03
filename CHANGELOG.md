@@ -5,7 +5,7 @@ All notable changes to HeldToSpec will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Versioning Strategy
+## Versioning strategy
 
 HeldToSpec follows **Semantic Versioning** (SemVer 2.0.0):
 - **0.x.y**: Pre-1.0 development versions; minor versions may contain documented breaking changes
@@ -100,9 +100,9 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
   terminal — which is CI — and `row_count` rendered as `row_cou…`.
 - A default run no longer lists all 86 registered metric names on stderr,
   which was two thirds of everything it printed. The names moved to `-v`.
-- The remote pre-flight no longer walks cloud credential chains. It cost 85s
-  on `abfs://` and 24s on `gs://` before every read, and is now skipped on
-  protocols where it cannot answer anything unless a byte ceiling is set.
+- The remote pre-flight no longer walks cloud credential chains. It cost 85
+  seconds on `abfs://` and 24 seconds on `gs://` before every read. HeldToSpec now skips it on
+  protocols where it cannot answer anything unless a byte ceiling exists.
 
 
 - Correctness defects across joins, inference, migrations, streaming readers,
@@ -113,7 +113,7 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
 - Help and version commands no longer emit empty-cleanup diagnostics, and
   config-only validation points users to the real `--validate` option.
 
-### Breaking Changes
+### Breaking changes
 
 - `ValidationResult.passed` is a derived, read-only property. It was a
   constructor argument that `__post_init__` overwrote with
@@ -224,7 +224,7 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
 - CLI help text refactored into dedicated help_text module
 - Version bumped to 0.2.0 (pre-1.0 development milestone)
 
-### Breaking Changes
+### Breaking changes
 - **Strategy Names**: Old strategy names (`column_global`, `slice_column_iterative`) are deprecated in favor of scope names (`each_column`, `per_group`). Old names still work but emit warnings.
 - **Import Paths**: `from heldtospec.view_strategies import ...` is deprecated. Use `from heldtospec.views.strategies import ...` instead.
 - **Builder Module**: Interactive builder (`heldtospec --build-config`) temporarily disabled pending refactoring.

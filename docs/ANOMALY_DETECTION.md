@@ -1,4 +1,4 @@
-# Anomaly Detection
+# Anomaly detection
 
 `heldtospec watch` learns per-metric baseline files from prior JSON results and
 checks a new pipeline run with z-score, IQR, or MAD detection.

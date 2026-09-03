@@ -1,4 +1,4 @@
-# 32. Current Project Scope
+# 32. Current project scope
 
 **Status**: Accepted
 

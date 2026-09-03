@@ -15,9 +15,9 @@ the moment it is needed.
 
 Two consequences are stated rather than hidden:
 
-- **The 7-day acknowledgement in `SECURITY.md` is a target, not an SLA.** It
-  is achievable because GitHub's private vulnerability reporting emails the
-  maintainer directly. It is not backed by a second responder.
+- **The 7-day acknowledgement in `SECURITY.md` is a target, not an SLA.**
+  GitHub's private vulnerability reporting emails the maintainer directly, but
+  no second responder supports this target.
 - **Separation of duties does not exist.** The person who writes a security
   fix is the person who reviews and releases it. The compensating control is
   that the fix goes through exactly the same gates as any other change, and
@@ -142,7 +142,7 @@ When it fires:
 1. Revoke the credential. Do this first and do it even if the secret looks
    synthetic; a fixture that turns out to be real is a worse outcome than a
    rotated key that did not need rotating.
-2. Determine whether it was ever pushed publicly. If it was, treat it as
+2. Determine whether anyone ever pushed it publicly. If so, treat it as
    compromised regardless of how quickly it was removed.
 3. Only then consider history rewriting, understanding it invalidates every
    fork and clone and does not un-publish anything already fetched.

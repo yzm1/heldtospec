@@ -1,4 +1,4 @@
-# HeldToSpec LLM Metrics
+# HeldToSpec LLM metrics
 
 `heldtospec-llm` provides Python helpers for evaluating LLM response datasets with
 Polars. It includes response-quality and performance summaries, embedding-based
@@ -14,7 +14,7 @@ pip install -e 'packages/heldtospec-llm[openai]'      # OpenAI provider and toke
 pip install -e 'packages/heldtospec-llm[embeddings]'  # sentence-transformers metrics
 ```
 
-## Response Quality
+## Response quality
 
 ```python
 import polars as pl
@@ -37,7 +37,7 @@ print(json_validity(df, "response"))
 
 `response_completeness` and `json_validity` return ratios from 0.0 to 1.0.
 
-## Performance and Cost Summaries
+## Performance and cost summaries
 
 ```python
 from heldtospec_llm import cost_estimate, latency_check, token_count
@@ -66,7 +66,7 @@ print(
 Pass pricing explicitly for the model and billing period you use; the package
 does not fetch live provider pricing.
 
-## Embedding Metrics
+## Embedding metrics
 
 Install the `embeddings` extra before using these functions:
 
@@ -96,7 +96,7 @@ consistency = semantic_consistency(
 `embedding_drift(current_df, baseline_df, response_column)` compares two
 datasets and returns centroid and distribution drift statistics.
 
-## LLM-as-Judge
+## LLM-as-judge
 
 Install the OpenAI extra and provide credentials using the client arguments or
 `OPENAI_API_KEY`:
@@ -120,20 +120,20 @@ print(judged.collect())
 `llm_multi_criteria_judge` evaluates a mapping of named prompt templates. See
 [LLM judge examples](examples/LLM_JUDGE_EXAMPLES.md) for more patterns.
 
-## Provider Interface
+## Provider interface
 
 `LLMProvider` defines three methods: `generate`, `embed`, and `count_tokens`.
 The bundled implementation is `OpenAIProvider`; custom providers can implement
 the same abstract interface.
 
-## HeldToSpec Registry Integration
+## HeldToSpec registry integration
 
 Installing the package exposes its decorated metrics through the
 `heldtospec.metrics` entry-point group. The registered checks are
 `reasoning_quality_assessment_llm` and `reasoning_consistency_heuristic`; the
 other functions documented above are direct Python APIs.
 
-## Contributing and License
+## Contributing and license
 
 See the repository [contribution guide](../../CONTRIBUTING.md). The package is
 licensed under Apache 2.0; see the repository [LICENSE](../../LICENSE).

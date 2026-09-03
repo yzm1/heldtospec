@@ -50,5 +50,5 @@ platform.
 - Editable social preview source: [`heldtospec-social-preview.svg`](../docs/assets/brand/heldtospec-social-preview.svg)
 - Complete usage rules: [HeldToSpec brand guide](../docs/BRAND.md)
 
-The PNG is already exported at 1280×640. Do not compose a new social card from
+The repository already contains the PNG at 1280×640. Do not compose a new social card from
 the mark alone.

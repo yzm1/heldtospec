@@ -1,4 +1,4 @@
-# Python Library Usage
+# Python library usage
 
 The supported Python entry point is `heldtospec.validate`. It loads a YAML config
 or accepts an already validated `RootConfig`, executes its analysis tasks, and
@@ -190,8 +190,8 @@ else:
         print(f"Data failed {len(result.violations)} threshold(s)")
 ```
 
-Threshold violations are returned as a non-passing result; they are not raised
-as configuration exceptions.
+The method returns threshold violations as a non-passing result instead of
+raising configuration exceptions.
 
 ## Stable import surface
 

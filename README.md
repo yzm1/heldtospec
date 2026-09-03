@@ -81,7 +81,7 @@ For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
 
 ## The gap between a check and a platform
 
-Data checks are easy to start and surprisingly expensive to operationalize.
+Data checks start small and become surprisingly expensive to operationalize.
 Each script eventually needs configuration, repeatable execution, stable exit
 behavior, structured output, and useful failure evidence. A hosted platform
 solves a broader problem, but can be more machinery than a local batch gate
@@ -133,7 +133,7 @@ documented extras and external services. See the
 
 ---
 
-## Supported Data Sources
+## Supported data sources
 
 - **Local Files:** CSV, TSV, JSON, JSONL/NDJSON, Parquet, Arrow/Feather,
   Avro, Excel, YAML, TOML, XML, SQLite, and DuckDB.

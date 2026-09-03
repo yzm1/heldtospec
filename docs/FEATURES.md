@@ -1,4 +1,4 @@
-# HeldToSpec Feature List
+# HeldToSpec feature list
 
 A comprehensive overview of the features available in HeldToSpec v0.3.0. These
 capabilities support one operating model: define a reviewable validation spec,
@@ -7,7 +7,7 @@ decision.
 
 ---
 
-## Table of Contents
+## Table of contents
 
 - [Core Features](#core-features)
 - [Data Source Support](#data-source-support)
@@ -22,7 +22,7 @@ decision.
 
 ---
 
-## Core Features
+## Core features
 
 | Feature | Description | Status |
 |---------|-------------|--------|
@@ -36,9 +36,9 @@ decision.
 
 ---
 
-## Data Source Support
+## Data source support
 
-### Local Files
+### Local files
 
 | Format | Extension | Status | Notes |
 |--------|-----------|--------|-------|
@@ -57,7 +57,7 @@ decision.
 | Delta Lake | `.delta` table directory | ✅ Current | Requires `heldtospec[delta]` |
 | Apache Iceberg | `.iceberg` metadata/table | ✅ Current | Requires `heldtospec[iceberg]` |
 
-### Remote Sources
+### Remote sources
 
 | Source | Status | Notes |
 |--------|--------|-------|
@@ -66,7 +66,7 @@ decision.
 | GCS | ✅ Current | `gs://`; requires `heldtospec[gcs]` |
 | Azure Blob/Data Lake | ✅ Current | `abfs://`; requires `heldtospec[azure]` |
 
-### Database Connections
+### Database connections
 
 | Database | Status | Notes |
 |----------|--------|-------|
@@ -76,7 +76,7 @@ decision.
 
 ---
 
-## Analysis Scopes
+## Analysis scopes
 
 | Scope | Key | Description | Use Case |
 |-------|-----|-------------|----------|
@@ -92,13 +92,13 @@ decision.
 
 ---
 
-## Built-in Metrics
+## Built-in metrics
 
 HeldToSpec includes **83 registered core metric names**. The complete, registry-
 checked list is in the [metrics reference](METRICS.md); representative metrics
 include:
 
-### Basic Statistics
+### Basic statistics
 - `row_count` – Total row count
 - `column_mean`, `column_median`, `column_min`, `column_max`
 - `column_stddev`, `column_skewness`, `column_kurtosis`
@@ -126,29 +126,29 @@ include:
 - `schema_drift` – Compare current and reference schemas
 - `column_order_check` – Verify column ordering
 
-### Referential Integrity
+### Referential integrity
 - `referential_integrity` – Foreign key validation
 - `orphan_count`, `orphan_rows` – Count or sample orphan records
 - `join_cardinality`, `cardinality_match` – Inspect relationship cardinality
 
-### Stability (Time-Series)
+### Stability (time-series)
 - `cross_run_output_stability` – Compare across runs
 - `population_stability_index`, `ks_test` – Detect distribution drift
 - `volume_anomaly`, `value_anomaly_zscore` – Detect anomalous volume or values
 
-### Correlation and Optional ML Metrics
+### Correlation and optional ML metrics
 - `pearson_r` – Pearson correlation coefficient
 - `linreg_r2` – Linear regression R² from the optional `heldtospec-ml` package
 
-### Optional LLM Metrics
+### Optional LLM metrics
 - `reasoning_quality_assessment_llm` – Length-based reasoning-quality heuristic
 - `reasoning_consistency_heuristic` – Flags uncertainty language paired with high scores
 
 ---
 
-## Configuration System
+## Configuration system
 
-### Config Format
+### Config format
 | Feature | Description |
 |---------|-------------|
 | **YAML v0.2** | Current config schema version (independent of package v0.3.0) |
@@ -157,7 +157,7 @@ include:
 | **Aliasing** | Legacy keys supported via aliases |
 | **Validation** | Schema validation with helpful error messages |
 
-### Config Sections
+### Config sections
 | Section | Purpose |
 |---------|---------|
 | `sources` | Define data sources (files, databases, joins) |
@@ -169,13 +169,13 @@ include:
 
 ---
 
-## CLI Interface
+## CLI interface
 
 ```bash
 heldtospec [OPTIONS] -c CONFIG_FILE [-c OVERRIDE_FILE ...]
 ```
 
-### Main Commands
+### Main commands
 
 | Flag | Description |
 |------|-------------|
@@ -189,7 +189,7 @@ heldtospec [OPTIONS] -c CONFIG_FILE [-c OVERRIDE_FILE ...]
 | `-v`, `--verbose` | Increase verbosity |
 | `-q`, `--quiet` | Suppress non-error output |
 
-### Builder Command
+### Builder command
 
 ```bash
 heldtospec --build-config
@@ -201,7 +201,7 @@ Interactive config builder with:
 - Threshold configuration
 - YAML generation
 
-### Watch Mode
+### Watch mode
 
 ```bash
 heldtospec watch run -c config.yaml
@@ -218,7 +218,7 @@ See [Anomaly Detection](ANOMALY_DETECTION.md).
 
 ---
 
-## Output Formats
+## Output formats
 
 | Format | Flag | Description |
 |--------|------|-------------|
@@ -230,7 +230,7 @@ See [Anomaly Detection](ANOMALY_DETECTION.md).
 | **YAML** | `--format yaml` | Structured validation report |
 | **JUnit** | `--format junit` | CI-compatible XML report |
 
-### Output Plugins
+### Output plugins
 
 Custom output targets are supported:
 - File output (`--out path/to/file`)
@@ -242,7 +242,7 @@ Custom output targets are supported:
 
 ## Extensibility
 
-### Custom Metrics
+### Custom metrics
 
 ```python
 import polars as pl
@@ -256,7 +256,7 @@ def my_metric(lf: pl.LazyFrame) -> float:
     return lf.collect().height / 1000
 ```
 
-### Custom Data Loaders
+### Custom data loaders
 
 ```python
 import polars as pl
@@ -270,7 +270,7 @@ def load_custom(path: str) -> pl.LazyFrame:
     return pl.scan_csv(path)
 ```
 
-### Custom Output Plugins
+### Custom output plugins
 
 ```python
 from typing import Any
@@ -288,7 +288,7 @@ class MyOutput(OutputTarget):
 
 ---
 
-## Performance Features
+## Performance features
 
 | Feature | Description |
 |---------|-------------|
@@ -299,17 +299,17 @@ class MyOutput(OutputTarget):
 | **Predicate Pushdown** | Filter early in the pipeline |
 | **Schema Caching** | Cache file schemas for repeated access |
 
-### Memory Optimization
+### Memory optimization
 
 - Prefer Parquet format for large files
 - Use `scope: each_column` for column-independent metrics
-- Enable streaming mode for very large datasets
+- Enable streaming mode for datasets larger than memory
 
 ---
 
-## Developer Experience
+## Developer experience
 
-### Testing Support
+### Testing support
 
 | Feature | Description |
 |---------|-------------|
@@ -327,7 +327,7 @@ class MyOutput(OutputTarget):
 | Error Suggestions | "Did you mean?" for typos |
 | Stack Traces | Full traces with `--verbose` |
 
-### CI/CD Integration
+### CI/CD integration
 
 | Exit Code | Meaning |
 |-----------|---------|
@@ -344,7 +344,7 @@ class MyOutput(OutputTarget):
 
 ---
 
-## Installation Options
+## Installation options
 
 ```bash
 # Core from a source checkout
@@ -368,7 +368,7 @@ pip install -e ".[all]"
 
 ---
 
-## Version History
+## Version history
 
 | Version | Status | Notes |
 |---------|--------|-------|
@@ -378,7 +378,7 @@ pip install -e ".[all]"
 
 ---
 
-## See Also
+## See also
 
 - [Getting Started](GETTING_STARTED.md) – Quick start guide
 - [Configuration Reference](CONFIG_REFERENCE.md) – Full YAML schema

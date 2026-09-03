@@ -1,4 +1,4 @@
-# Plugin System
+# Plugin system
 
 HeldToSpec discovers extensions through Python package entry points. An installed
 package can add file loaders, source handlers, outputs, metric bundles, scopes,
@@ -55,7 +55,7 @@ def read_xyz(
 ".xyz" = "my_package.loaders:read_xyz"
 ```
 
-A path-only loader is also accepted; HeldToSpec retries without the `columns`
+A path-only loader also works; HeldToSpec retries without the `columns`
 keyword when the loader does not support projection.
 
 ## Data-source handlers
@@ -85,8 +85,8 @@ api_source = "my_package.sources:ApiSchemeSource"
 ```
 
 `can_handle()` should be fast and side-effect free. Source plugins operate on
-the existing `FileSource | DatabaseSource` configuration union; custom keys are
-not accepted by those strict config models.
+the existing `FileSource | DatabaseSource` configuration union; those strict
+config models reject custom keys.
 
 ## Output targets
 

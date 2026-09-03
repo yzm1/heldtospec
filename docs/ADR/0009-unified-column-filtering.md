@@ -1,4 +1,4 @@
-# 9. Unified Column Filtering
+# 9. Unified column filtering
 
 Date: 2024-05-22
 

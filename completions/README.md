@@ -1,10 +1,10 @@
-# Shell Completion Scripts
+# Shell completion scripts
 
 This directory contains shell completion scripts for the HeldToSpec CLI.
 
 ## Installation
 
-### Automatic (Recommended)
+### Automatic (recommended)
 
 ```bash
 heldtospec --install-completion
@@ -12,7 +12,7 @@ heldtospec --install-completion
 
 This will automatically detect your shell and install the completion script to the appropriate location.
 
-### Manual Installation
+### Manual installation
 
 #### Bash
 

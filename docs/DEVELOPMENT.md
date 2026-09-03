@@ -1,4 +1,4 @@
-# Development Guide
+# Development guide
 
 This guide describes the repository layout and the normal implementation
 workflow. The root

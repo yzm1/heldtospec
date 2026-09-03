@@ -1,4 +1,4 @@
-# Privacy and Network Access
+# Privacy and network access
 
 The HeldToSpec Python package does not include telemetry, usage analytics,
 automatic update checks, or automatic crash reporting. Importing HeldToSpec does
@@ -36,8 +36,8 @@ restricted interface unless remote access is intentional.
 
 Configured outputs can transmit validation metadata, metric values, threshold
 violations, status, and user-provided task, dataset, column, or label names.
-Those fields can reveal schema or operational information even when the source
-rows are not included. Inspect the configured output and its destination before
+Those fields can reveal schema or operational information even when a result
+omits the source rows. Inspect the configured output and its destination before
 running HeldToSpec on sensitive data.
 
 Credentials can be resolved from environment variables. HeldToSpec redacts common

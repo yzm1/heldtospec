@@ -1,4 +1,4 @@
-# IoT Sensor Data Validation Example
+# IoT sensor data validation example
 
 This example demonstrates data quality validation for IoT/sensor time-series data using HeldToSpec.
 
@@ -6,7 +6,7 @@ This example demonstrates data quality validation for IoT/sensor time-series dat
 
 IoT sensor networks generate massive volumes of time-series data that require quality validation to detect sensor malfunctions, data gaps, and anomalies. This example showcases validation checks commonly applied to industrial sensor monitoring systems.
 
-## Sample Data
+## Sample data
 
 The `sensor_readings.csv` file contains 54 sensor readings from 7 sensors with intentional data quality issues:
 
@@ -20,7 +20,7 @@ The `sensor_readings.csv` file contains 54 sensor readings from 7 sensors with i
 | **Missing battery** | SENS006 | 00:00 | Null battery_level on first reading |
 | **Stuck sensor** | SENS007 | all | All readings identical (zero variance) |
 
-## Validation Checks
+## Validation checks
 
 | Check | Metric | Threshold | Purpose |
 |-------|--------|-----------|---------|
@@ -35,7 +35,7 @@ The `sensor_readings.csv` file contains 54 sensor readings from 7 sensors with i
 | Location format | `regex_match` | min: 100% | ZONE_X format |
 | Temperature variance | `column_stddev` | min: 0.1 | Detect stuck sensors |
 
-## Running the Example
+## Running the example
 
 From the repository root:
 
@@ -47,7 +47,7 @@ heldtospec -c examples/real-world/iot/config.yaml
 heldtospec -c examples/real-world/iot/config.yaml --format json --out results.json
 ```
 
-## Expected Results
+## Expected results
 
 The validation will detect **3 threshold violations**:
 
@@ -55,7 +55,7 @@ The validation will detect **3 threshold violations**:
 2. **Temperature minimum**: -40°C (below -30°C physical limit)
 3. **Temperature maximum**: 150°C (above 60°C physical limit)
 
-## Use Cases
+## Use cases
 
 This example is applicable for:
 
@@ -66,7 +66,7 @@ This example is applicable for:
 - **Predictive maintenance**: Detecting sensor drift/failure
 - **Energy management**: Power and environmental monitoring
 
-## Data Model
+## Data model
 
 | Column | Type | Description |
 |--------|------|-------------|
@@ -79,7 +79,7 @@ This example is applicable for:
 | status | string | ACTIVE, INACTIVE, LOW_BATTERY, CRITICAL, etc. |
 | location | string | Deployment zone (ZONE_A through ZONE_F) |
 
-## Time-Series Specific Checks
+## Time-series specific checks
 
 For production IoT systems, consider adding:
 
@@ -89,7 +89,7 @@ For production IoT systems, consider adding:
 - **Outlier detection**: Z-score based anomaly flagging
 - **Sensor correlation**: Cross-validate related sensors
 
-## Extending This Example
+## Extending this example
 
 ```yaml
 # Example: Detect duplicate timestamps (same sensor, same time)

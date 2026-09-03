@@ -1,4 +1,4 @@
-# Lineage & Impact Analysis
+# Lineage & impact analysis
 
 HeldToSpec provides tools to visualize and analyze the dependencies within your data quality pipeline. This helps you understand how datasets, checks, columns, and metrics are interconnected.
 
@@ -17,9 +17,9 @@ Edges represent relationships:
 - **DEPENDS_ON**: Check depends on a Dataset or Column.
 - **USES**: Check uses a Metric.
 
-## CLI Commands
+## CLI commands
 
-### Show Lineage
+### Show lineage
 
 Generate a visual representation of the dependency graph.
 
@@ -43,7 +43,7 @@ Generate PNG using Graphviz (requires `dot` installed):
 heldtospec lineage show -c config.yaml --format dot | dot -Tpng > lineage.png
 ```
 
-### Impact Analysis
+### Impact analysis
 
 Analyze what downstream components would be affected by changes to a source.
 
@@ -62,7 +62,7 @@ heldtospec lineage impact -c config.yaml --dataset orders
 heldtospec lineage impact -c config.yaml --file data/orders.csv
 ```
 
-### Dependency Lookup
+### Dependency lookup
 
 Trace upstream dependencies for a specific check. Useful for debugging why a check is running or what data it needs.
 
@@ -70,7 +70,7 @@ Trace upstream dependencies for a specific check. Useful for debugging why a che
 heldtospec lineage deps -c config.yaml --check validate_revenue
 ```
 
-### Validate Graph
+### Validate graph
 
 Check the lineage graph for cycles, missing datasets, unknown metrics, and
 unused dataset/column nodes.

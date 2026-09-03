@@ -1,4 +1,4 @@
-# GX Migration Example
+# GX migration example
 
 This directory contains examples for migrating from Great Expectations to HeldToSpec.
 
@@ -6,7 +6,7 @@ This directory contains examples for migrating from Great Expectations to HeldTo
 
 - `example_suite.json`: A standard Great Expectations suite JSON file.
 
-## How to Migrate
+## How to migrate
 
 Run the following command from the repository root:
 

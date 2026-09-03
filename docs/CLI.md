@@ -1,4 +1,4 @@
-# HeldToSpec CLI Reference
+# HeldToSpec CLI reference
 
 HeldToSpec provides a robust command-line interface (CLI) to run validation pipelines, manage data contracts, and analyze data quality.
 
@@ -8,12 +8,12 @@ HeldToSpec provides a robust command-line interface (CLI) to run validation pipe
 heldtospec [command] [options]
 ```
 
-## Global Options
+## Global options
 
 These options apply to the default pipeline execution mode. Subcommands define
 their own options; use `heldtospec <command> --help` for those.
 
-### Execution Control
+### Execution control
 
 | Option | Description |
 |--------|-------------|
@@ -43,7 +43,7 @@ their own options; use `heldtospec <command> --help` for those.
 | `--progress` | Display slice-evaluation progress on stderr. Suppressed by `--quiet`. |
 | `--no-batch-metrics` | Disable metric batching/vertical fusion. |
 
-### Data Sampling
+### Data sampling
 
 | Option | Description |
 |--------|-------------|
@@ -63,7 +63,7 @@ their own options; use `heldtospec <command> --help` for those.
 | `--log-format <format>` | `text` or structured `json`. |
 | `--redact-secrets` / `--no-redact-secrets` | Enable or disable log redaction; enabled by default. |
 
-### History and Trends
+### History and trends
 
 | Option | Description |
 |--------|-------------|
@@ -73,7 +73,7 @@ their own options; use `heldtospec <command> --help` for those.
 | `--baseline-runs <n>` | Number of previous runs in the baseline. |
 | `--baseline-tolerance <pct>` | Fail when deviation exceeds this percentage. |
 
-## Utility Options
+## Utility options
 
 | Option | Description |
 |--------|-------------|
@@ -139,7 +139,7 @@ subcommand prints the full list.
 given no filter. `heldtospec.hooks` and `heldtospec.ingest` plugins appear only in
 `plugins entrypoints`, which iterates all six groups.
 
-## Output Formats
+## Output formats
 
 - **Table** (default): Rich terminal table.
 - **Markdown**: GitHub-flavored Markdown table.
@@ -147,7 +147,7 @@ given no filter. `heldtospec.hooks` and `heldtospec.ingest` plugins appear only 
 - **YAML**: Structured validation report.
 - **JUnit**: XML for CI test-report consumers.
 
-### Example: CI Integration
+### Example: CI integration
 
 To generate a JUnit report for your CI pipeline:
 
@@ -155,7 +155,7 @@ To generate a JUnit report for your CI pipeline:
 heldtospec -c config.yaml --format junit --out test-results.xml
 ```
 
-## Exit Codes
+## Exit codes
 
 | Code | Meaning |
 |---:|---|
@@ -249,7 +249,7 @@ overall exit.
 
 ---
 
-## Environment Variable Integration
+## Environment variable integration
 
 Some CLI flags set process-wide execution controls. See
 [ENV_REFERENCE.md](ENV_REFERENCE.md) for the environment variables that can
@@ -261,7 +261,7 @@ also be configured before startup.
 | `--polars-threads <n>` | `POLARS_MAX_THREADS=<n>` | Limits the Polars thread pool of each spawned worker; requires `--parallel` or `--workers >1` |
 | `--streaming` | (internal) | Enables streaming execution mode |
 
-### Setting Variables via CLI
+### Setting variables via CLI
 
 For environment variables without dedicated CLI flags, use shell syntax:
 
@@ -276,7 +276,7 @@ heldtospec -c config.yaml
 
 ---
 
-## Shell Completion
+## Shell completion
 
 HeldToSpec provides command-line completion for bash, zsh, and fish shells to speed up your workflow.
 
@@ -387,7 +387,7 @@ mkdir -p ~/.config/fish/completions                   # Fish
 
 ---
 
-## See Also
+## See also
 
 - [Environment Variables Reference](ENV_REFERENCE.md) - All environment variables
 - [Configuration Reference](CONFIG_REFERENCE.md) - YAML configuration options

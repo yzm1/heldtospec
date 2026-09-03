@@ -1,4 +1,4 @@
-# Built-in Metrics Reference
+# Built-in metrics reference
 
 This document is a reference for the metrics built into HeldToSpec itself,
 organised by category. It does **not** cover the optional packages under
@@ -13,7 +13,7 @@ Those are documented in each package's own README and in
 [Features](FEATURES.md). `heldtospec plugins list` shows everything registered in
 your environment, which is the answer that accounts for both.
 
-## Table of Contents
+## Table of contents
 
 - [Overview](#overview)
 - [Quick Reference](#quick-reference)
@@ -61,9 +61,9 @@ individual metric description before choosing a threshold.
 
 ---
 
-## Quick Reference
+## Quick reference
 
-### All Metrics (Alphabetical)
+### All metrics (alphabetical)
 
 | Metric Name | Category | Description |
 |------------|----------|-------------|
@@ -153,7 +153,7 @@ individual metric description before choosing a threshold.
 
 ---
 
-## Basic Statistics
+## Basic statistics
 
 Statistical aggregation metrics for numeric and general column analysis.
 
@@ -187,7 +187,7 @@ Metrics for assessing data coverage, gaps, and missing elements.
 - **`no_extra_columns`**: Checks that no unexpected columns exist.
 - **`sequence_gaps`** (Param: `step`): Detects gaps in integer sequences.
 
-## Validity Checks
+## Validity checks
 
 Metrics for validating data types, formats, and value constraints.
 
@@ -226,7 +226,7 @@ Metrics for validating data types, formats, and value constraints.
 - **`uuid_format`**: Validates UUID strings.
 - **`value_range`** (Params: `min_value`, `max_value`; at least one required): Counts values outside the bounds.
 
-## Referential Integrity
+## Referential integrity
 
 Metrics for validating relationships between tables and keys.
 
@@ -246,7 +246,7 @@ Metrics for validating relationships between tables and keys.
 - **`referential_integrity_percentage`**: Returns percentage of violations.
 - **`unique_key_check`** (Param: `columns`): Checks uniqueness of key columns.
 
-## Table Health
+## Table health
 
 Metrics for schema, partitions, and freshness.
 
@@ -259,7 +259,7 @@ Metrics for schema, partitions, and freshness.
 - **`schema_drift`**: Compares current and reference schemas.
 - **`timestamp_ordering`**: Verifies chronological ordering of rows.
 
-## Advanced & Stability
+## Advanced & stability
 
 Metrics for statistical analysis, anomalies, and drift.
 
@@ -278,14 +278,19 @@ Metrics for statistical analysis, anomalies, and drift.
 - **`volume_anomaly`**: Compares row count with a configured baseline.
 - **`zero_variance_check`**: Checks if a column is constant.
 
-## Research & Experimental
+## Research & experimental
 
 Metrics for specialized or LLM-based analysis.
 
 - **`expr_check`** (Param: `expression`): Evaluates custom Polars expression.
 - **`judge_expert_score_consistency`**: Compares judge vs. expert scores.
 - **`research_source_hallucination_proxy`**: placeholder heuristic (length over 10 plus one of "Journal", "Conf", "Vol" or a digit). No LLM is involved.
-- **`research_source_url_validity`**: Checks HTTP status of URLs. Opens connections to addresses taken from your data, so it does nothing unless `allow_network: true` is set; private/loopback addresses are refused unless `allow_private_hosts: true`, redirects are not followed, and at most `max_urls` (100) are checked per run. The old name `ResearchSourceUrlValidity` still resolves.
+- **`research_source_url_validity`**: Checks HTTP status of URLs. Opens
+  connections to addresses taken from your data, so it does nothing unless
+  `allow_network: true` is set. It refuses private or loopback addresses unless
+  `allow_private_hosts: true`, does not follow redirects, and checks at most
+  `max_urls` (100) per run. The old name `ResearchSourceUrlValidity` still
+  resolves.
 
 ---
 

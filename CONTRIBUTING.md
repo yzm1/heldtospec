@@ -54,24 +54,32 @@ python -m twine check dist/*
 Use `ruff format .` and `ruff check --fix .` for mechanical formatting and safe
 lint fixes. Review automated changes before committing them.
 
-The documentation workflow also runs Vale as an advisory review on changed
-prose. Install the [Vale CLI](https://vale.sh/) and run it locally when editing
-reader-facing documentation:
+The documentation workflow uses Vale to review changed prose. It reports every
+finding and blocks added lines that trigger a Google error or a project rule.
+Install the [Vale CLI](https://vale.sh/), synchronize the pinned style package,
+and review the relevant files locally when editing documentation:
 
 ```bash
-vale \
-  --glob='!{docs/ADR/**,docs/api/**,docs/CLI.md,docs/CONFIG_REFERENCE.md,docs/TESTING_STRATEGY.md}' \
+vale sync
+vale --no-exit --glob='*.{md,txt}' \
   README.md CHANGELOG.md CODE_OF_CONDUCT.md CONTRIBUTING.md GOVERNANCE.md \
-  SECURITY.md SUPPORT.md docs/ examples/ packages/ benchmarks/ completions/
+  SECURITY.md SUPPORT.md .github/ docs/ examples/ packages/ benchmarks/ \
+  completions/ src/ tests/
 python tools/check_prose.py
 ```
 
-The project rules check product naming, sentence-style headings, common
-wordiness, and likely passive voice across the site, repository policies,
-examples, extension packages, completion guide, and benchmark documentation.
-The report ranks the same reader-facing surfaces by long sentences, likely
-passive voice, and abstract nouns. Neither check fails CI yet. Treat the
-measurements as review signals, not grammar verdicts.
+The pinned Google package supplies the general developer-documentation rules.
+Project rules check product naming, sentence-style headings, avoidable filler,
+and likely passive voice. The gate covers the Pages site, repository policies,
+examples, extension packages, completion guide, benchmark notes, embedded
+READMEs, test guides, generated references, architecture decisions, and
+`llms.txt`. CI uses added lines as a ratchet, so it does not require a single
+change to rewrite the historical corpus.
+
+`check_prose.py` ranks the same surfaces by long sentences, possible passive
+constructions, and abstract nouns. Treat those measurements as review signals,
+not grammar verdicts; their deliberately broad detectors can produce false
+positives.
 
 Changes that add credentials, authentication examples, or generated fixtures
 should also run the full-history secret scan after installing Gitleaks 8.30.0:
@@ -130,8 +138,8 @@ placeholder like `my_metric(df)` -- is written as a plain block instead:
 
 The distinction is the point. Before it existed, a rotted example and an
 illustrative one looked identical, and 8 of 111 examples documented output
-the code does not produce -- including an exception message that was never
-raised and `INFO:` lines that go to the logger rather than stdout.
+the code does not produce -- including an exception message that the code
+never raised and `INFO:` lines that go to the logger rather than stdout.
 
 Every `>>>` example in the package now runs and is checked -- 115 of them,
 across 14 modules. The test's `KNOWN_UNRUNNABLE` list is empty and should
@@ -189,9 +197,9 @@ It is scoped to `src/heldtospec/redaction.py`, which is small, security-critical
 and fails silently -- a secret reaching a log looks exactly like one that did
 not. Running it over the whole tree means rerunning the suite once per mutant,
 which is hours; a narrow target with a fast test file is the version that
-actually gets run.
+gets run in practice.
 
-The first run scored 13 of 49. Every line was already covered; the tests
+The first run scored 13 of 49. The suite already covered every line; the tests
 asserted the secret was *gone* and nothing more, which a redactor that throws
 the whole message away also satisfies. Closing that found three real defects,
 including one where an optional group rendered the literal string "None" into
@@ -248,7 +256,7 @@ python -m heldtospec -c examples/ex_basic.yaml --validate-config
   and explain the compatibility impact in the pull request.
 - Do not weaken or skip a failing quality gate to make a change pass.
 - Never commit live credentials, customer data, or other private material,
-  including in examples or commits that are later deleted.
+  including in examples or earlier commits.
 
 By submitting a contribution, you represent that you have the right to submit
 it and agree that it will be licensed under the project's

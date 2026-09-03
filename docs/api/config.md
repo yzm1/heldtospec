@@ -1,8 +1,8 @@
-# Configuration API Reference
+# Configuration API reference
 
 Configuration models and loaders for HeldToSpec YAML files.
 
-## Configuration Models
+## Configuration models
 
 ::: heldtospec.config.models
     options:
@@ -36,6 +36,6 @@ Configuration models and loaders for HeldToSpec YAML files.
     options:
       show_source: false
 
-## See Also
+## See also
 
 - [Configuration Reference](../CONFIG_REFERENCE.md) - YAML schema documentation

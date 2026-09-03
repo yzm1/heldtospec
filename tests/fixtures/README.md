@@ -1,4 +1,4 @@
-# Test Fixtures
+# Test fixtures
 
 This directory contains reusable test data files and configuration files used across multiple test suites.
 
@@ -10,7 +10,7 @@ Fixtures provide standardized, version-controlled test assets that:
 - Document expected data formats and schemas
 - Enable rapid test creation with ready-to-use samples
 
-## Directory Structure
+## Directory structure
 
 ```
 fixtures/
@@ -31,7 +31,7 @@ fixtures/
     └── threshold_violations.json
 ```
 
-## Usage in Tests
+## Usage in tests
 
 ```python
 import pytest
@@ -57,7 +57,7 @@ def sample_data():
 - **Document purpose**: Add comments explaining what each fixture tests
 - **Version control**: All fixtures should be committed to git
 - **Realistic data**: Use data patterns that mimic real-world scenarios
-- **Invalid fixtures**: Clearly separate valid and invalid test cases
+- **Invalid fixtures**: Keep valid and invalid test cases in separate groups
 
 ## Maintenance
 

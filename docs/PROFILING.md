@@ -1,4 +1,4 @@
-# Dataset Profiling
+# Dataset profiling
 
 `heldtospec profile` collects structural and descriptive statistics from one local
 dataset.

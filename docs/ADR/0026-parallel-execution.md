@@ -1,4 +1,4 @@
-# ADR 0026: Parallel Execution Strategy
+# ADR 0026: parallel execution strategy
 
 **Status**: Accepted (implemented; aligned 2026-08-25)
 **Date**: 2026-01-10  
@@ -29,7 +29,7 @@ heldtospec -c config.yaml --workers 4
 
 Sequential execution remains the default.
 
-### Parallelization Boundary
+### Parallelization boundary
 
 When an executor is active, HeldToSpec submits:
 
@@ -43,7 +43,7 @@ also use the separate batching optimization from ADR-0028.
 Futures are consumed in submission order. Scheduling may change completion
 time, but public metric-record order remains identical to the sequential run.
 
-### Process Safety
+### Process safety
 
 The CLI uses `ProcessPoolExecutor` with Python's `spawn` context. Forking a
 process after Polars has initialized native worker threads can deadlock; spawn
@@ -60,14 +60,14 @@ providing its own process pool is responsible for a safe start method and for
 initializing custom metrics in each worker. Thread pools do not need a copied
 registry.
 
-### Polars Threads
+### Polars threads
 
 `--polars-threads N` sets `POLARS_MAX_THREADS` for each worker. When parallel
 mode uses more than one worker and no explicit value is supplied, HeldToSpec
 divides the detected CPU count across workers as a conservative anti-
 oversubscription heuristic.
 
-### Progress, Cancellation, and Errors
+### Progress, cancellation, and errors
 
 Workers return results to the parent process. The parent renders progress,
 checks cancellation and timeout state while consuming futures, and converts a
@@ -91,23 +91,23 @@ execution.
 - Extra processes multiply baseline memory use.
 - Small jobs and already well-parallelized Polars queries may be slower.
 
-## Alternatives Considered
+## Alternatives considered
 
-### Always Parallel
+### Always parallel
 
 Rejected. Overhead and debugging cost are workload-dependent.
 
-### Async/Await
+### Async/await
 
 Rejected for metric execution. Polars and custom metric callables are
 synchronous; asyncio does not parallelize CPU work.
 
-### Dask or Ray
+### Use Dask or Ray
 
 Rejected for core. Distributed scheduling would add a large dependency and a
 new execution model.
 
-### Fork-based Process Pools
+### Fork-based process pools
 
 Rejected. Forking a process with active native Polars threads can hang the
 validation indefinitely.

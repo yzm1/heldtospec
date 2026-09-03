@@ -1,4 +1,4 @@
-# HeldToSpec Example Plugin
+# HeldToSpec example plugin
 
 A minimal example demonstrating how to create a HeldToSpec plugin package.
 
@@ -44,7 +44,7 @@ pip install heldtospec-example-plugin
 
 After installation, your custom components are automatically available:
 
-### Custom Metrics
+### Custom metrics
 
 The `example_metrics` bundle provides:
 - `mean_deviation` - Calculates mean deviation from expected value
@@ -68,9 +68,9 @@ validate:
             expected: 100.0
 ```
 
-### Custom Loaders
+### Custom loaders
 
-The `.xyz` file extension is automatically handled:
+The loader handles the `.xyz` file extension automatically:
 
 ```yaml
 sources:
@@ -81,7 +81,7 @@ sources:
         # The custom loader is selected by the .xyz extension
 ```
 
-### Custom Outputs
+### Custom outputs
 
 The `example_webhook` output type is available:
 
@@ -93,7 +93,7 @@ outputs:
       Authorization: "Bearer ${API_TOKEN}"
 ```
 
-## Project Structure
+## Project structure
 
 ```
 heldtospec-example-plugin/
@@ -110,7 +110,7 @@ heldtospec-example-plugin/
     └── test_metrics.py
 ```
 
-## Creating Your Own Plugin
+## Creating your own plugin
 
 1. Copy this template directory
 2. Rename `heldtospec_example_plugin` to your package name
@@ -119,9 +119,9 @@ heldtospec-example-plugin/
 5. Register them via entry points in `pyproject.toml`
 6. Publish to PyPI or install locally
 
-## Entry Point Reference
+## Entry point reference
 
-### heldtospec.metrics
+### The `heldtospec.metrics` group
 
 ```toml
 [project.entry-points."heldtospec.metrics"]
@@ -131,7 +131,7 @@ my_bundle = "my_plugin.metrics"
 
 The module is imported and all `@register` decorated functions are discovered.
 
-### heldtospec.loaders
+### The `heldtospec.loaders` group
 
 ```toml
 [project.entry-points."heldtospec.loaders"]
@@ -141,7 +141,7 @@ The module is imported and all `@register` decorated functions are discovered.
 
 Function signature: `(path: Path) -> pl.LazyFrame`
 
-### heldtospec.outputs
+### The `heldtospec.outputs` group
 
 ```toml
 [project.entry-points."heldtospec.outputs"]

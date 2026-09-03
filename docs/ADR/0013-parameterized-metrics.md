@@ -1,4 +1,4 @@
-# 13. Parameterized Metrics
+# 13. Parameterized metrics
 
 Date: 2024-05-22
 

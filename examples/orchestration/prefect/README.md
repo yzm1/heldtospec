@@ -1,4 +1,4 @@
-# Prefect Integration Examples
+# Prefect integration examples
 
 This directory contains examples of integrating HeldToSpec with Prefect for data quality validation in modern Python data pipelines.
 
@@ -22,7 +22,7 @@ This directory contains examples of integrating HeldToSpec with Prefect for data
 
 ## Installation
 
-### Option 1: Install from requirements.txt
+### Option 1: install from requirements.txt
 
 ```bash
 cd examples/orchestration/prefect
@@ -32,23 +32,23 @@ pip install -r requirements.txt
 pip install -e ../../..
 ```
 
-### Option 2: Install dependencies individually
+### Option 2: install dependencies individually
 
 ```bash
 pip install "prefect>=2.14.0,<3"
 pip install -e ../../..
 ```
 
-### Verify Installation
+### Verify installation
 
 ```bash
 prefect version
 python -c "import heldtospec; print(heldtospec.__version__)"
 ```
 
-## Quick Start
+## Quick start
 
-### 1. Run Simple Validation Flow
+### 1. Run simple validation flow
 
 ```bash
 cd examples/orchestration/prefect
@@ -86,7 +86,7 @@ Access UI at: http://localhost:4200
 
 ## Examples
 
-### 1. Simple Validation (`simple_validation.py`)
+### 1. Simple validation (`simple_validation.py`)
 
 **Pipeline:** `extract` → `transform` → `validate` → `load`
 
@@ -114,7 +114,7 @@ python flows/simple_validation.py
 - `load_data` never runs
 - Error is logged with violation details
 
-### 2. Quality Gates (`quality_gates.py`)
+### 2. Quality gates (`quality_gates.py`)
 
 **Pipeline:** 
 ```
@@ -150,9 +150,9 @@ python flows/quality_gates.py
 
 Then view the markdown artifacts in the Prefect UI for detailed validation reports.
 
-## Understanding the Integration
+## Understanding the integration
 
-### Core Pattern: Validation as a Task
+### Core pattern: validation as a task
 
 ```python
 from prefect import task
@@ -171,7 +171,7 @@ def validate_data(config_path: str) -> dict:
     return {"passed": True, "metrics": len(result.results)}
 ```
 
-### Task Dependencies
+### Task dependencies
 
 Prefect automatically creates a dependency graph based on function parameters:
 
@@ -184,7 +184,7 @@ def pipeline():
     load_data(validation_result)  # Waits for validation
 ```
 
-### Error Handling
+### Error handling
 
 When validation fails:
 
@@ -198,9 +198,9 @@ if not result.passed:
 # Error appears in Prefect UI with full context
 ```
 
-## Advanced Patterns
+## Advanced patterns
 
-### 1. Conditional Loading Based on Metric
+### 1. Conditional loading based on metric
 
 ```python
 @task
@@ -224,7 +224,7 @@ def validate_with_critical_metrics(config_path: str) -> dict:
     }
 ```
 
-### 2. Parallel Validation
+### 2. Parallel validation
 
 ```python
 from prefect import flow, task
@@ -246,7 +246,7 @@ def parallel_validation():
         load_data()
 ```
 
-### 3. Retry on Transient Failures
+### 3. Retry on transient failures
 
 ```python
 @task(name="validate_data", retries=3, retry_delay_seconds=60)
@@ -255,7 +255,7 @@ def validate_data(config_path: str) -> dict:
     return validate(config_path)
 ```
 
-### 4. Validation Artifacts
+### 4. Validation artifacts
 
 ```python
 from prefect.artifacts import create_markdown_artifact
@@ -296,7 +296,7 @@ prefect deploy flows/simple_validation.py:etl_with_validation \
     --cron "0 9 * * *"  # Daily at 9 AM
 ```
 
-### Deploy to Self-Hosted Server
+### Deploy to self-hosted server
 
 ```bash
 # Start Prefect server
@@ -316,7 +316,7 @@ prefect agent start --pool default-agent-pool
 
 ## Configuration
 
-### Flow Parameters
+### Flow parameters
 
 Both examples support runtime parameters:
 
@@ -336,7 +336,7 @@ multi_stage_validation_pipeline(
 )
 ```
 
-### Environment Variables
+### Environment variables
 
 Set these for production deployments:
 
@@ -345,9 +345,9 @@ export PREFECT_API_URL="https://api.prefect.cloud/api/accounts/{account_id}/work
 export PREFECT_API_KEY="your-api-key"
 ```
 
-## Monitoring & Observability
+## Monitoring & observability
 
-### Prefect UI Features
+### Prefect UI features
 
 1. **Flow Runs**: Real-time execution visualization
 2. **Task Details**: Individual task logs and results
@@ -355,7 +355,7 @@ export PREFECT_API_KEY="your-api-key"
 4. **Alerts**: Email/Slack notifications on failure
 5. **Logs**: Searchable, structured logging
 
-### Custom Logging
+### Custom logging
 
 ```python
 from prefect import get_run_logger
@@ -378,7 +378,7 @@ def validate_data(config_path: str):
 
 ## Troubleshooting
 
-### Flow Fails Silently
+### Flow fails silently
 
 **Symptoms**: Flow completes but validation didn't run  
 **Solution**: Ensure task has proper dependencies via function parameters
@@ -393,7 +393,7 @@ validate_result = validate_data(config)
 transform_result = transform_data(validate_result)  # Waits
 ```
 
-### Validation Always Passes
+### Validation always passes
 
 **Symptoms**: `validate_data` task succeeds even with violations  
 **Solution**: Add explicit failure check
@@ -410,7 +410,7 @@ def validate_data(config_path: str):
     return result
 ```
 
-### Tasks Run in Wrong Order
+### Tasks run in wrong order
 
 **Symptoms**: Load runs before validation  
 **Solution**: Use task results as inputs
@@ -425,7 +425,7 @@ val_result = validate_data(config)
 load_data(val_result)  # Waits for validation
 ```
 
-## Next Steps
+## Next steps
 
 1. **Customize validation configs**: Modify `config/*.yaml` for your data
 2. **Add more quality gates**: Insert validation at multiple pipeline stages
@@ -441,7 +441,7 @@ load_data(val_result)  # Waits for validation
 - [Task Runners](https://docs.prefect.io/concepts/task-runners/)
 - [Deployments Guide](https://docs.prefect.io/concepts/deployments/)
 
-## See Also
+## See also
 
 - [Airflow Integration](../airflow/) - Traditional task-based orchestration
 - [Dagster Integration](../dagster/) - Asset-based orchestration

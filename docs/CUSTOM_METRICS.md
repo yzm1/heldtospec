@@ -1,8 +1,10 @@
-# Custom Metrics Development Guide
+# Custom metrics development guide
 
-This guide shows you how to create, test, and deploy custom metrics for HeldToSpec. Whether you need domain-specific validation, business logic checks, or advanced statistical analysis, HeldToSpec's metric system makes it easy to extend.
+This guide shows you how to create, test, and deploy custom HeldToSpec metrics.
+The registry supports domain validation, business rules, and statistical
+analysis without changes to the core package.
 
-## Table of Contents
+## Table of contents
 
 - [Overview](#overview)
 - [Input Shapes](#input-shapes)
@@ -20,7 +22,7 @@ This guide shows you how to create, test, and deploy custom metrics for HeldToSp
 
 ## Overview
 
-### Why Create Custom Metrics?
+### Why create custom metrics?
 
 Built-in metrics cover common scenarios, but you may need:
 - **Domain-specific validation:** Industry standards, regulatory requirements
@@ -28,7 +30,7 @@ Built-in metrics cover common scenarios, but you may need:
 - **Advanced analytics:** Custom ML metrics, specialized statistical tests
 - **Integration:** Metrics that call external APIs or databases
 
-### Metric Lifecycle
+### Metric lifecycle
 
 1. **Registration:** Use `@register` decorator to add metric to registry
 2. **Discovery:** HeldToSpec loads metrics from built-in and custom paths
@@ -40,7 +42,7 @@ Built-in metrics cover common scenarios, but you may need:
 
 ---
 
-## Input Shapes
+## Input shapes
 
 Every metric declares the data shape consumed by one call:
 
@@ -69,17 +71,17 @@ def my_table_metric(df: pl.LazyFrame) -> int:
     return df.select(pl.len()).collect().item()
 ```
 
-The strings `input_mode="slice"` and `input_mode="predictor_target"` are also
-accepted. For compatibility, a metric requiring
+You can also use the strings `input_mode="slice"` and
+`input_mode="predictor_target"`. For compatibility, a metric requiring
 `PROVIDES_AGGREGATE_SLICE`/`PROVIDES_FULL_DATASOURCE` or
 `PROVIDES_PREDICTOR_TARGET_PAIR` infers the corresponding input mode, but an
 explicit declaration is clearer.
 
 ---
 
-## Quick Start
+## Quick start
 
-### Minimal Example
+### Minimal example
 
 Here's a complete custom metric in 5 lines:
 
@@ -111,11 +113,11 @@ That's it! HeldToSpec will discover and execute your metric automatically (see [
 
 ---
 
-## Core Patterns
+## Core patterns
 
 HeldToSpec supports two metric patterns: **class-based** and **function-based**.
 
-### Pattern 1: Function-based Metrics
+### Pattern 1: function-based metrics
 
 **When to use:** Simple, stateless metrics with minimal logic
 
@@ -150,13 +152,13 @@ def column_entropy(df: pl.LazyFrame) -> float | None:
 **Key points:**
 - Function name becomes metric name (`column_entropy`)
 - First parameter must be `pl.LazyFrame`
-- Return a `MetricResult` for new code; legacy scalar, `None`, and dictionary
-  returns are also converted
+- Return a `MetricResult` for new code; the adapter also converts legacy
+  scalar, `None`, and dictionary returns
 - Handles edge cases (empty data, None values)
 
 ---
 
-### Pattern 2: Class-based Metrics
+### Pattern 2: class-based metrics
 
 **When to use:** Metrics with configuration, state, or complex logic
 
@@ -218,11 +220,11 @@ class RevenueValidation:
 
 ---
 
-## Parameterized Metrics
+## Parameterized metrics
 
 Parameterized metrics accept configuration via `parameters`, enabling flexible, reusable validation logic.
 
-### Basic Parameterized Metric
+### Basic parameterized metric
 
 ```python
 from heldtospec.registry import register
@@ -290,7 +292,7 @@ not a list of column names.
 
 ---
 
-### Multiple Parameters
+### Multiple parameters
 
 ```python
 @register(
@@ -357,7 +359,7 @@ checks:
 
 ---
 
-### Parameter Schema Format
+### Parameter schema format
 
 The `parameters` dictionary defines parameter specifications:
 
@@ -406,9 +408,9 @@ def multi_column_validation(
 
 ---
 
-## Advanced Features
+## Advanced features
 
-### Multi-return Metrics (dict)
+### Multi-return metrics (dict)
 
 Return dictionaries when a metric computes multiple related values:
 
@@ -479,7 +481,7 @@ validate:
 
 ---
 
-### Capabilities-based Metrics
+### Capabilities-based metrics
 
 Some metrics require specific scope capabilities (e.g., ordered data, grouped data):
 
@@ -536,9 +538,9 @@ the declared ordering and per-column capabilities, such as `per_group`.
 
 ---
 
-## Testing Custom Metrics
+## Testing custom metrics
 
-### Unit Testing Pattern
+### Unit testing pattern
 
 ```python
 # tests/test_custom_metrics.py
@@ -626,7 +628,7 @@ pytest tests/test_custom_metrics.py -v
 
 ---
 
-### Integration Testing
+### Integration testing
 
 Test your metrics end-to-end with HeldToSpec:
 
@@ -710,7 +712,7 @@ validate:
 
 ## Deployment
 
-### Method 1: Python Package
+### Method 1: Python package
 
 Create an installable package:
 
@@ -732,7 +734,7 @@ heldtospec -c config.yaml  # Metrics auto-discovered
 
 ---
 
-### Method 2: In-project Metrics
+### Method 2: in-project metrics
 
 For project-specific metrics, place them in your project:
 
@@ -757,9 +759,9 @@ project package first.
 
 ---
 
-## Real-world Examples
+## Real-world examples
 
-### Example 1: SLA Compliance Checker
+### Example 1: SLA compliance checker
 
 ```python
 @register(
@@ -806,7 +808,7 @@ def sla_compliance(df: pl.LazyFrame, sla_ms: float, percentile: int = 95) -> dic
 
 ---
 
-### Example 2: Data Freshness Check
+### Example 2: data freshness check
 
 ```python
 from datetime import datetime, timedelta
@@ -865,7 +867,7 @@ def data_freshness_check(
 
 ---
 
-### Example 3: Anomaly Detection Metric
+### Example 3: anomaly detection metric
 
 ```python
 @register(
@@ -915,9 +917,9 @@ def iqr_anomaly_detection(df: pl.LazyFrame, iqr_multiplier: float = 1.5) -> dict
 
 ---
 
-## Best Practices
+## Best practices
 
-### 1. Lazy Evaluation
+### 1. Lazy evaluation
 
 **CRITICAL: Always work with LazyFrames until the final moment.**
 
@@ -935,7 +937,7 @@ def good_metric(df: pl.LazyFrame) -> float:
     return df.select(pl.len()).collect().item()
 ```
 
-#### When to Use `.collect()`
+#### When to use `.collect()`
 
 **Only collect when:**
 - You need the final scalar result (e.g., `.collect().item()`)
@@ -965,7 +967,7 @@ def efficient_metric(df: pl.LazyFrame) -> dict:
     return result.to_dicts()[0]
 ```
 
-#### Performance Impact
+#### Performance impact
 
 Premature collection can destroy performance:
 - Can be substantially slower on large datasets
@@ -975,7 +977,7 @@ Premature collection can destroy performance:
 
 See [PERFORMANCE.md](PERFORMANCE.md) for measurement and optimization guidance.
 
-#### Common Mistakes
+#### Common mistakes
 
 ```python
 def compare_lazy_patterns(df):
@@ -1004,7 +1006,7 @@ def compare_lazy_patterns(df):
 
 ---
 
-### 2. Error Handling
+### 2. Error handling
 
 Handle edge cases gracefully:
 
@@ -1063,7 +1065,7 @@ def debug_metric(df: pl.LazyFrame) -> float:
 
 ---
 
-### 4. Type Hints
+### 4. Type hints
 
 Use type hints for better IDE support and documentation:
 
@@ -1138,7 +1140,7 @@ def z_score_outliers(df: pl.LazyFrame, threshold: float = 3.0) -> dict:
 
 ### Registry API
 
-#### `@register` Decorator
+#### The `@register` decorator
 
 ```python
 # Not a runnable example: the signature of `@register`, for reference.
@@ -1167,7 +1169,7 @@ def register(
 
 ---
 
-### Metric Categories
+### Metric categories
 
 Use the `MetricCategory` enum for standardized categorization:
 
@@ -1208,7 +1210,7 @@ class ColumnNullPercentage:
 
 ---
 
-### Metric Function Signature
+### Metric function signature
 
 **Non-parameterized (MetricResult):**
 ```python
@@ -1238,7 +1240,7 @@ def metric_name(
 
 ---
 
-### MetricResult Object
+### MetricResult object
 
 Always prefer returning `MetricResult` for new metrics:
 
@@ -1255,7 +1257,7 @@ MetricResult(
 
 ---
 
-### Parameter Schema Format
+### Parameter schema format
 
 ```text
 {
@@ -1289,7 +1291,7 @@ requires_capabilities: set[ScopeCapability] = {
 
 ---
 
-## See Also
+## See also
 
 - [Project overview](index.md)
 - [METRICS.md](METRICS.md) - Built-in metrics reference

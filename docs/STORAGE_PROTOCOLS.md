@@ -1,4 +1,4 @@
-# Storage Protocols and Cloud Sources
+# Storage protocols and Cloud sources
 
 HeldToSpec accepts local paths and the remote URI schemes `s3://`, `gs://`,
 `abfs://`, `http://`, and `https://` in a file source's `path` field. Install
@@ -12,7 +12,7 @@ pip install -e ".[azure]"  # Azure Blob / Data Lake Storage
 pip install -e ".[cloud]"
 ```
 
-## Configuration Shape
+## Configuration shape
 
 Remote files use the same `sources[].files[]` structure as local files:
 
@@ -51,7 +51,7 @@ Alternatively, set `AWS_PROFILE` to a profile in the usual AWS credentials
 files. The configured identity needs `s3:GetObject`; globbed paths may also
 need bucket-list permission.
 
-## Google Cloud Storage (`gs://`)
+## Google Cloud storage (`gs://`)
 
 Use the canonical `gs://bucket/key` form and configure Application Default
 Credentials, for example:
