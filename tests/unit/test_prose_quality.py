@@ -48,7 +48,7 @@ def test_report_ranks_pages_by_passive_rate(tmp_path: Path):
     assert report.index("passive.md") < report.index("active.md")
 
 
-def test_discovery_applies_style_exclusions():
+def test_discovery_applies_explicit_exclusions():
     pages = discover(
         [Path("README.md"), Path("docs")],
         ("docs/ADR/", "docs/api/", "docs/CLI.md", "docs/CONFIG_REFERENCE.md"),
@@ -63,6 +63,24 @@ def test_discovery_applies_style_exclusions():
 def test_default_report_covers_every_public_documentation_surface():
     pages = set(discover(list(DEFAULT_PATHS), DEFAULT_EXCLUDES))
 
+    expected = set(Path(".").glob("*.md"))
+    for directory in (
+        ".github",
+        "docs",
+        "examples",
+        "packages",
+        "benchmarks",
+        "completions",
+        "src",
+        "tests",
+    ):
+        expected.update(Path(directory).rglob("*.md"))
+    expected.add(Path("docs/llms.txt"))
+
+    assert expected <= pages, (
+        f"documentation missing from prose report: {expected - pages}"
+    )
+
     for page in (
         "README.md",
         "SECURITY.md",
@@ -72,5 +90,14 @@ def test_default_report_covers_every_public_documentation_surface():
         "packages/heldtospec-ml/README.md",
         "benchmarks/README.md",
         "completions/README.md",
+        ".github/pull_request_template.md",
+        "docs/ADR/0032-current-project-scope.md",
+        "docs/api/core.md",
+        "docs/CLI.md",
+        "docs/CONFIG_REFERENCE.md",
+        "docs/TESTING_STRATEGY.md",
+        "docs/llms.txt",
+        "src/heldtospec/README.md",
+        "tests/e2e/README.md",
     ):
         assert Path(page) in pages

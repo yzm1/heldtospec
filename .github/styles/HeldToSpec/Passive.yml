@@ -1,6 +1,6 @@
 extends: sequence
 message: "Consider active voice; '%s' looks passive."
-level: suggestion
+level: error
 scope: sentence
 tokens:
   - pattern: '(?:am|is|are|was|were|be|been|being)'

@@ -1,6 +1,5 @@
 extends: substitution
 message: "Use the project name '%s'."
-level: warning
-ignorecase: true
+level: error
 swap:
-  '\bheld[ -]?to[ -]?spec\b': HeldToSpec
+  '\b(?:(?i:held[ -]+to[ -]+spec)|Heldtospec|HELDTOSPEC)\b': HeldToSpec

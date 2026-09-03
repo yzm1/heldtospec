@@ -157,15 +157,14 @@ jobs:
         run: python tools/verify_release_readiness.py
 
   prose:
-    name: Documentation style (advisory)
+    name: Documentation style
     timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # Start as a review aid: annotate changed prose without making the
-      # existing corpus a release gate. Once the baseline is small, raise
-      # fail_level in a dedicated change rather than surprising contributors.
+      # Keep the whole-corpus measurements visible for prioritization. They are
+      # deliberately heuristic, so the line-level Vale review is the gate.
       - name: Publish the prose quality report
         run: |
           python tools/check_prose.py | tee prose-quality.md
@@ -175,10 +174,13 @@ jobs:
         uses: vale-cli/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff # v3.0.0
         with:
           version: 3.20.0
-          files: '["README.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "GOVERNANCE.md", "SECURITY.md", "SUPPORT.md", "docs", "examples", "packages", "benchmarks", "completions"]'
-          glob: '!{docs/ADR/**,docs/api/**,docs/CLI.md,docs/CONFIG_REFERENCE.md,docs/TESTING_STRATEGY.md}'
+          sync: true
+          files: '["README.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "GOVERNANCE.md", "SECURITY.md", "SUPPORT.md", ".github", "docs", "examples", "packages", "benchmarks", "completions", "src", "tests"]'
+          glob: '*.{md,txt}'
           min_alert_level: suggestion
-          fail_level: none
+          # Ratchet the existing corpus: Google suggestions and warnings stay
+          # visible, while its errors and the project rules block added lines.
+          fail_level: error
           filter_mode: added
 
   boundary:

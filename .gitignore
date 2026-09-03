@@ -148,6 +148,10 @@ venv.bak/
 # mkdocs documentation
 /site
 
+# Vale downloads pinned third-party style packages here. Keep the project-owned
+# HeldToSpec rules in Git and regenerate external packages with `vale sync`.
+.github/styles/Google/
+
 # mypy
 .mypy_cache/
 .dmypy.json

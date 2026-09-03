@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report coarse prose signals for reader-facing Markdown.
+"""Report coarse prose signals for reader-facing documentation.
 
 This is a ranking tool, not a grammar judge. The passive-voice and abstract-
 noun detectors deliberately favor recall and can produce false positives.
@@ -22,19 +22,17 @@ DEFAULT_PATHS = (
     Path("GOVERNANCE.md"),
     Path("SECURITY.md"),
     Path("SUPPORT.md"),
+    Path(".github"),
     Path("docs"),
     Path("examples"),
     Path("packages"),
     Path("benchmarks"),
     Path("completions"),
+    Path("src"),
+    Path("tests"),
 )
-DEFAULT_EXCLUDES = (
-    "docs/ADR/",
-    "docs/api/",
-    "docs/CLI.md",  # generated from argparse
-    "docs/CONFIG_REFERENCE.md",  # generated from Pydantic models
-    "docs/TESTING_STRATEGY.md",  # contributor planning material
-)
+DEFAULT_EXCLUDES: tuple[str, ...] = ()
+PLAIN_TEXT_DOCUMENTS = {"docs/llms.txt"}
 WORD = re.compile(r"[A-Za-z][A-Za-z'-]*")
 SENTENCE = re.compile(r"(?<=[.!?])(?:[\"')\]]+)?\s+")
 PASSIVE = re.compile(
@@ -109,11 +107,14 @@ def measure(path: Path) -> Measurement:
 def discover(paths: list[Path], excludes: tuple[str, ...]) -> list[Path]:
     found: set[Path] = set()
     for path in paths:
-        candidates = path.rglob("*.md") if path.is_dir() else (path,)
+        candidates = path.rglob("*") if path.is_dir() else (path,)
         for candidate in candidates:
             relative = candidate.as_posix().removeprefix("./")
-            if candidate.suffix == ".md" and not any(
-                relative.startswith(exclude) for exclude in excludes
+            is_document = candidate.suffix == ".md" or relative in PLAIN_TEXT_DOCUMENTS
+            if (
+                candidate.is_file()
+                and is_document
+                and not any(relative.startswith(exclude) for exclude in excludes)
             ):
                 found.add(candidate)
     return sorted(found)

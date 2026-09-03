@@ -59,7 +59,7 @@ def test_every_external_action_is_pinned_to_an_immutable_commit():
     assert len(pinned_actions) >= 8, "action discovery passed vacuously"
 
 
-def test_prose_review_is_advisory_and_publishes_a_ranked_report():
+def test_prose_review_blocks_new_violations_and_publishes_a_ranked_report():
     job = _workflow("ci.yml")["jobs"]["prose"]
     commands = _run_text(job)
     vale = next(
@@ -69,12 +69,42 @@ def test_prose_review_is_advisory_and_publishes_a_ranked_report():
     assert "python tools/check_prose.py" in commands
     assert 'cat prose-quality.md >> "$GITHUB_STEP_SUMMARY"' in commands
     assert vale["with"]["version"] == "3.20.0"
+    assert vale["with"]["sync"] == "true"
     assert vale["with"]["min_alert_level"] == "suggestion"
-    assert vale["with"]["fail_level"] == "none"
+    assert vale["with"]["fail_level"] == "error"
     assert vale["with"]["filter_mode"] == "added"
-    assert "docs/ADR/**" in vale["with"]["glob"]
-    for public_surface in ("SUPPORT.md", "examples", "packages", "benchmarks"):
+    assert vale["with"]["glob"] == "*.{md,txt}"
+    for public_surface in (
+        "SUPPORT.md",
+        ".github",
+        "docs",
+        "examples",
+        "packages",
+        "benchmarks",
+        "completions",
+        "src",
+        "tests",
+    ):
         assert public_surface in vale["with"]["files"]
+
+
+def test_prose_style_is_pinned_and_project_rules_are_blocking():
+    config = (REPO_ROOT / ".vale.ini").read_text(encoding="utf-8")
+
+    assert (
+        "Packages = https://github.com/vale-cli/Google/releases/download/"
+        "v0.7.1/Google.zip"
+    ) in config
+    assert "BasedOnStyles = Google, HeldToSpec" in config
+    assert "[docs/llms.txt]" in config
+
+    project_style = REPO_ROOT / ".github" / "styles" / "HeldToSpec"
+    for rule in ("Headings.yml", "Passive.yml", "Terms.yml", "Wordiness.yml"):
+        definition = yaml.load(
+            (project_style / rule).read_text(encoding="utf-8"),
+            Loader=yaml.BaseLoader,
+        )
+        assert definition["level"] == "error"
 
 
 def test_dependabot_keeps_immutable_action_pins_current():
