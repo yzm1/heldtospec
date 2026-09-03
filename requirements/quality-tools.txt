@@ -1,4 +1,4 @@
 # Exact CI writer/verifier profile. Update deliberately and regenerate Boundver.
-boundver[schema,yaml]==0.14.0
-mypy==2.3.0
-ruff==0.16.2
+boundver[schema,yaml]==0.14.1
+mypy==2.3.1
+ruff==0.16.5
