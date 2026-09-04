@@ -11,7 +11,9 @@ Every config model declares `forbid` today. Nothing enforced it, so a model
 added without a `model_config` would inherit Pydantic's silent default and no
 test would notice.
 
-Scoped to the two modules holding models parsed from user YAML, `heldtospec.config.models` and `heldtospec.config.runtime_models`. Fifteen other models in the
+Scoped to the three modules holding models parsed from user YAML:
+`heldtospec.config.models`, `heldtospec.config.runtime_models` and
+`heldtospec.config.source_models`. Fifteen other models in the
 package carry no explicit policy, and were checked one by one: all but
 `anomaly.models.Baseline` are constructed in code rather than validated from
 external data, so `extra` never comes into play. `Baseline` *is* read back from
@@ -27,12 +29,15 @@ from pydantic import BaseModel, ValidationError
 
 import heldtospec.config.models as config_models
 import heldtospec.config.runtime_models as runtime_models
+import heldtospec.config.source_models as source_models
 
-#: Both modules hold models parsed from the user's YAML. `runtime_models` was
-#: split out of `models` when the latter reached the maintainability gate's
-#: 900-line limit; the sweep follows the models rather than the file, or the
-#: four that moved would silently stop being checked.
-CONFIG_MODULES = (config_models, runtime_models)
+#: All three modules hold models parsed from the user's YAML. `runtime_models`
+#: and later `source_models` were split out of `models` as it kept reaching the
+#: maintainability gate's 900-line limit; the sweep follows the models rather
+#: than the file, or the ones that moved would silently stop being checked.
+#: The count assertion below is what makes that failure loud: when the four
+#: source models moved, it dropped from 18 to 14 and failed.
+CONFIG_MODULES = (config_models, runtime_models, source_models)
 
 #: Models allowed to accept unknown keys, with the reason.
 DELIBERATELY_OPEN = {
