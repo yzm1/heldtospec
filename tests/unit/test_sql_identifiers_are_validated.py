@@ -26,6 +26,7 @@ claim is that the *identifiers* are validated and the *fragments* are trusted.
 """
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -89,31 +90,124 @@ def test_the_error_names_the_offending_value_and_the_shape_required():
     assert "underscores" in message
 
 
-def test_every_place_that_interpolates_a_name_calls_the_guard():
-    """A guard that stops being called fails silently.
+#: Expressions that are SQL fragments by design, not identifiers. Each is
+#: either written by the user deliberately (`query`, `row_filter` -- see the
+#: module docstring) or built in-module from names the guard has already
+#: passed. Adding a name here is a decision to trust it, so each carries its
+#: reason.
+DELIBERATE_SQL = {
+    # `query` itself is not listed: it never reaches an f-string directly, it
+    # reaches one as `valid_query`. The staleness test below caught that.
+    "valid_query": "the user's own SQL, semicolon stripped -- the documented "
+    "escape hatch for names the guard refuses",
+    "base_query": "built from an already-validated table name",
+    "select_clause": "', '.join(cols) after cols passed the guard",
+    "where_clause": "the WHERE keyword plus `row_filter`",
+    "row_filter": "a user-written predicate, trusted the same way as `query`",
+}
 
-    Checked structurally rather than by grep: each of these modules builds a
-    SQL string from config-supplied names, and each must run them through
-    `validate_sql_identifiers` first.
-    """
-    callers = {
-        "ingest/db.py": "cols",
-        "ingest/duckdb.py": "table",
-        "ingest/sqlite.py": "table",
-    }
+#: Uppercase because this codebase writes SQL keywords in upper case and
+#: English prose in lower case. Matching case-insensitively pulls in every log
+#: line that says "loaded from" -- 40 modules of noise that would have to be
+#: excluded by hand, which is the failure mode this sweep exists to avoid.
+SQL_KEYWORD = re.compile(r"\b(SELECT|INSERT INTO|UPDATE|DELETE FROM|WHERE|FROM)\b")
 
-    for relative, subject in callers.items():
-        source = (REPO_ROOT / "src" / "heldtospec" / relative).read_text(
-            encoding="utf-8"
+
+def _sql_interpolations(tree: ast.AST) -> list[tuple[int, list[str]]]:
+    """Every f-string that looks like SQL, with the expressions it splices in."""
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.JoinedStr):
+            continue
+        literal = "".join(
+            v.value
+            for v in node.values
+            if isinstance(v, ast.Constant) and isinstance(v.value, str)
         )
-        tree = ast.parse(source)
-        called = any(
+        if not SQL_KEYWORD.search(literal):
+            continue
+        spliced = [
+            ast.unparse(v.value)
+            for v in node.values
+            if isinstance(v, ast.FormattedValue)
+        ]
+        if spliced:
+            found.append((node.lineno, spliced))
+    return found
+
+
+def _guarded_names(tree: ast.AST) -> set[str]:
+    """The expressions this module hands to `validate_sql_identifiers`."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Name)
             and node.func.id == "validate_sql_identifiers"
-            for node in ast.walk(tree)
-        )
-        assert called, (
-            f"{relative} interpolates a config-supplied {subject} into SQL and "
-            "no longer calls validate_sql_identifiers"
-        )
+            and node.args
+        ):
+            first = node.args[0]
+            if isinstance(first, ast.List):
+                names.update(ast.unparse(e) for e in first.elts)
+            else:
+                names.add(ast.unparse(first))
+    return names
+
+
+def _sql_building_modules():
+    for path in sorted((REPO_ROOT / "src" / "heldtospec").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        sites = _sql_interpolations(tree)
+        if sites:
+            yield path, tree, sites
+
+
+def test_the_sweep_finds_the_modules_that_build_sql():
+    """Without this, a broken detector reports success having checked nothing.
+
+    Three modules build SQL today. The number is not the point -- the point is
+    that the sweep found any at all, since a regex that matches nothing passes
+    every assertion below.
+    """
+    found = {p.name for p, _, _ in _sql_building_modules()}
+    assert found == {"db.py", "duckdb.py", "sqlite.py"}, sorted(found)
+
+
+def test_every_name_spliced_into_sql_is_guarded_or_deliberate():
+    """A guard that stops being called fails silently.
+
+    This used to name the three modules in a literal dict, which meant a
+    fourth loader interpolating a table name was not checked by anything --
+    the test would keep passing while the hole opened. The set is discovered
+    instead, so a new SQL-building module is covered the moment it exists and
+    has to declare each name it splices as either validated or deliberately
+    trusted.
+    """
+    unguarded = []
+    for path, tree, sites in _sql_building_modules():
+        guarded = _guarded_names(tree)
+        for lineno, spliced in sites:
+            for expression in spliced:
+                if expression in DELIBERATE_SQL or expression in guarded:
+                    continue
+                relative = path.relative_to(REPO_ROOT)
+                unguarded.append(f"{relative}:{lineno} splices {expression!r}")
+
+    assert not unguarded, (
+        "these expressions reach a SQL string without passing "
+        "validate_sql_identifiers: " + "; ".join(unguarded) + ". Either "
+        "validate them, or add the name to DELIBERATE_SQL with the reason it "
+        "is trusted."
+    )
+
+
+def test_the_deliberate_list_does_not_go_stale():
+    """An entry that no longer appears is a trust decision nobody is making."""
+    spliced = {
+        expression
+        for _, _, sites in _sql_building_modules()
+        for _, names in sites
+        for expression in names
+    }
+    unused = sorted(set(DELIBERATE_SQL) - spliced)
+    assert not unused, f"DELIBERATE_SQL names nothing splices any more: {unused}"
