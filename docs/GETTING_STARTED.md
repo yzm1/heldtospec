@@ -5,9 +5,10 @@ Run your first data-quality gate in less than 10 minutes.
 ## What HeldToSpec does
 
 HeldToSpec provides **open-source data quality gates for batch pipelines**.
-Define what good data looks like in reviewable YAML, enforce the same rules with
-the CLI or Python library, and use structured results and exit codes in CI or
-orchestrated batch jobs. Polars powers supported lazy and columnar paths.
+Define what good data looks like in reviewable YAML, enforce the same rules
+with the installed command-line executable or Python API, and use structured
+results and exit codes in CI or orchestrated batch jobs. The calling pipeline
+does not need to use Python. Polars powers supported lazy and columnar paths.
 
 ## Prerequisites
 
@@ -21,6 +22,11 @@ git clone https://github.com/yzm1/heldtospec.git
 cd heldtospec
 pip install -e .
 ```
+
+The installation provides `heldtospec` on Linux and macOS and
+`heldtospec.exe` on Windows. Both names invoke the same command-line interface.
+The current distribution still requires a supported Python runtime; it is not
+a separately bundled, self-contained binary.
 
 ## Run your first quality check
 

@@ -17,10 +17,11 @@
   <a href="https://github.com/yzm1/heldtospec"><img alt="Development status" src="https://img.shields.io/badge/status-development-E5A329"></a>
 </p>
 
-HeldToSpec is a local-first data validation CLI and Python library that turns
-reviewable YAML into explainable quality gates for batch pipelines. Run the
-same definition on a laptop, in CI, or from an orchestrator; embed it through
-the Python API when needed.
+HeldToSpec is a local-first command-line application and Python library that
+turns reviewable YAML into explainable quality gates for batch pipelines. Run
+it as a command-line process from any job runner, CI system, or
+orchestrator—or embed it through the Python API. The surrounding pipeline does
+not need to be written in Python.
 
 It is built for the gap between scattered dataframe assertions and a full data
 observability platform: more structure around the decision, without another
@@ -43,6 +44,10 @@ pip install -e .
 
 # 2. Create a config file (my_config.yaml)
 ```
+
+Installation exposes the `heldtospec` command (`heldtospec.exe` on Windows).
+That executable, its semantic exit codes, and its structured output provide a
+language-independent process boundary for automation.
 
 ```yaml
 # my_config.yaml
@@ -90,7 +95,7 @@ needs. HeldToSpec focuses on that enforcement layer:
 | Principle | HeldToSpec makes it concrete |
 |-----------|------------------------------|
 | **Review the rule** | Put sources, scopes, checks, thresholds, and outputs in version-controlled YAML. |
-| **Run one definition** | Use the same planner, evaluator, result model, and exit semantics through the CLI and Python API. |
+| **Run one definition** | Use the same planner, evaluator, result model, and exit semantics through the command-line executable and Python API. |
 | **Understand the decision** | Emit measurements, violations, and structured results instead of a bare boolean. |
 
 “Spec” has two concrete forms in HeldToSpec. A **validation configuration**

@@ -2,8 +2,8 @@
 
 A comprehensive overview of the features available in HeldToSpec v0.3.0. These
 capabilities support one operating model: define a reviewable validation spec,
-enforce it where a Python batch pipeline runs, and emit an automation-ready
-decision.
+enforce it from any batch pipeline that can launch a process—or through the
+Python API—and emit an automation-ready decision.
 
 ---
 

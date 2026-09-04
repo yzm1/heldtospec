@@ -16,9 +16,11 @@ explainable pass/fail decisions wherever batch pipelines run.</p>
 </div>
 
 **Open-source data quality gates for batch pipelines.** HeldToSpec is a
-**local-first data validation CLI and Python library** that
-turns reviewable YAML into explainable quality gates for batch pipelines. It
-applies the same rules on a laptop, in CI, or from an orchestrator.
+**local-first command-line application and Python library** that turns
+reviewable YAML into explainable quality gates for batch pipelines. Run it as
+a command-line process from any job runner, CI system, or orchestrator—or embed
+it through the Python API. The surrounding pipeline does not need to be written
+in Python.
 
 !!! note "Pre-1.0 project"
     HeldToSpec is under active development and has not been published as a
@@ -36,7 +38,7 @@ HeldToSpec provides the enforcement layer between them:
 | Principle | What it means |
 |-----------|---------------|
 | **Review the rule** | Put sources, scopes, checks, thresholds, and outputs in version-controlled YAML. |
-| **Run one definition** | Use the same planner, evaluator, result model, and exit semantics through the CLI and Python API. |
+| **Run one definition** | Use the same planner, evaluator, result model, and exit semantics through the command-line executable and Python API. |
 | **Understand the decision** | Emit measurements, violations, and structured results instead of a bare boolean. |
 
 ## Two kinds of specification
@@ -93,8 +95,8 @@ the next tool in your pipeline.
 
 ## Why teams choose it
 
-- **It fits the existing stack.** Run a CLI or call the Python library from the
-  job you already operate.
+- **It fits the existing stack.** Launch the command-line executable from the
+  job you already operate, or call the Python library in process.
 - **The policy is reviewable.** Routine rule changes live in YAML instead of
   application code or CI glue.
 - **Failures carry evidence.** Results name measurements and violations and can

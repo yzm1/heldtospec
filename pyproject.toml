@@ -31,7 +31,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Utilities",
 ]
-keywords = ["data quality", "data validation", "data contracts", "quality gates", "polars", "yaml", "CI/CD", "Python"]
+keywords = ["data quality", "data validation", "data contracts", "quality gates", "batch pipelines", "command line", "polars", "yaml", "CI/CD", "Python"]
 
 # Core Dependencies - Needed for basic operation including builder & URL metric
 dependencies = [

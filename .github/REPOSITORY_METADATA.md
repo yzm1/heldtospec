@@ -7,7 +7,8 @@ public position.
 ## Description
 
 > Open-source data quality gates for batch pipelines—reviewable YAML,
-> explainable failures, and automation-ready results.
+> a language-independent CLI, explainable failures, and automation-ready
+> results.
 
 ## Tagline
 
@@ -26,6 +27,8 @@ Set this after GitHub Pages is enabled for the `gh-pages` branch.
 ## Topics
 
 - `python`
+- `cli`
+- `batch-processing`
 - `data-quality`
 - `data-validation`
 - `data-contracts`
@@ -40,7 +43,8 @@ Set this after GitHub Pages is enabled for the `gh-pages` branch.
 HeldToSpec is a local-first validation engine that turns version-controlled
 YAML into explainable pass/fail decisions wherever batch pipelines run. It
 fills the gap between scattered dataframe assertions and a hosted data
-platform. Use it through the standalone CLI or its Python library.
+platform. Launch its command-line executable from any job runner or embed its
+Python library in process.
 
 ## Visual assets
 

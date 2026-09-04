@@ -35,15 +35,17 @@ search descriptions, and the sentence immediately following the tagline.
 ### One-sentence description
 
 > HeldToSpec turns version-controlled YAML into explainable pass/fail decisions
-> wherever batch pipelines run.
+> wherever batch pipelines run. Launch it as a command-line process from any
+> job runner or embed it through the Python API.
 
 ### Positioning statement
 
 For data engineers who own reliable batch pipelines, HeldToSpec is the
 local-first validation engine that turns reviewable YAML into explainable
 quality gates. Unlike isolated dataframe assertions or hosted data platforms,
-it applies the same validation definition from development through
-orchestration and returns a structured decision that automation can consume.
+it applies the same validation definition through a language-independent
+command boundary or Python API and returns a structured decision that
+automation can consume.
 
 ## The gap HeldToSpec fills
 
@@ -61,8 +63,8 @@ than a collection of assertions, without requiring a hosted control plane.
 
 1. **Review the rule.** Sources, checks, thresholds, and outputs live in
    version-controlled YAML.
-2. **Run one definition.** The CLI and Python library share a planner,
-   evaluator, result model, and exit semantics.
+2. **Run one definition.** The command-line executable and Python library share
+   a planner, evaluator, result model, and exit semantics.
 3. **Understand the decision.** Results identify measurements and violations
    rather than returning a bare boolean.
 4. **Keep control.** Execution is local-first and no hosted HeldToSpec service

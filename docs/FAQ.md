@@ -21,6 +21,13 @@ nonzero exit code as a failed gate unless your workflow deliberately handles a
 specific code. Code `3` means the validation ran and found a threshold
 violation. See [Deployment](DEPLOYMENT.md) and the [CLI reference](CLI.md).
 
+## Does my pipeline need to be written in Python?
+
+No. Any pipeline, CI system, or job runner can launch the installed
+`heldtospec` command (`heldtospec.exe` on Windows), branch on its semantic exit
+code, and collect structured output. Use the Python API only when an in-process
+integration is preferable.
+
 ## Does it require Polars application code?
 
 No. The CLI can load supported sources and run YAML-defined checks without an

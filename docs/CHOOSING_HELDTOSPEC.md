@@ -23,12 +23,16 @@ Python library expose the same decision model.
 
 ## The operating model
 
-HeldToSpec runs in your Python environment, next to the pipeline or data it
-validates. A typical workflow is:
+HeldToSpec runs next to the pipeline or data it validates. Any job runner that
+can launch the installed `heldtospec` command (`heldtospec.exe` on Windows),
+read its process exit code, and collect its output can use it; the calling
+pipeline does not need to be written in Python. Python applications can instead
+call the public library API in process. A typical workflow is:
 
 1. Define sources, checks, thresholds, and outputs in reviewable YAML.
 2. Validate the definition before execution and inspect its plan when needed.
-3. Run it locally, in CI, or from an orchestrator task.
+3. Launch the command from a local shell, CI job, or orchestrator task—or call
+   the Python API in process.
 4. Use the exit code to gate the job and structured output for reporting or
    downstream automation.
 
@@ -45,7 +49,7 @@ HeldToSpec is a good fit when you need:
 
 - batch data-quality gates in local development, CI, or an orchestrated task;
 - rules that can be reviewed separately from application code;
-- one enforcement path through both a CLI and Python API;
+- one enforcement path through both a command-line executable and Python API;
 - CSV, JSON, Parquet, database, cloud, or lakehouse sources on one host;
 - structured results and deterministic exit semantics for automation; or
 - custom metrics, sources, scopes, hooks, and outputs through Python plugins.
@@ -74,10 +78,10 @@ join, or output. Measure the exact workload before relying on a memory limit.
 | Approach | Prefer it when | What HeldToSpec adds or changes |
 |----------|----------------|----------------------------------|
 | **Direct Polars expressions** | Checks naturally live inside one Polars application and your team wants maximum code-level control. | Reviewable YAML, planning, result envelopes, exit semantics, history, and plugin contracts. |
-| **Code-first dataframe validation** | Schemas and checks should be authored and reviewed as Python code. | A configuration-first workflow with a standalone CLI and no application-code edit for routine policy changes. |
+| **Code-first dataframe validation** | Schemas and checks should be authored and reviewed as Python code. | A configuration-first workflow with a language-independent command boundary and no application-code edit for routine policy changes. |
 | **Transformation-tool tests** | Checks belong inside a SQL transformation graph and should share its runtime and lineage. | Validation across non-SQL sources and batch workflows outside that graph. |
 | **Hosted data observability** | The primary need is a managed control plane, shared dashboards, incident routing, and estate-wide monitoring. | Local execution and ownership with no required service or data-plane dependency. |
-| **HeldToSpec** | The primary need is a reviewable validation spec enforced inside batch workflows. | One local CLI/library path from declared expectations to automation-ready decisions. |
+| **HeldToSpec** | The primary need is a reviewable validation spec enforced inside batch workflows. | One local command-line/library path from declared expectations to automation-ready decisions. |
 
 These are operating-model differences, not a universal ranking. Evaluate them
 against representative data, deployment constraints, required integrations,
