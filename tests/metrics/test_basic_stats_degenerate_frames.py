@@ -18,6 +18,25 @@ reach a dtype the expression is supposed to refuse.
 
 Values are asserted throughout. A flipped guard here returns `None`, or an
 expression instead of `None`, rather than raising.
+
+Two mutants in this module survive and are equivalent. Both are argued rather
+than assumed, in the shape `pyproject.toml` uses for `redaction.py`:
+
+* `ColumnUniquenessPercentage`, line 126, `non_null_count > 0` widened to
+  `>= 0`. Line 117 returns early when `non_null_count == 0`, so by 126 the
+  condition is already known true and the two spellings cannot differ. The
+  guard is defensive against a state an earlier return has excluded.
+
+* `ColumnSum`, line 565, `not sum_series.is_empty() and sum_series[0] is not
+  None` turned to `or`. `df.select(pl.col(x).sum())` yields exactly one row, so
+  the first operand is always true and the expression reduces to its second;
+  Polars sums an all-null numeric column to `0.0` rather than null, so the
+  second is always true as well. Both spellings take the same branch for every
+  dtype that reaches the line.
+
+Checked, not assumed: applying each across eight frame shapes -- no columns,
+five floats, one float, all null, empty, strings, null strings, one null and
+one value -- produced byte-identical results including `error` and `details`.
 """
 
 from __future__ import annotations
@@ -115,7 +134,15 @@ def test_length_stats_of_all_null_strings_is_undefined_not_zero():
 def test_percentile_declines_what_it_cannot_rank(frame, label: str):
     """Percentile has its own copies of both guards, and the earlier tests
     reached neither: they went through the registry with a numeric column."""
-    assert ColumnPercentile()(frame, p=50).value is None, label
+    outcome = ColumnPercentile()(frame, p=50)
+
+    assert outcome.value is None, label
+    # The error matters more than the value here: both surviving mutants on
+    # these guards returned `None` too, and announced themselves only by
+    # setting `error` -- "`quantile` operation not supported" for the string
+    # column, "float() argument must be..." for the all-null one. Declining is
+    # not failing, so the error must be absent.
+    assert outcome.error is None, f"{label}: {outcome.error!r}"
 
 
 @pytest.mark.parametrize("metric", BATCHABLE)
@@ -168,3 +195,22 @@ def test_length_stats_details_are_empty_for_a_column_with_no_strings():
 
     assert outcome.value is None
     assert outcome.details == {"min": None, "max": None, "avg": None, "count": 0}
+
+
+def test_data_exists_in_slice_says_yes_when_data_exists():
+    """Nothing asserted the affirmative case.
+
+    `if not df.collect_schema().names(): return ...` with the `not` removed
+    makes every frame look empty, and `data_exists_in_slice` answers 0 for five
+    perfectly good rows. Every test that touched this metric sent it a
+    *degenerate* frame and asserted the negative, so the mutant lived: the
+    metric whose whole job is to say whether data is there was never asked
+    about data that is there.
+    """
+    assert (
+        _REGISTRY["data_exists_in_slice"]
+        .callable(pl.LazyFrame({"col": [1.0, 2.0, 3.0]}))
+        .value
+        == 1
+    )
+    assert _REGISTRY["data_exists_in_slice"].callable(pl.LazyFrame()).value == 0
