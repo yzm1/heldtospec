@@ -241,10 +241,25 @@ technique for it.
       recovery behaviour with no test driving it.
 
 **Exit criterion.** Checkboxes are not a finish line. The measurable one is a
-mutation score on the modules that decide a verdict -- `validation/thresholds.py`,
-`evaluator.py`, `cli/runner.py` -- with every survivor killed or recorded as
-equivalent with its reason. `redaction.py` is the worked example of what that
-looks like.
+mutation score on the modules that decide a verdict, with every survivor killed
+or recorded as equivalent with its reason. `redaction.py` is the worked example
+of what that looks like.
+
+| Module | Before | Now | Survivors |
+|---|---|---|---|
+| `redaction.py` | 13/49 | 45/47 (95.7%) | 2, both argued in `pyproject.toml` |
+| `metrics/basic_stats.py` | 103/128 (80.5%) | **126/128 (98.4%)** | 2, both argued in the test file |
+| `validation/thresholds.py` | 42/51 (82.4%) | **50/51 (98.0%)** | 1, a log-only default string |
+| `evaluator.py` | 20/31 (64.5%) | **27/29 (93.1%)** | 2, both argued |
+| `cli/runner.py` | 59/77 (76.6%) | **68/77 (88.3%)** | 9: two on the interrupted-run duration, the rest CLI-flag conjunctions |
+
+Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
+figures moved for reasons worth remembering: `evaluator.py` and
+`basic_stats.py` both lost mutants when the driver stopped mutating string
+literals and parameter markers, which are text and calling conventions rather
+than logic; and `cli/runner.py` first read 63.6% because the slowest file in its
+selection was dropped for runtime -- and that file was the one covering the
+verdict clause.
 
 ## Deliberately absent
 

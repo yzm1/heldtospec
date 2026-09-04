@@ -150,3 +150,46 @@ def test_a_stored_run_records_the_duration_in_milliseconds(tmp_path):
     assert stored.duration_ms == 1500, (
         f"1.5 seconds was stored as {stored.duration_ms} milliseconds"
     )
+
+
+class _NoHooks:
+    """The smallest object `_complete_run` needs: something with a hook manager."""
+
+    class _Manager:
+        def on_pipeline_end(self, result: object) -> None:
+            return None
+
+    hook_manager = _Manager()
+
+
+def test_the_health_endpoint_reports_an_elapsed_time():
+    """`health.record_run_complete(duration_ms=(perf_counter() - started) * 1000)`.
+
+    This is what `/metrics` serves as `last_run_duration_ms`, so an operator
+    watching a deployment reads it. Both arithmetic mutants on it lived: the
+    subtraction reversed gives the sum of two clock readings, and the
+    multiplication turned into division gives microseconds labelled as
+    milliseconds. Nothing had read the recorded value back.
+    """
+    from heldtospec.api import ValidationResult
+    from heldtospec.health import HealthStatus
+
+    result = ValidationResult(results=FRAME, exit_code=ExitCode.SUCCESS)
+    health = HealthStatus()
+    # Backdating the start is what pins the *unit*. A bare `perf_counter()`
+    # gives an elapsed time near zero, and near zero divided by a thousand is
+    # still near zero -- so a range check alone cannot tell milliseconds from
+    # seconds, and the `* 1000` mutant survived one.
+    elapsed_seconds = 0.05
+    started = time.perf_counter() - elapsed_seconds
+
+    runner._complete_run(result, [], health, _NoHooks(), started)
+
+    metrics = health.get_status_dict()["metrics"]
+    assert metrics["run_count"] == 1
+    duration = metrics["last_run_duration_ms"]
+    assert 40.0 <= duration < 60_000.0, (
+        f"{elapsed_seconds}s elapsed and {duration} was recorded; in "
+        "milliseconds that should be about 50, so this is either seconds, "
+        "microseconds, or a sum of two clock readings"
+    )
