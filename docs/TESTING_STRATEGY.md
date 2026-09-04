@@ -254,6 +254,7 @@ of what that looks like.
 | `cli/runner.py` | 59/77 (76.6%) | **70/77 (90.9%)** | 7: CLI-flag conjunctions and one argued-equivalent numeric guard |
 | `ingest/remote_guard.py` | 23/29 (79.3%) | **29/29 (100%)** | none |
 | `ingest/json_streaming.py` | 22/32 (68.8%) | **30/32 (93.8%)** | 2, both the same batch-flush bound, measured equivalent |
+| `memory/utils.py` | 12/21 (57.1%) | **21/21 (100%)** | none |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -281,6 +282,15 @@ over zero rows, and the dead `item_count` also switched off the guard that
 turns a `cols:` typo into an error. Line coverage would not have found it: the
 lines all ran. A cluster of survivors in one function is worth reading as a
 map before it is read as a score.
+
+`memory/utils.py` is the smallest entry and the clearest illustration of what
+mutation adds to a passing test file. Seventeen tests were written first, they
+all passed, and the score was 57.1% -- every survivor a unit conversion. The
+assertions were relational (`total >= available`, percent within 0..100, "Low
+memory" appears in the warning) and every one of them holds just as well if
+the figures are bytes. Pinning the unit instead -- `total_mb` against psutil
+directly, a refusal that has to read "1.0 TB needed" -- took it to 21/21. A
+test that says a number is *consistent* is not a test that says it is *right*.
 
 ## Deliberately absent
 
