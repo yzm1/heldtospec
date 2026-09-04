@@ -107,31 +107,51 @@ public copy. The full name is short enough to use.
 
 ## Visual identity
 
-The mark is a check held between two brackets. The brackets represent an
-explicit boundary; the check represents evidence that a run met it. Always use
-the complete mark—neither a bracket nor a standalone check is distinctive
-enough on its own.
+The mark is a proof check seated into two specification brackets. The brackets
+represent a declared boundary; their inward sockets make the check feel held,
+not merely placed in front. The check represents evidence that a run met that
+boundary. A narrow field-colored gap keeps both ideas legible where the forms
+meet.
+
+This construction expresses the product sequence: declare the specification,
+enforce the gate, and return a verified result. Always use the complete mark;
+neither a bracket nor a standalone check is distinctive enough on its own.
 
 | Asset | Use |
 |-------|-----|
-| [`heldtospec-mark.svg`](assets/brand/heldtospec-mark.svg) | Avatar, favicon, compact navigation, and small placements. |
-| [`heldtospec-mark-512.png`](assets/brand/heldtospec-mark-512.png) | Raster fallback for services that do not accept SVG. |
+| [`heldtospec-mark.svg`](assets/brand/heldtospec-mark.svg) | Canonical mark on light or neutral fields at 32 px and above. |
+| [`heldtospec-mark-dark.svg`](assets/brand/heldtospec-mark-dark.svg) | Raised, brighter mark for dark fields. |
+| [`heldtospec-mark-small.svg`](assets/brand/heldtospec-mark-small.svg) | Optical master for 16–31 px placements. |
+| [`heldtospec-mark-mono-dark.svg`](assets/brand/heldtospec-mark-mono-dark.svg) | One-color mark on light fields. |
+| [`heldtospec-mark-mono-light.svg`](assets/brand/heldtospec-mark-mono-light.svg) | One-color mark on dark fields. |
+| [`favicon.svg`](assets/brand/favicon.svg) | Browser favicon source. |
 | [`heldtospec-lockup.svg`](assets/brand/heldtospec-lockup.svg) | Horizontal placement on light backgrounds. |
 | [`heldtospec-lockup-reversed.svg`](assets/brand/heldtospec-lockup-reversed.svg) | Horizontal placement on dark backgrounds. |
 | [`heldtospec-social-preview.png`](assets/brand/heldtospec-social-preview.png) | Upload-ready 1280×640 GitHub social preview. |
 | [`heldtospec-social-preview.svg`](assets/brand/heldtospec-social-preview.svg) | Editable source artwork for social and launch cards. |
+| [`heldtospec-asset-preview.png`](assets/brand/heldtospec-asset-preview.png) | Production review board across contexts and sizes. |
 
-Keep clear space around the mark equal to one quarter of its width. Do not use
-the mark below 24 pixels. Do not recolor individual elements, stretch it, add a
-drop shadow, or place it on a background that obscures the dark tile.
+Raster fallbacks are supplied at 64, 128, 256, 512, and 1024 pixels. PNG
+favicons are supplied at 16, 32, and 48 pixels. See the
+[asset README](assets/brand/README.md) for the complete inventory and export
+instructions.
+
+Keep clear space around the mark equal to one quarter of its width. Use the
+small master below 32 pixels and never render the identity below 16 pixels. Do
+not recolor individual elements, stretch it, add a drop shadow, separate its
+parts, or place it on a background that obscures the tile. Use a supplied
+one-color master rather than converting the full-color mark ad hoc.
 
 ## Color
 
 | Role | Name | Hex | Use |
 |------|------|-----|-----|
 | Foundation | Spec Ink | `#121826` | Primary dark surface, headings, and mark tile. |
+| Raised foundation | Raised Ink | `#202A40` | Mark tile and panels on dark surfaces. |
 | Structure | Rule Blue | `#7180FF` | Brackets, links, focus, and structural accents. |
+| Dark structure | Bright Rule Blue | `#8794FF` | Brackets on dark surfaces. |
 | Evidence | Proof Mint | `#35D0A0` | Verified states and the check inside the mark. |
+| Dark evidence | Bright Proof Mint | `#42D9AA` | Verified states on dark surfaces. |
 | Canvas | Paper | `#F7F9FC` | Light backgrounds. |
 | Supporting text | Slate | `#526078` | Secondary text on Paper. |
 | Caution | Signal Amber | `#E5A329` | Warnings and pre-release status only. |

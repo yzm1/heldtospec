@@ -15,7 +15,7 @@ theme:
   name: material
   custom_dir: docs/overrides
   logo: assets/brand/heldtospec-mark.svg
-  favicon: assets/brand/heldtospec-mark.svg
+  favicon: assets/brand/favicon.svg
   # Use system fonts so the documentation build does not request remote fonts.
   font: false
   palette:

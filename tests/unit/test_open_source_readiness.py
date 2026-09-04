@@ -28,13 +28,37 @@ PUBLIC_GUIDES = {
 CATEGORY_LINE = "Open-source data quality gates for Python pipelines."
 TAGLINE = "Define what good data looks like. Hold every run to it."
 BRAND_ASSETS = {
+    "docs/assets/brand/favicon.svg",
+    "docs/assets/brand/heldtospec-asset-preview.svg",
     "docs/assets/brand/heldtospec-mark.svg",
+    "docs/assets/brand/heldtospec-mark-dark.svg",
+    "docs/assets/brand/heldtospec-mark-light.svg",
+    "docs/assets/brand/heldtospec-mark-mono-dark.svg",
+    "docs/assets/brand/heldtospec-mark-mono-light.svg",
+    "docs/assets/brand/heldtospec-mark-small.svg",
     "docs/assets/brand/heldtospec-lockup.svg",
     "docs/assets/brand/heldtospec-lockup-reversed.svg",
     "docs/assets/brand/heldtospec-social-preview.svg",
 }
+MARK_SVG_ASSETS = {
+    "docs/assets/brand/favicon.svg",
+    "docs/assets/brand/heldtospec-mark.svg",
+    "docs/assets/brand/heldtospec-mark-dark.svg",
+    "docs/assets/brand/heldtospec-mark-light.svg",
+    "docs/assets/brand/heldtospec-mark-mono-dark.svg",
+    "docs/assets/brand/heldtospec-mark-mono-light.svg",
+    "docs/assets/brand/heldtospec-mark-small.svg",
+}
 RASTER_BRAND_ASSETS = {
+    "docs/assets/brand/favicon-16x16.png": (16, 16),
+    "docs/assets/brand/favicon-32x32.png": (32, 32),
+    "docs/assets/brand/favicon-48x48.png": (48, 48),
+    "docs/assets/brand/heldtospec-asset-preview.png": (1280, 900),
+    "docs/assets/brand/heldtospec-mark-64.png": (64, 64),
+    "docs/assets/brand/heldtospec-mark-128.png": (128, 128),
+    "docs/assets/brand/heldtospec-mark-256.png": (256, 256),
     "docs/assets/brand/heldtospec-mark-512.png": (512, 512),
+    "docs/assets/brand/heldtospec-mark-1024.png": (1024, 1024),
     "docs/assets/brand/heldtospec-social-preview.png": (1280, 640),
 }
 
@@ -110,8 +134,27 @@ def test_brand_assets_are_valid_published_svg_files():
 
     assert "docs/assets/brand/heldtospec-mark.svg" in readme
     assert "assets/brand/heldtospec-mark.svg" in mkdocs
+    assert "favicon: assets/brand/favicon.svg" in mkdocs
     assert "recursive-include docs *.md *.txt *.html *.svg *.png *.json" in manifest
     assert "BRAND.md" in mkdocs
+
+
+def test_mark_masters_use_portable_vector_primitives():
+    forbidden_elements = {"filter", "image", "linearGradient", "radialGradient"}
+
+    for relative in MARK_SVG_ASSETS:
+        root = ElementTree.parse(REPO_ROOT / relative).getroot()
+        element_names = {element.tag.rsplit("}", 1)[-1] for element in root.iter()}
+        assert not element_names & forbidden_elements, (
+            f"{relative} contains effects or embedded images that reduce portability"
+        )
+
+
+def test_superseded_mark_is_archived_outside_the_published_asset_family():
+    legacy_mark = REPO_ROOT / "docs/assets/brand/legacy/heldtospec-mark-v1.svg"
+
+    assert legacy_mark.is_file()
+    assert legacy_mark.relative_to(REPO_ROOT).as_posix() not in BRAND_ASSETS
 
 
 def test_raster_brand_assets_are_upload_ready_png_files():
