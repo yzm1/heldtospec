@@ -25,7 +25,7 @@
         "python-api-users"
       ],
       "fingerprints": {
-        "exact": "732cf218b912d436b2aa68c6333abd33c60d4e3ba2692f18fa094d3f9ecfc099",
+        "exact": "d46d2465bc97c9ab5be97df31352771d77486df4e1d3d7e0268d0446f02deaa2",
         "behavior": "03f4e0e999b47fd1e2ee39f9798ae83a25b848486f428bf9d6efa2c98525c544",
         "boundary": "a9523a165a343affe01daae6e959a449026057867a1da647c205431fe73358ab",
         "compat": null
@@ -75,8 +75,8 @@
         "cli-automation"
       ],
       "fingerprints": {
-        "exact": "95d32cece235827bfd98b52a98315e55af53e27f854dd2c70174f1816646f61b",
-        "behavior": "d87fc3f88a78eccf80a38a7fdc6df5776464f86a4306c836de8ff43ab6243516",
+        "exact": "aa71cc3c4e64cc68b3e255cd3dd21c3201654f82bb8eb2ff10b2902cf5633c9c",
+        "behavior": "213ef38f5c85a725db154337faba44a55092f8b057573c9b3281eccf65239071",
         "boundary": "78afc4763410701929dae839ad9e27917873cf2973f27189d575b264777f7593",
         "compat": null
       },
@@ -185,7 +185,7 @@
         "documentation-readers"
       ],
       "fingerprints": {
-        "exact": "caecf83b542695fd433d88cf63f4401ca6c17d02c6ad19248c928786a4677fc9",
+        "exact": "f46d873e33f65a4049822830d19c7846cd13ceeba69796130c1bafedf496cd0d",
         "behavior": null,
         "boundary": "ad13547e97b3fc28c74ffeea2d51be6f75f224609afcddcc9031706dbd239930",
         "compat": null
@@ -229,7 +229,7 @@
       ],
       "external_consumers": [],
       "fingerprints": {
-        "exact": "829d5029562a025ed06ce66323ea468dc4b1e63079084f56c7d8dfa2fc4712f2",
+        "exact": "8d83bcd7b77a421fd1dbc5d03044a2faaa9f02ff3bc7a249ad12c49f77392de7",
         "behavior": null,
         "boundary": "91da049ac843350e83644d9c3082daefb9df57a0a379389a18c39cd0f24cb0a3",
         "compat": null
@@ -273,9 +273,9 @@
         "project-maintainers"
       ],
       "fingerprints": {
-        "exact": "326596965f97d582e0456022ddf0f1f48ca83491baa6982a74adcc9218a9a3a9",
+        "exact": "76c1a7b30c171a36ad5bcdcc152cf96adac7a586e953cfb6e36d193a5156b542",
         "behavior": null,
-        "boundary": "4123d4988830ac0f6671a175ef7072048368936eb6e62aa60559765a756ac6c0",
+        "boundary": "4debd1f6c70aa9ddd0663015e0fcf75e6446e01e652acde5e00a2d76cbf5178b",
         "compat": null
       },
       "semver": {
@@ -309,10 +309,10 @@
         "heldtospec-cli",
         "heldtospec-metrics"
       ],
-      "fingerprint": "8e9edc8979ad688fd3643fe04edcd4e66ccd6f0b474b5578e2fe4ecb65a15df1",
+      "fingerprint": "d5069cc5c475f831aa989b1227e62dbb208a366f5bcbfde29b21d6e458a40508",
       "component_digests": {
         "heldtospec": "03f4e0e999b47fd1e2ee39f9798ae83a25b848486f428bf9d6efa2c98525c544",
-        "heldtospec-cli": "d87fc3f88a78eccf80a38a7fdc6df5776464f86a4306c836de8ff43ab6243516",
+        "heldtospec-cli": "213ef38f5c85a725db154337faba44a55092f8b057573c9b3281eccf65239071",
         "heldtospec-metrics": "b99c5235aa97c2895a73ccbc26fe100c8d85d2a4a40fa5e7f446890f16dde78d"
       }
     },
@@ -391,12 +391,12 @@
         "quality-tooling",
         "release-automation"
       ],
-      "fingerprint": "8ea57c735e1dd3dee4fe32d8f06064a877d69086103b0878856d1340c2e63837",
+      "fingerprint": "2afd0333c3b058e3def1f9caee2317969f6facd70620e74284fe8f266d00ef93",
       "component_digests": {
         "benchmark-contract": "08514666949ef8ac993a53100cb5317038d34ad7c5ce3b7d2620adb032cb2e7e",
         "ci-tool-profile": "fea5a701a3ac782fc1a7cb834aa4d59432e8a5de4d0af7fd8d3293ff0b5624b1",
-        "quality-tooling": "829d5029562a025ed06ce66323ea468dc4b1e63079084f56c7d8dfa2fc4712f2",
-        "release-automation": "326596965f97d582e0456022ddf0f1f48ca83491baa6982a74adcc9218a9a3a9"
+        "quality-tooling": "8d83bcd7b77a421fd1dbc5d03044a2faaa9f02ff3bc7a249ad12c49f77392de7",
+        "release-automation": "76c1a7b30c171a36ad5bcdcc152cf96adac7a586e953cfb6e36d193a5156b542"
       }
     }
   }
