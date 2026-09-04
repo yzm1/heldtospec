@@ -25,8 +25,8 @@
         "python-api-users"
       ],
       "fingerprints": {
-        "exact": "d46d2465bc97c9ab5be97df31352771d77486df4e1d3d7e0268d0446f02deaa2",
-        "behavior": "03f4e0e999b47fd1e2ee39f9798ae83a25b848486f428bf9d6efa2c98525c544",
+        "exact": "67f87a0e859a077b86662eda81121462d95ada707bcf9d993b5d1b4af8647d69",
+        "behavior": "c6dde266bd1c53d72c518bac5937ad1aeb3ca991e13a7dd1b0e390c3d638ebcb",
         "boundary": "a9523a165a343affe01daae6e959a449026057867a1da647c205431fe73358ab",
         "compat": null
       },
@@ -185,7 +185,7 @@
         "documentation-readers"
       ],
       "fingerprints": {
-        "exact": "f46d873e33f65a4049822830d19c7846cd13ceeba69796130c1bafedf496cd0d",
+        "exact": "7d3ea21ed1bec1a6812d621cdb814e777670f897fb596700cba064227e5808f3",
         "behavior": null,
         "boundary": "ad13547e97b3fc28c74ffeea2d51be6f75f224609afcddcc9031706dbd239930",
         "compat": null
@@ -309,9 +309,9 @@
         "heldtospec-cli",
         "heldtospec-metrics"
       ],
-      "fingerprint": "d5069cc5c475f831aa989b1227e62dbb208a366f5bcbfde29b21d6e458a40508",
+      "fingerprint": "4897ff480c52217252ed39b6b5be42bb6244025bc01ee76907ee2cf953824750",
       "component_digests": {
-        "heldtospec": "03f4e0e999b47fd1e2ee39f9798ae83a25b848486f428bf9d6efa2c98525c544",
+        "heldtospec": "c6dde266bd1c53d72c518bac5937ad1aeb3ca991e13a7dd1b0e390c3d638ebcb",
         "heldtospec-cli": "213ef38f5c85a725db154337faba44a55092f8b057573c9b3281eccf65239071",
         "heldtospec-metrics": "b99c5235aa97c2895a73ccbc26fe100c8d85d2a4a40fa5e7f446890f16dde78d"
       }
