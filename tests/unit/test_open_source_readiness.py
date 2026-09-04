@@ -140,14 +140,11 @@ def test_process_integration_is_not_positioned_as_python_only():
         text = (REPO_ROOT / relative).read_text(encoding="utf-8")
         assert "heldtospec.exe" in text, f"{relative} omits the Windows command"
 
-    choosing = (REPO_ROOT / "docs/CHOOSING_HELDTOSPEC.md").read_text(
-        encoding="utf-8"
-    )
+    choosing = (REPO_ROOT / "docs/CHOOSING_HELDTOSPEC.md").read_text(encoding="utf-8")
     normalized_choosing = " ".join(choosing.split())
     assert "runs in your Python environment" not in normalized_choosing
     assert (
-        "calling pipeline does not need to be written in Python"
-        in normalized_choosing
+        "calling pipeline does not need to be written in Python" in normalized_choosing
     )
 
 
