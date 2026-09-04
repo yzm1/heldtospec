@@ -681,6 +681,27 @@ jobs:
           done
           exit "$status"
 
+      # The exporter above reads `pyproject.toml` and `packages/*/pyproject.toml`,
+      # so it covers what this project ships and nothing else. The pinned
+      # requirements files under `examples/` were audited by nobody, and both
+      # orchestration examples were pinned to vulnerable releases: airflow 2.9.0
+      # with CVE-2026-25917, a deserialization flaw with no 2.x backport, and
+      # dagster 1.6.0 with three advisories of its own. A reader installs these
+      # by following the example's README, so they are as user-facing as the
+      # wheel.
+      - name: Audit the pinned requirements files readers are told to install
+        run: |
+          status=0
+          for requirements in $(git ls-files 'examples/**/requirements*.txt' 'requirements/*.txt'); do
+            label=$(echo "$requirements" | tr '/' '-')
+            pip-audit \
+              --strict \
+              --format=json \
+              --output "dependency-audit/reports/${label}.json" \
+              --requirement "$requirements" || status=1
+          done
+          exit "$status"
+
       - name: Upload dependency audit evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

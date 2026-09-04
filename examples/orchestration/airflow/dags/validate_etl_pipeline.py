@@ -102,7 +102,7 @@ with DAG(
     "validate_etl_pipeline",
     default_args=default_args,
     description="ETL pipeline with HeldToSpec validation gate",
-    schedule_interval="@daily",
+    schedule="@daily",
     start_date=datetime(2024, 1, 1),
     catchup=False,
     tags=["data-quality", "heldtospec", "example"],

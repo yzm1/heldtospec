@@ -1,8 +1,11 @@
 # Dagster Integration Example Requirements
 
 # Core Dagster
-dagster==1.6.0
-dagster-webserver==1.6.0
+# 1.6.0 carried four advisories, three against dagster itself
+# (PYSEC-2025-102, PYSEC-2026-1286, PYSEC-2026-2432) and one against the
+# protobuf it pulled in. 1.13.1 is the first release fixing all three.
+dagster==1.13.1
+dagster-webserver==1.13.1
 
 # Install HeldToSpec from the repository root after this file:
 # pip install -e ../../..

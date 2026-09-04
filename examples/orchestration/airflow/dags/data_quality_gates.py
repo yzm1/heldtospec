@@ -145,7 +145,7 @@ with DAG(
     "multi_stage_quality_gates",
     default_args=default_args,
     description="Multi-stage validation with conditional routing",
-    schedule_interval="@daily",
+    schedule="@daily",
     start_date=datetime(2024, 1, 1),
     catchup=False,
     tags=["data-quality", "heldtospec", "example", "advanced"],

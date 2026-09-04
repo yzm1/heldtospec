@@ -1,7 +1,12 @@
 # Apache Airflow dependencies
 
 # Airflow
-apache-airflow==2.9.0
+# 2.9.0 was pinned here and is affected by CVE-2026-25917, a High-severity
+# deserialization flaw letting a DAG author execute code in the webserver
+# through a crafted XCom payload. It is fixed in 3.2.0 and no 2.x backport
+# exists, so every 2.x pin is vulnerable. 3.3.1 additionally hardens
+# `import_string()` against the related XCom bypass.
+apache-airflow==3.3.1
 
 # Install HeldToSpec from the repository root after this file:
 # pip install -e ../../..
