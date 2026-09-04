@@ -1,10 +1,31 @@
 # Orchestrator integration
 
-HeldToSpec does not require orchestrator-specific packages. Call the public
-`heldtospec.validate(...)` API inside an Airflow task, Dagster asset, or Prefect
-task, then fail or branch on `result.passed`.
+HeldToSpec does not require orchestrator-specific packages. Integrate it at
+either of two boundaries:
 
-## Result contract
+- launch the installed `heldtospec` command (`heldtospec.exe` on Windows) from
+  any orchestrator or job runner, then branch on its process exit code and
+  collect a structured output; or
+- call `heldtospec.validate(...)` inside a Python task, then branch on
+  `result.passed` and use the in-memory result.
+
+The process boundary does not require the pipeline or orchestrator to use
+Python.
+
+## Process integration from any job runner
+
+```bash
+heldtospec -c config/orders.yaml --format json --out results.json
+```
+
+Exit code `0` means the gate passed. Other semantic codes distinguish invalid
+configuration, input failures, threshold violations, plugin failures, timeouts,
+and cancellation. See the [CLI reference](CLI.md#exit-codes) before deciding
+which nonzero codes a workflow should retry or handle specially. Use JSON or
+YAML for general automation and JUnit when the runner natively understands test
+reports.
+
+## Python result contract
 
 ```python
 from pathlib import Path

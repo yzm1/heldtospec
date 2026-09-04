@@ -1,7 +1,22 @@
 # Deployment
 
-HeldToSpec is a batch CLI: run it as a container, Kubernetes Job/CronJob, or CI
-step and use its process exit code as the quality gate.
+HeldToSpec is a batch command-line application: run it as a local process,
+container, Kubernetes Job/CronJob, or CI step and use its process exit code as
+the quality gate. Any pipeline or job runner that can launch a process can use
+this interface; its implementation language does not need to be Python.
+
+## Installed command
+
+Installing the distribution exposes `heldtospec` on Linux and macOS and
+`heldtospec.exe` on Windows. The command accepts YAML configuration, reports a
+semantic process exit code, and can write JSON, YAML, JUnit, CSV, Parquet, or
+Markdown for downstream automation.
+
+The current release workflow is configured to publish a Python wheel and source
+distribution. The installed command is therefore not a self-contained binary:
+its environment must provide a supported Python runtime and any connector
+extras used by the configuration. The calling pipeline itself can be written
+in any language.
 
 ## Docker
 

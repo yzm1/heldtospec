@@ -1,6 +1,10 @@
 # HeldToSpec CLI reference
 
-HeldToSpec provides a robust command-line interface (CLI) to run validation pipelines, manage data contracts, and analyze data quality.
+HeldToSpec provides a command-line interface (CLI) to run validation pipelines,
+manage data contracts, and analyze data quality. Installing the package exposes
+the `heldtospec` command on Linux and macOS and `heldtospec.exe` on Windows. A
+pipeline in any language can launch this process and consume its semantic exit
+code and structured output.
 
 ## Usage
 

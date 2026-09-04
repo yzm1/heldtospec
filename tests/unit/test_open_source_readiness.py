@@ -117,6 +117,38 @@ def test_positioning_is_consistent_across_public_entry_points():
         normalized = text.lower()
         assert "local-first" in normalized
         assert "hosted" in normalized
+        assert "command-line" in normalized
+        assert "python" in normalized
+
+    normalized_readme = " ".join(readme.split())
+    assert "does not need to be written in Python" in normalized_readme
+
+
+def test_process_integration_is_not_positioned_as_python_only():
+    scripts = _pyproject()["project"]["scripts"]
+    assert scripts["heldtospec"] == "heldtospec.__main__:main"
+
+    integration_guides = (
+        "docs/CHOOSING_HELDTOSPEC.md",
+        "docs/CLI.md",
+        "docs/DEPLOYMENT.md",
+        "docs/GETTING_STARTED.md",
+        "docs/ORCHESTRATORS.md",
+    )
+
+    for relative in integration_guides:
+        text = (REPO_ROOT / relative).read_text(encoding="utf-8")
+        assert "heldtospec.exe" in text, f"{relative} omits the Windows command"
+
+    choosing = (REPO_ROOT / "docs/CHOOSING_HELDTOSPEC.md").read_text(
+        encoding="utf-8"
+    )
+    normalized_choosing = " ".join(choosing.split())
+    assert "runs in your Python environment" not in normalized_choosing
+    assert (
+        "calling pipeline does not need to be written in Python"
+        in normalized_choosing
+    )
 
 
 def test_brand_assets_are_valid_published_svg_files():
