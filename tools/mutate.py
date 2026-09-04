@@ -98,8 +98,25 @@ def _mutable_positions(source: str) -> list[tuple[int, int, str]]:
     found = []
     for pattern, replacement in SWAPS:
         for match in re.finditer(pattern, masked):
+            if _is_parameter_marker(masked, match.start(), match.end()):
+                continue
             found.append((match.start(), match.end(), replacement))
     return sorted(found)
+
+
+def _is_parameter_marker(masked: str, start: int, end: int) -> bool:
+    """A bare `*` or `/` in a parameter list is a marker, not an operator.
+
+    `def f(a, *, b)` and `def f(a, /, b)` are both legal, so swapping one for
+    the other produces a mutant that changes the calling convention and nothing
+    a test can see -- noise of the same kind as mutating text inside a string.
+    A marker is the only `*` or `/` whose neighbours are both list punctuation.
+    """
+    if masked[start:end] not in ("*", "/"):
+        return False
+    before = masked[:start].rstrip()
+    after = masked[end:].lstrip()
+    return bool(before) and before[-1] in "(," and bool(after) and after[0] in ",)"
 
 
 def _make_worktrees(root: Path, scratch: Path, count: int) -> list[Path]:
