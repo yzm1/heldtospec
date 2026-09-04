@@ -14,11 +14,14 @@ def get_memory_usage() -> float:
     """
     Get current process memory usage in MB.
 
-    Returns:
-        float: Memory usage in megabytes (MB)
+    psutil is an optional dependency (`heldtospec[memory]`). Without it this
+    returns 0.0 and warns rather than raising: memory reporting is diagnostic,
+    and a run must not fail because it could not measure itself. Callers that
+    need to tell "no measurement" from "no memory used" should check whether
+    psutil is importable rather than reading 0.0 as a measurement.
 
-    Raises:
-        ImportError: If psutil is not installed
+    Returns:
+        float: Memory usage in megabytes (MB), or 0.0 if psutil is absent.
     """
     try:
         import psutil
@@ -66,10 +69,10 @@ def check_memory_available(required_mb: float, buffer_mb: float = 500) -> bool:
         buffer_mb: Safety buffer in MB (default: 500)
 
     Returns:
-        bool: True if sufficient memory is available
-
-    Raises:
-        ImportError: If psutil is not installed
+        bool: True if sufficient memory is available. Also True when psutil is
+        absent -- the check cannot be made, and refusing to proceed on a
+        measurement that was never taken would block a run over a missing
+        optional dependency.
     """
     try:
         import psutil
