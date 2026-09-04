@@ -1,5 +1,20 @@
 """Helpers under `ingest/utils.py`.
 
+Mutation score for `ingest/utils.py`: 37 of 38, with this file,
+`test_every_cloud_failure_hint_is_reachable.py`, `test_ingest_data_path.py`,
+`test_ingest_unit.py`, `test_ingest_url_query_params.py`,
+`test_sql_identifiers_are_validated.py` and `test_ingest_duckdb.py`.
+
+The survivor is line 296, `final_col_name in exploded_schema.names() and
+isinstance(..., pl.Struct)` becoming `or`, and it is equivalent. That block
+runs only when the column is already `List(Struct)`, and `explode` keeps the
+column and yields its inner type -- so both conjuncts are always true and the
+two operators cannot disagree. It is a defensive check, not a decision.
+Measured rather than assumed: the mutant and the original were run over seven
+shapes chosen to stress it -- empty lists, a null list, an empty struct, a
+list of scalars, and a struct nested one level deeper -- and every pair agreed
+exactly.
+
 The per-branch table for `analyze_protocol_error` lives in
 `test_every_cloud_failure_hint_is_reachable.py`; what is here covers the rest
 of the module. The three classes at the end were added because mutation left

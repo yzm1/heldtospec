@@ -255,6 +255,7 @@ of what that looks like.
 | `ingest/remote_guard.py` | 23/29 (79.3%) | **29/29 (100%)** | none |
 | `ingest/json_streaming.py` | 22/32 (68.8%) | **30/32 (93.8%)** | 2, both the same batch-flush bound, measured equivalent |
 | `memory/utils.py` | 12/21 (57.1%) | **21/21 (100%)** | none |
+| `ingest/utils.py` | 28/38 (73.7%) | **37/38 (97.4%)** | 1, a defensive check, measured equivalent |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -291,6 +292,18 @@ memory" appears in the warning) and every one of them holds just as well if
 the figures are bytes. Pinning the unit instead -- `total_mb` against psutil
 directly, a refusal that has to read "1.0 TB needed" -- took it to 21/21. A
 test that says a number is *consistent* is not a test that says it is *right*.
+
+`ingest/utils.py` repeated the cluster lesson and added one. Six of its ten
+survivors sat on the `or` chains of `analyze_protocol_error`, which is the
+shape a list of alternatives makes when only one alternative is ever tested --
+the existing tests sent one message per protocol, so every other spelling was
+dead. Writing one case per disjunct, with the real SDK strings rather than
+invented ones, showed that three of the commonest S3 failures matched no
+branch at all: botocore renders the error *code* into the message, so
+`NoSuchBucket` arrives unspaced and the branch written for "no such bucket"
+never saw it. The added lesson is about where the strings come from. A hint
+matched only by text the test made up is a hint that never fires in the
+field, and it passes just as green.
 
 ## Deliberately absent
 
