@@ -251,7 +251,7 @@ of what that looks like.
 | `metrics/basic_stats.py` | 103/128 (80.5%) | **126/128 (98.4%)** | 2, both argued in the test file |
 | `validation/thresholds.py` | 42/51 (82.4%) | **50/51 (98.0%)** | 1, a log-only default string |
 | `evaluator.py` | 20/31 (64.5%) | **27/29 (93.1%)** | 2, both argued |
-| `cli/runner.py` | 59/77 (76.6%) | **68/77 (88.3%)** | 9: two on the interrupted-run duration, the rest CLI-flag conjunctions |
+| `cli/runner.py` | 59/77 (76.6%) | **70/77 (90.9%)** | 7: CLI-flag conjunctions and one argued-equivalent numeric guard |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and

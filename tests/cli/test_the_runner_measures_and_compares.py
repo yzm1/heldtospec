@@ -176,6 +176,7 @@ def test_the_health_endpoint_reports_an_elapsed_time():
 
     result = ValidationResult(results=FRAME, exit_code=ExitCode.SUCCESS)
     health = HealthStatus()
+    before = health.get_status_dict()["metrics"]["run_count"]
     # Backdating the start is what pins the *unit*. A bare `perf_counter()`
     # gives an elapsed time near zero, and near zero divided by a thousand is
     # still near zero -- so a range check alone cannot tell milliseconds from
@@ -186,10 +187,86 @@ def test_the_health_endpoint_reports_an_elapsed_time():
     runner._complete_run(result, [], health, _NoHooks(), started)
 
     metrics = health.get_status_dict()["metrics"]
-    assert metrics["run_count"] == 1
+    assert metrics["run_count"] == before + 1
     duration = metrics["last_run_duration_ms"]
     assert 40.0 <= duration < 60_000.0, (
         f"{elapsed_seconds}s elapsed and {duration} was recorded; in "
         "milliseconds that should be about 50, so this is either seconds, "
         "microseconds, or a sum of two clock readings"
+    )
+
+
+class _StubPlan:
+    """The four things `_execute_plan` asks a plan for, and nothing else."""
+
+    plan_id = "stub"
+
+    def verify_implementations(self) -> None:
+        return None
+
+    def hook_implementations(self) -> dict:
+        # A mapping, not a list: `PipelineExecutor` iterates `.items()` on it.
+        return {}
+
+    def source_frames(self) -> dict:
+        return {}
+
+    def source_errors(self) -> dict:
+        return {}
+
+
+def test_an_interrupted_run_still_records_how_long_it_ran(monkeypatch):
+    """The duration recorded when the pipeline raises rather than returns.
+
+    `_execute_plan` wraps `PipelineExecutor.execute` so health state stays
+    accurate on interruption -- a run killed by Ctrl-C or a timeout must not
+    leave `/metrics` reporting a run still in progress. That `except` branch is
+    the only place this duration is computed, and both arithmetic mutants on it
+    lived, because every test reaching this function let the pipeline succeed.
+    """
+    from heldtospec.health import HealthStatus
+    from heldtospec.pipeline_executor import PipelineExecutor
+
+    def _explode(self, *args: object, **kwargs: object):
+        raise RuntimeError("interrupted mid-run")
+
+    monkeypatch.setattr(PipelineExecutor, "execute", _explode)
+    # `HealthStatus()` returns a process-wide singleton, so counters carry over
+    # between tests in the same worker. Absolute counts are order-dependent;
+    # the increments are not.
+    health = HealthStatus()
+    before = health.get_status_dict()["metrics"]
+    elapsed_seconds = 0.05
+
+    with pytest.raises(RuntimeError, match="interrupted mid-run"):
+        runner._execute_plan(
+            _StubPlan(),
+            None,
+            degradation_mode="strict",
+            explain=False,
+            explain_optimized=False,
+            streaming=False,
+            profile_timing=False,
+            batch_metrics=True,
+            cancellation_token=None,
+            timeout_ctx=None,
+            executor=None,
+            retry_policy=None,
+            sampling_config=None,
+            on_progress=None,
+            health=health,
+            started_at=time.perf_counter() - elapsed_seconds,
+        )
+
+    metrics = health.get_status_dict()["metrics"]
+    assert metrics["run_count"] == before["run_count"] + 1, (
+        "the interrupted run was not recorded at all"
+    )
+    assert metrics["error_count"] == before["error_count"] + 1, (
+        "it was recorded as a success"
+    )
+    duration = metrics["last_run_duration_ms"]
+    assert 40.0 <= duration < 60_000.0, (
+        f"{elapsed_seconds}s elapsed and {duration} was recorded; in "
+        "milliseconds that should be about 50"
     )
