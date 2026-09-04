@@ -29,11 +29,18 @@ from heldtospec.metric_loader import discover_and_load_all_metrics
 from heldtospec.metrics.basic_stats import (
     ColumnMax,
     ColumnMean,
+    ColumnMedian,
     ColumnMin,
     ColumnPercentile,
+    ColumnStddev,
     ColumnSum,
 )
 from heldtospec.registry import _REGISTRY
+
+#: Every metric here with a batched `expression()`. Listed rather than
+#: hand-picked: the first version named four of six, and the two left out
+#: (`ColumnStddev`, `ColumnMedian`) kept their guards unmutated.
+BATCHABLE = [ColumnMean, ColumnMin, ColumnMax, ColumnSum, ColumnStddev, ColumnMedian]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -43,7 +50,13 @@ def _loaded() -> None:
 
 @pytest.mark.parametrize(
     "name,expected",
-    [("column_null_percentage", 0.0), ("row_count", 0), ("column_mean", None)],
+    [
+        ("column_null_percentage", 0.0),
+        ("row_count", 0),
+        ("column_mean", None),
+        # `DataExistsInSlice` has the same guard and was not being sent one.
+        ("data_exists_in_slice", False),
+    ],
 )
 def test_a_frame_with_no_columns_is_answered_not_indexed(name: str, expected):
     """`if not df.collect_schema().names()` -- without it, `names()[0]` on an
@@ -105,7 +118,7 @@ def test_percentile_declines_what_it_cannot_rank(frame, label: str):
     assert ColumnPercentile()(frame, p=50).value is None, label
 
 
-@pytest.mark.parametrize("metric", [ColumnMean, ColumnMin, ColumnMax, ColumnSum])
+@pytest.mark.parametrize("metric", BATCHABLE)
 def test_the_batched_expression_is_built_for_a_numeric_column(metric):
     """`expression()` is the second implementation, used when the evaluator
     batches metrics into one query. `if not col or _non_numeric(dtype)` with
@@ -119,7 +132,39 @@ def test_the_batched_expression_is_built_for_a_numeric_column(metric):
     )
 
 
-@pytest.mark.parametrize("metric", [ColumnMean, ColumnMin, ColumnMax, ColumnSum])
+@pytest.mark.parametrize("metric", BATCHABLE)
 def test_the_batched_expression_refuses_a_non_numeric_column(metric):
     """The other side of the same guard, so neither spelling passes both."""
     assert metric().expression("col", dtype=pl.String) is None
+
+
+def test_length_stats_reports_its_details_and_not_only_an_average():
+    """`MetricResult.details` is a second answer, and nothing read it.
+
+    `column_length_stats` returns the mean length as `value` and a
+    `{min, max, avg, count}` dict as `details`. Mutating the `avg` entry of that
+    dict survived every test in this module, because `value` is computed on its
+    own line and is the only thing anyone asserted. `details` reaches the output
+    renderers, so a wrong entry there is a wrong number shown to a user.
+    """
+    frame = pl.LazyFrame({"col": ["a", "bb", "cccc"]})
+
+    outcome = _REGISTRY["column_length_stats"].callable(frame)
+
+    assert outcome.value == pytest.approx(7 / 3)
+    assert outcome.details == {
+        "min": 1,
+        "max": 4,
+        "avg": pytest.approx(7 / 3),
+        "count": 3,
+    }
+
+
+def test_length_stats_details_are_empty_for_a_column_with_no_strings():
+    """The other return: `{min, max, avg, count}` all absent, count zero."""
+    frame = pl.LazyFrame({"col": [None, None]}, schema={"col": pl.String})
+
+    outcome = _REGISTRY["column_length_stats"].callable(frame)
+
+    assert outcome.value is None
+    assert outcome.details == {"min": None, "max": None, "avg": None, "count": 0}
