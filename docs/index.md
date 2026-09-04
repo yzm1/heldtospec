@@ -6,7 +6,7 @@
 # Define what good data looks like. Hold every run to it.
 
 <p class="hts-hero__lede">HeldToSpec turns version-controlled YAML into
-explainable pass/fail decisions wherever Python batch pipelines run.</p>
+explainable pass/fail decisions wherever batch pipelines run.</p>
 
 <p class="hts-hero__actions">
   <a href="GETTING_STARTED/" class="md-button md-button--primary">Get started</a>
@@ -15,8 +15,8 @@ explainable pass/fail decisions wherever Python batch pipelines run.</p>
 
 </div>
 
-**Open-source data quality gates for Python pipelines.** HeldToSpec is a
-**local-first Python data validation library and CLI** that
+**Open-source data quality gates for batch pipelines.** HeldToSpec is a
+**local-first data validation CLI and Python library** that
 turns reviewable YAML into explainable quality gates for batch pipelines. It
 applies the same rules on a laptop, in CI, or from an orchestrator.
 
@@ -106,9 +106,9 @@ the next tool in your pipeline.
 
 ## Where it fits
 
-HeldToSpec is designed for data engineers who own reliable Python batch
-pipelines. It is a strong fit for local validation, CI quality gates, and
-orchestrated tasks on a single host.
+HeldToSpec is designed for data engineers who own reliable batch pipelines. It
+is a strong fit for local validation, CI quality gates, and orchestrated tasks
+on a single host.
 
 It is not a hosted observability service, transformation engine, catalog,
 scheduler, distributed compute engine, or continuous stream processor. See

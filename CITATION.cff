@@ -9,7 +9,7 @@ authors:
 repository-code: "https://github.com/yzm1/heldtospec"
 url: "https://github.com/yzm1/heldtospec"
 license: Apache-2.0
-abstract: "Open-source data quality gates for Python batch pipelines, with reviewable YAML, explainable failures, automation-ready results, and a Polars-powered execution engine."
+abstract: "Open-source data quality gates for batch pipelines, with reviewable YAML, a CLI and Python API, explainable failures, automation-ready results, and a Polars-powered execution engine."
 keywords:
   - data quality
   - data validation

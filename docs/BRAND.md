@@ -27,7 +27,7 @@ homepage, social preview, and launch material.
 
 ### Category
 
-> **Open-source data quality gates for Python pipelines.**
+> **Open-source data quality gates for batch pipelines.**
 
 The category line explains what the project is. Use it in package metadata,
 search descriptions, and the sentence immediately following the tagline.
@@ -35,11 +35,11 @@ search descriptions, and the sentence immediately following the tagline.
 ### One-sentence description
 
 > HeldToSpec turns version-controlled YAML into explainable pass/fail decisions
-> wherever Python batch pipelines run.
+> wherever batch pipelines run.
 
 ### Positioning statement
 
-For data engineers who own reliable Python batch pipelines, HeldToSpec is the
+For data engineers who own reliable batch pipelines, HeldToSpec is the
 local-first validation engine that turns reviewable YAML into explainable
 quality gates. Unlike isolated dataframe assertions or hosted data platforms,
 it applies the same validation definition from development through

@@ -7,7 +7,7 @@
 <p align="center">
   <strong>Define what good data looks like. Hold every run to it.</strong>
   <br>
-  Open-source data quality gates for Python pipelines.
+  Open-source data quality gates for batch pipelines.
 </p>
 
 <p align="center">
@@ -17,10 +17,10 @@
   <a href="https://github.com/yzm1/heldtospec"><img alt="Development status" src="https://img.shields.io/badge/status-development-E5A329"></a>
 </p>
 
-HeldToSpec is a local-first Python data validation library and CLI that turns
-reviewable YAML into explainable quality gates for batch pipelines. It provides
-open-source data quality gates for Python pipelines and runs the same rules on
-a laptop, in CI, or from an orchestrator.
+HeldToSpec is a local-first data validation CLI and Python library that turns
+reviewable YAML into explainable quality gates for batch pipelines. Run the
+same definition on a laptop, in CI, or from an orchestrator; embed it through
+the Python API when needed.
 
 It is built for the gap between scattered dataframe assertions and a full data
 observability platform: more structure around the decision, without another
@@ -112,11 +112,11 @@ both are reviewable YAML.
 
 ## Is HeldToSpec a fit?
 
-HeldToSpec is designed for data engineers who own reliable Python batch
-pipelines. It fits when reviewable YAML, single-host execution,
-machine-readable results, and Python extension points match your workflow. It
-is not a transformation engine, catalog, scheduler, distributed compute
-engine, or continuous stream processor.
+HeldToSpec is designed for data engineers who own reliable batch pipelines. It
+fits when reviewable YAML, single-host execution, machine-readable results,
+and Python extension points match your workflow. It is not a transformation
+engine, catalog, scheduler, distributed compute engine, or continuous stream
+processor.
 
 See [Choosing HeldToSpec](docs/CHOOSING_HELDTOSPEC.md) for the tradeoffs, alternative
 operating models, and current limitations. Benchmark claims are scoped by the

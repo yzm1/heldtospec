@@ -3,7 +3,7 @@
 # Markdown-first documentation built with MkDocs and mkdocstrings.
 
 site_name: HeldToSpec
-site_description: Open-source data quality gates for Python pipelines.
+site_description: Open-source data quality gates for batch pipelines.
 site_author: HeldToSpec Contributors
 site_url: https://yzm1.github.io/heldtospec/
 

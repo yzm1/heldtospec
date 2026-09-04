@@ -28,7 +28,7 @@
 
   <text x="92" y="265" fill="#F7F9FC" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="59" font-weight="700" letter-spacing="-1.5">Define what good data looks like.</text>
   <text x="92" y="338" fill="#F7F9FC" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="59" font-weight="700" letter-spacing="-1.5">Hold every run to it.</text>
-  <text x="94" y="403" fill="#B8C2D9" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="27" font-weight="400">Open-source data quality gates for Python pipelines.</text>
+  <text x="94" y="403" fill="#B8C2D9" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="27" font-weight="400">Open-source data quality gates for batch pipelines.</text>
 
   <g font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="15.5" font-weight="700" letter-spacing="1.4" text-anchor="middle">
     <rect x="92" y="484" width="177" height="48" rx="24" fill="#7180FF" fill-opacity="0.15" stroke="#8794FF" stroke-opacity="0.55"/>

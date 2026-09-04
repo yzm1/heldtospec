@@ -25,7 +25,7 @@ PUBLIC_GUIDES = {
     "docs/MAINTENANCE.md",
     "docs/PRIVACY.md",
 }
-CATEGORY_LINE = "Open-source data quality gates for Python pipelines."
+CATEGORY_LINE = "Open-source data quality gates for batch pipelines."
 TAGLINE = "Define what good data looks like. Hold every run to it."
 BRAND_ASSETS = {
     "docs/assets/brand/favicon.svg",

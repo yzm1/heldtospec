@@ -1,6 +1,6 @@
 # Choosing HeldToSpec
 
-HeldToSpec provides **open-source data quality gates for Python pipelines**:
+HeldToSpec provides **open-source data quality gates for batch pipelines**:
 define what good data looks like, then hold every run to it. It is for data
 engineers who want quality rules to be reviewable as configuration, enforceable
 wherever a batch job runs, and understandable by both people and automation.
@@ -75,9 +75,9 @@ join, or output. Measure the exact workload before relying on a memory limit.
 |----------|----------------|----------------------------------|
 | **Direct Polars expressions** | Checks naturally live inside one Polars application and your team wants maximum code-level control. | Reviewable YAML, planning, result envelopes, exit semantics, history, and plugin contracts. |
 | **Code-first dataframe validation** | Schemas and checks should be authored and reviewed as Python code. | A configuration-first workflow with a standalone CLI and no application-code edit for routine policy changes. |
-| **Transformation-tool tests** | Checks belong inside a SQL transformation graph and should share its runtime and lineage. | Validation across non-SQL sources and Python workflows outside that graph. |
+| **Transformation-tool tests** | Checks belong inside a SQL transformation graph and should share its runtime and lineage. | Validation across non-SQL sources and batch workflows outside that graph. |
 | **Hosted data observability** | The primary need is a managed control plane, shared dashboards, incident routing, and estate-wide monitoring. | Local execution and ownership with no required service or data-plane dependency. |
-| **HeldToSpec** | The primary need is a reviewable validation spec enforced inside Python batch workflows. | One local CLI/library path from declared expectations to automation-ready decisions. |
+| **HeldToSpec** | The primary need is a reviewable validation spec enforced inside batch workflows. | One local CLI/library path from declared expectations to automation-ready decisions. |
 
 These are operating-model differences, not a universal ranking. Evaluate them
 against representative data, deployment constraints, required integrations,
