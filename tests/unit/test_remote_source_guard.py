@@ -42,6 +42,9 @@ def server(tmp_path_factory):
     root = tmp_path_factory.mktemp("remote")
     (root / "page.csv").write_text(HTML_PAGE)
     (root / "good.csv").write_text("id,name\n1,ada\n2,grace\n")
+    # Exactly one KiB, so the ceiling can be probed from both sides of its
+    # own boundary and the refusal's units can be read back.
+    (root / "kib.csv").write_text("x" * 1023 + "\n")
     (root / "report.html").write_text(HTML_PAGE)
 
     class Handler(http.server.SimpleHTTPRequestHandler):
@@ -400,3 +403,66 @@ def test_http_is_always_consulted(monkeypatch, server):
 
     with pytest.raises(RemoteSourceError):
         check_remote_source(f"{server}/page.csv", ".csv")
+
+
+def test_a_source_of_exactly_the_limit_is_allowed(server, monkeypatch):
+    """The ceiling is a maximum, not a strict upper bound.
+
+    `HELDTOSPEC_MAX_REMOTE_BYTES=1048576` reads as "up to a mebibyte", and a
+    file of exactly that size is within it. The off-by-one in the other
+    direction is invisible: it refuses only the single size a person is most
+    likely to have chosen deliberately, and the message blames the file.
+    """
+    monkeypatch.setenv("HELDTOSPEC_MAX_REMOTE_BYTES", "1024")
+    check_remote_source(f"{server}/kib.csv", ".csv")
+
+    monkeypatch.setenv("HELDTOSPEC_MAX_REMOTE_BYTES", "1023")
+    with pytest.raises(RemoteSourceError, match="over the"):
+        check_remote_source(f"{server}/kib.csv", ".csv")
+
+
+def test_the_refusal_states_both_sizes_in_units_a_person_can_read(server, monkeypatch):
+    """The message is the whole output of this guard, so its numbers must land.
+
+    A refusal that says "1024.0 B, over the 512.0 B limit" is arithmetic the
+    reader has to do; one that says "1.0 KiB" is an answer. Both halves are
+    formatted by the same function, and it is exercised at both ends here:
+    the file is at the exact step where the unit rolls over, and the limit is
+    one byte below it, where it must not.
+    """
+    monkeypatch.setenv("HELDTOSPEC_MAX_REMOTE_BYTES", "512")
+
+    with pytest.raises(RemoteSourceError) as excinfo:
+        check_remote_source(f"{server}/kib.csv", ".csv")
+
+    message = str(excinfo.value)
+    assert "is 1.0 KiB," in message, message
+    assert "the 512 B limit" in message, message
+
+
+def test_a_reply_arriving_exactly_on_the_deadline_is_a_stall(monkeypatch):
+    """The deadline is the last instant that is late, not the first that is fine.
+
+    `HELDTOSPEC_REMOTE_TIMEOUT` is what fsspec was given, so a failure at
+    exactly that mark is the deadline firing -- the one reading of it that
+    cannot be a coincidence. Treating it as an ordinary error falls through
+    to a read that has no deadline of its own and hangs.
+
+    The clock is supplied rather than waited on: no real elapsed time lands
+    on the boundary, so a test that slept could never reach this branch.
+    """
+    import fsspec
+
+    from heldtospec.ingest import remote_guard
+
+    monkeypatch.setenv("HELDTOSPEC_REMOTE_TIMEOUT", "5")
+
+    def refuse(*args, **kwargs):
+        raise OSError("connection reset")
+
+    ticks = iter([100.0, 105.0])
+    monkeypatch.setattr(fsspec.core, "url_to_fs", refuse)
+    monkeypatch.setattr(remote_guard.time, "monotonic", lambda: next(ticks))
+
+    with pytest.raises(RemoteSourceError, match="did not respond within 5s"):
+        check_remote_source("http://127.0.0.1:1/data.csv", ".csv")
