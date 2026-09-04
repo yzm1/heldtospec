@@ -253,6 +253,7 @@ of what that looks like.
 | `evaluator.py` | 20/31 (64.5%) | **27/29 (93.1%)** | 2, both argued |
 | `cli/runner.py` | 59/77 (76.6%) | **70/77 (90.9%)** | 7: CLI-flag conjunctions and one argued-equivalent numeric guard |
 | `ingest/remote_guard.py` | 23/29 (79.3%) | **29/29 (100%)** | none |
+| `ingest/json_streaming.py` | 22/32 (68.8%) | **30/32 (93.8%)** | 2, both the same batch-flush bound, measured equivalent |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -269,6 +270,17 @@ could have refused a file of exactly the configured size, and a stall deadline
 that could have let a reply landing on the mark fall through to a read with no
 deadline of its own. The other three were in the function that formats the
 sizes the refusal quotes: covered on every line, asserted by nothing.
+
+`json_streaming.py` is the case that pays for the whole method. Six of its ten
+survivors sat inside one function, `stream_json_remote`, which is what a
+cluster means: not ten weak assertions but an entry point no test called. It
+returned an empty frame for every input -- `batch.append(obj)` and
+`item_count += 1` are in the local streaming loader and were absent from the
+remote one -- so a config with a remote JSON source produced a green verdict
+over zero rows, and the dead `item_count` also switched off the guard that
+turns a `cols:` typo into an error. Line coverage would not have found it: the
+lines all ran. A cluster of survivors in one function is worth reading as a
+map before it is read as a score.
 
 ## Deliberately absent
 

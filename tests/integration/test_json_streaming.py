@@ -1,4 +1,25 @@
-"""Tests for ijson streaming JSON loader."""
+"""Tests for ijson streaming JSON loader.
+
+Mutation score for `ingest/json_streaming.py`: 30 of 32, with this file and
+`test_remote_json_streaming_returns_its_rows.py`. Run it with:
+
+    python tools/mutate.py src/heldtospec/ingest/json_streaming.py \
+        tests/integration/test_json_streaming.py \
+        tests/integration/test_remote_json_streaming_returns_its_rows.py
+
+The two survivors are both `len(batch) >= batch_size` becoming `>`, once in
+each loader, and both are equivalent in the answer they return. Flipping it
+lets a batch reach `batch_size + 1` items before it is flushed, which changes
+how the rows are grouped into frames and nothing else: `diagonal_relaxed`
+unions the batch schemas afterwards, so where a boundary falls cannot move a
+value, a column or a dtype. That was measured rather than assumed -- the
+mutant and the original were run over four shapes chosen to be sensitive to
+grouping (a late key first seen after the boundary, conflicting dtypes within
+one batch, records with disjoint keys, and a plain frame) at four batch sizes
+each, and all sixteen pairs agreed exactly. The only real difference is one
+extra record held in memory, so a test able to kill them would have to assert
+on the debug log rather than on the answer.
+"""
 
 import json
 from unittest.mock import patch
