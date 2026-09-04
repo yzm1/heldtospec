@@ -17,9 +17,12 @@
 
   <g transform="translate(92 76) scale(1.5)">
     <rect x="2" y="2" width="60" height="60" rx="15" fill="#202A40" stroke="#34405A"/>
-    <path d="M24 15H16v34h8" fill="none" stroke="#8794FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M40 15h8v34h-8" fill="none" stroke="#8794FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="m23 32 6.5 6.5L42 24" fill="none" stroke="#42D9AA" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="none" stroke="#8794FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M24 14H16v14.5l3 3-3 3V50h8"/>
+      <path d="M40 14h8v6l-3 3 3 3v24h-8"/>
+    </g>
+    <path d="m19.75 31.75 9.75 7.75 15.25-16.25" fill="none" stroke="#202A40" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="m19.75 31.75 9.75 7.75 15.25-16.25" fill="none" stroke="#42D9AA" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <text x="208" y="139" fill="#F7F9FC" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.5">HeldToSpec</text>
 

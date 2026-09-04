@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title description" shape-rendering="geometricPrecision">
+  <title id="title">HeldToSpec favicon</title>
+  <desc id="description">A compact proof check held by specification brackets.</desc>
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="#121826"/>
+  <g fill="none" stroke="#7180FF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24 14H16v15l2.5 2.5L16 34v16h8"/>
+    <path d="M40 14h8v6.5L45.5 23 48 25.5V50h-8"/>
+  </g>
+  <path d="m20 31.75 9.5 7.75 15-16" fill="none" stroke="#121826" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m20 31.75 9.5 7.75 15-16" fill="none" stroke="#35D0A0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

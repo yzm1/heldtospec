@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 900" role="img" aria-labelledby="title description">
+  <title id="title">HeldToSpec identity validation board</title>
+  <desc id="description">Production logo variants on light, dark, monochrome, grayscale, and small-size test fields.</desc>
+  <defs>
+    <g id="mark-light">
+      <rect x="2" y="2" width="60" height="60" rx="15" fill="#121826" stroke="#2B354C"/>
+      <g fill="none" stroke="#7180FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M24 14H16v14.5l3 3-3 3V50h8"/>
+        <path d="M40 14h8v6l-3 3 3 3v24h-8"/>
+      </g>
+      <path d="m19.75 31.75 9.75 7.75 15.25-16.25" fill="none" stroke="#121826" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m19.75 31.75 9.75 7.75 15.25-16.25" fill="none" stroke="#35D0A0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g id="mark-dark">
+      <rect x="2" y="2" width="60" height="60" rx="15" fill="#202A40" stroke="#53617C"/>
+      <g fill="none" stroke="#8794FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M24 14H16v14.5l3 3-3 3V50h8"/>
+        <path d="M40 14h8v6l-3 3 3 3v24h-8"/>
+      </g>
+      <path d="m19.75 31.75 9.75 7.75 15.25-16.25" fill="none" stroke="#202A40" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m19.75 31.75 9.75 7.75 15.25-16.25" fill="none" stroke="#42D9AA" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g id="small-mark">
+      <rect x="3" y="3" width="58" height="58" rx="14" fill="#121826"/>
+      <g fill="none" stroke="#7180FF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M24 14H16v15l2.5 2.5L16 34v16h8"/>
+        <path d="M40 14h8v6.5L45.5 23 48 25.5V50h-8"/>
+      </g>
+      <path d="m20 31.75 9.5 7.75 15-16" fill="none" stroke="#121826" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m20 31.75 9.5 7.75 15-16" fill="none" stroke="#35D0A0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <mask id="preview-proof-gap">
+      <rect width="64" height="64" fill="white"/>
+      <path d="m19.75 31.75 9.75 7.75 15.25-16.25" fill="none" stroke="black" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+    <g id="mono-dark" fill="none" stroke="#121826" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <g mask="url(#preview-proof-gap)">
+        <path d="M24 14H16v14.5l3 3-3 3V50h8"/>
+        <path d="M40 14h8v6l-3 3 3 3v24h-8"/>
+      </g>
+      <path d="m19.75 31.75 9.75 7.75 15.25-16.25"/>
+    </g>
+    <g id="mono-light" fill="none" stroke="#F7F9FC" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <g mask="url(#preview-proof-gap)">
+        <path d="M24 14H16v14.5l3 3-3 3V50h8"/>
+        <path d="M40 14h8v6l-3 3 3 3v24h-8"/>
+      </g>
+      <path d="m19.75 31.75 9.75 7.75 15.25-16.25"/>
+    </g>
+    <filter id="grayscale">
+      <feColorMatrix values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="900" fill="#E9EEF7"/>
+  <text x="48" y="63" fill="#121826" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="34" font-weight="700">HeldToSpec identity validation</text>
+  <text x="48" y="94" fill="#526078" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="17">Responsive family · background contrast · one-color behavior · actual-size checks</text>
+
+  <rect x="48" y="126" width="568" height="318" rx="24" fill="#F7F9FC"/>
+  <text x="76" y="164" fill="#526078" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5">PRIMARY / LIGHT FIELD</text>
+  <use href="#mark-light" transform="translate(236 185) scale(3)"/>
+
+  <rect x="640" y="126" width="592" height="318" rx="24" fill="#121826"/>
+  <text x="668" y="164" fill="#B8C2D9" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5">DARK FIELD</text>
+  <use href="#mark-dark" transform="translate(840 185) scale(3)"/>
+
+  <rect x="48" y="468" width="370" height="218" rx="24" fill="#F7F9FC"/>
+  <text x="76" y="506" fill="#526078" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5">ONE COLOR / DARK</text>
+  <use href="#mono-dark" transform="translate(137 520) scale(3)"/>
+
+  <rect x="442" y="468" width="370" height="218" rx="24" fill="#121826"/>
+  <text x="470" y="506" fill="#B8C2D9" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5">ONE COLOR / LIGHT</text>
+  <use href="#mono-light" transform="translate(531 520) scale(3)"/>
+
+  <rect x="836" y="468" width="396" height="218" rx="24" fill="#DCE2EC"/>
+  <text x="864" y="506" fill="#526078" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5">GRAYSCALE CHECK</text>
+  <use href="#mark-light" transform="translate(938 520) scale(3)" filter="url(#grayscale)"/>
+
+  <rect x="48" y="710" width="1184" height="142" rx="24" fill="#F7F9FC"/>
+  <text x="76" y="748" fill="#526078" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5">ACTUAL SIZE / SMALL OPTICAL MASTER BELOW 32 PX</text>
+  <use href="#mark-light" transform="translate(86 770)"/>
+  <text x="118" y="844" text-anchor="middle" fill="#526078" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13">64</text>
+  <use href="#mark-light" transform="translate(198 774) scale(.75)"/>
+  <text x="222" y="844" text-anchor="middle" fill="#526078" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13">48</text>
+  <use href="#mark-light" transform="translate(290 780) scale(.5)"/>
+  <text x="306" y="844" text-anchor="middle" fill="#526078" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13">32</text>
+  <use href="#small-mark" transform="translate(372 784) scale(.375)"/>
+  <text x="384" y="844" text-anchor="middle" fill="#526078" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13">24</text>
+  <use href="#small-mark" transform="translate(446 788) scale(.25)"/>
+  <text x="454" y="844" text-anchor="middle" fill="#526078" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="13">16</text>
+  <line x1="510" y1="774" x2="510" y2="830" stroke="#D0D8E6"/>
+  <text x="542" y="793" fill="#121826" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="18" font-weight="700">Minimum: 16 px</text>
+  <text x="542" y="822" fill="#526078" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="15">Use the small master at 16–31 px; switch to the primary mark at 32 px.</text>
+</svg>
