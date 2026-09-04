@@ -300,6 +300,9 @@ def stream_json_remote(
                     seen_keys.update(obj)
                     obj = {k: obj.get(k) for k in columns}
 
+                batch.append(obj)
+                item_count += 1
+
                 if len(batch) >= batch_size:
                     frames.append(pl.DataFrame(batch).lazy())
                     batch = []

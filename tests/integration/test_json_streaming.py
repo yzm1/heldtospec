@@ -428,3 +428,46 @@ class TestARequestedColumnThatNeverAppears:
             stream_json_to_lazyframe(path, "item", columns=("id",)).collect().height
             == 0
         )
+
+
+class TestTheBoundariesThemselves:
+    """The two thresholds, tested at the value that decides them.
+
+    Both are `>=`/`>` comparisons that survived mutation: every test above
+    sat far enough from the edge that flipping the operator changed nothing.
+    A threshold is only held by the input that lands exactly on it.
+    """
+
+    def test_a_file_of_exactly_the_threshold_streams(self, tmp_path, monkeypatch):
+        """`STREAMING_THRESHOLD_BYTES` is the size at which streaming starts.
+
+        Read as "stream files this big or bigger", which is what the default
+        of 100MB is chosen to mean. Off by one here would load the exact size
+        somebody configured eagerly -- the one case they picked deliberately.
+        """
+        from heldtospec.ingest import json_streaming
+
+        monkeypatch.setattr(json_streaming, "STREAMING_THRESHOLD_BYTES", 64)
+
+        at = tmp_path / "at.json"
+        at.write_bytes(b"x" * 64)
+        assert should_use_streaming(str(at)) is True
+
+        under = tmp_path / "under.json"
+        under.write_bytes(b"x" * 63)
+        assert should_use_streaming(str(under)) is False
+
+    def test_an_array_at_exactly_max_depth_is_still_found(self, tmp_path):
+        """`max_depth` is how deep the scan reaches, not one short of it.
+
+        The counter is the number of dots in the ijson prefix, so it lags the
+        nesting by one: the array below sits at prefix `a.b.c` reading depth
+        2. That is the value that must still be scanned -- giving up there
+        returns None, and the caller reads None as "not streamable" and falls
+        back to loading the whole file eagerly.
+        """
+        deep = tmp_path / "deep.json"
+        deep.write_text(json.dumps({"a": {"b": {"c": {"d": [{"id": 1}]}}}}))
+
+        assert infer_json_prefix(str(deep), max_depth=2) == "a.b.c.d.item"
+        assert infer_json_prefix(str(deep), max_depth=1) is None
