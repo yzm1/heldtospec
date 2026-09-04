@@ -17,6 +17,7 @@ asserted here rather than left to the reader.
 from __future__ import annotations
 
 import logging
+import re
 import sys
 from unittest.mock import patch
 
@@ -87,6 +88,24 @@ class TestWithPsutil:
 
         assert "Low memory" in caplog.text
 
+    def test_the_refusal_states_both_figures_in_units_a_person_can_read(self, caplog):
+        """The warning is the only thing a person sees, so its units must land.
+
+        Both figures are megabytes converted to bytes for `format_bytes`. Drop
+        the conversion and the message reports a machine with "7.6 KB
+        available" -- a number that reads as a catastrophe and is really just
+        the wrong unit. A request for exactly 1 TB is used because it renders
+        as a round literal this test can name without restating the
+        arithmetic.
+        """
+        one_tb_in_mb = 1024 * 1024
+
+        with caplog.at_level(logging.WARNING, logger="heldtospec.memory.utils"):
+            assert check_memory_available(one_tb_in_mb, buffer_mb=0) is False
+
+        assert "1.0 TB needed" in caplog.text, caplog.text
+        assert re.search(r"[\d.]+ [GM]B available", caplog.text), caplog.text
+
     def test_a_request_the_machine_can_meet_is_allowed(self):
         assert check_memory_available(required_mb=1, buffer_mb=0) is True
 
@@ -109,6 +128,29 @@ class TestWithPsutil:
         assert set(info) == {"total_mb", "available_mb", "used_mb", "percent"}
         assert info["total_mb"] >= info["available_mb"] > 0
         assert 0 <= info["percent"] <= 100
+
+    def test_the_figures_are_megabytes_and_not_some_other_unit(self):
+        """Every key ends in `_mb`, so the conversion is the contract.
+
+        Relative checks -- total >= available, percent in range -- hold just
+        as well if all four are bytes, so they cannot see a wrong divisor.
+        `total` is the one figure that does not move between two calls, so it
+        is compared against psutil directly; the others are pinned by scale,
+        which is enough to separate megabytes from bytes by six orders of
+        magnitude.
+        """
+        import psutil
+
+        info = get_system_memory_info()
+        assert info is not None
+
+        vm = psutil.virtual_memory()
+        assert info["total_mb"] == pytest.approx(vm.total / (1024 * 1024))
+
+        # No machine running this has under 128 MB or over 100 TB of RAM, and
+        # the same figure in bytes or gigabytes falls outside that window.
+        assert 128 < info["total_mb"] < 10**8
+        assert 0 < info["used_mb"] < info["total_mb"]
 
 
 class TestFormatBytes:
