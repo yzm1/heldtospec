@@ -97,6 +97,16 @@ CASES = [
         "AWS_ACCESS_KEY_ID",
     ),
     ("s3 module absent", S3, "No module named 's3fs'", "heldtospec[s3]"),
+    # "missing" and "credential" is a conjunction, and this row is the reason:
+    # a dependency failure that says "missing" but nothing about credentials
+    # must reach the dependency hint, not be claimed by the credentials branch
+    # above it.
+    (
+        "s3 missing dependency is not a credentials problem",
+        S3,
+        "s3fs is missing; import failed",
+        "heldtospec[s3]",
+    ),
     ("s3 import error", S3, "cannot import name 'S3FileSystem'", "heldtospec[s3]"),
     ("s3 not found", S3, "s3fs not found", "heldtospec[s3]"),
     (
