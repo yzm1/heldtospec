@@ -17,6 +17,7 @@ the wording has to be revisited rather than quietly going stale.
 """
 
 import pathlib
+import re
 
 import tomllib
 
@@ -50,9 +51,21 @@ def test_no_extra_installs_an_extension_package():
 
 
 def test_getting_started_says_a_checkout_is_needed():
+    """The claim has to be there; its exact wording does not.
+
+    This asserted the literal `"not published to PyPI"` and broke when the
+    sentence became "not *yet* published to PyPI" -- a copy edit that made the
+    page more accurate, not less. A prose test that pins a phrase word for word
+    fails on the edits it should welcome and teaches the next person to write
+    around it, so it matches the statement instead.
+    """
     text = GETTING_STARTED.read_text()
 
-    assert "not published to PyPI" in text
+    assert re.search(r"not (yet )?published to PyPI", text), (
+        "GETTING_STARTED must say the extension packages are not on PyPI; a "
+        "reader who tries `pip install heldtospec-ml` gets a name that does "
+        "not exist and no hint of why."
+    )
     assert "source checkout" in text
 
 

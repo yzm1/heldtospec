@@ -33,6 +33,10 @@ EXTERNAL = {
     "github.com/gunnarmorling/1brc",
     "github.com/ifnesi/1brc",
     "github.com/pdm-project/pdm",
+    # `.vale.ini` downloads the Google style package from its release assets;
+    # `test_quality_workflows.py` asserts that exact line, so the link is
+    # required to be here, not merely tolerated.
+    "github.com/vale-cli/Google",
     "github.com/yzm1/boundver",
 }
 
