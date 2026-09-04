@@ -14,7 +14,6 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from ..errors import ExitCode
 from ..ingest.loaders import list_supported_extensions
 from ..ingest.loaders import load_plugins as load_loader_plugins
 from ..metric_loader import discover_and_load_all_metrics
@@ -348,10 +347,8 @@ def register_plugins_commands(subparsers: argparse._SubParsersAction) -> None:
     parser.set_defaults(func=default_handler)
 
 
-def handle_plugins_command(args: argparse.Namespace) -> ExitCode:
-    if hasattr(args, "func"):
-        ret = args.func(args)
-        return ExitCode.SUCCESS if ret == 0 else ExitCode.CONFIG_ERROR
-    # Fallback to default behavior if no func (e.g. no subcommand)
-    ret = list_plugins(verbose=False)
-    return ExitCode.SUCCESS if ret == 0 else ExitCode.CONFIG_ERROR
+# `handle_plugins_command` lived here. Nothing called it -- the subcommands are
+# wired through `set_defaults(func=...)` above, and `cli/main.py` dispatches an
+# explicit dict this name was never in. Its fallbacks restated what
+# `default_handler` already does, and it mapped any nonzero return to
+# CONFIG_ERROR, which the live path does not. Removed rather than repaired.

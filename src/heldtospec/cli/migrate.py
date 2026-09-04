@@ -17,7 +17,7 @@ from ..migrate.gx.generator import generate_config as generate_gx_config
 from ..migrate.gx.parser import GXParser
 
 if TYPE_CHECKING:
-    from argparse import Namespace
+    pass
 
 
 def migrate_config(
@@ -314,15 +314,9 @@ def register_migrate_commands(subparsers: argparse._SubParsersAction) -> None:
     )
 
 
-from ..errors import ExitCode
-
-
-def handle_migrate_command(args: Namespace) -> ExitCode:
-    """Entry point for the migrate command."""
-    ret = migrate_config(
-        args.config,
-        output_path=args.output,
-        dry_run=args.dry_run,
-        backup=args.backup,
-    )
-    return ExitCode.SUCCESS if ret == 0 else ExitCode.CONFIG_ERROR
+# `handle_migrate_command` lived here. Nothing called it: both subcommands are
+# wired through `set_defaults(func=...)` above, and `cli/main.py` dispatches an
+# explicit dict this name was never in. It had also drifted -- it ran
+# `migrate_config` unconditionally, so `migrate gx` would have run the config
+# migrator over a Great Expectations suite -- and it mapped any nonzero return
+# to CONFIG_ERROR, which the live path does not. Removed rather than repaired.

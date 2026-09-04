@@ -2,7 +2,7 @@
 
 from enum import Enum
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import polars as pl
 from tabulate import tabulate
@@ -152,30 +152,9 @@ def _write_markdown(results: pl.DataFrame, output_path: str | Path | None) -> No
 # dead duplicate of a live function found in this audit, after cli/formatting.py
 # and validator.py's capability check. Removed rather than repaired: keeping
 # two implementations of one thing is how they drift.
-
-
-def stream_results_to_parquet(
-    results: Iterator[dict[str, Any]], output_path: str | Path
-) -> None:
-    """
-    Stream metric results to a Parquet file.
-
-    Accumulates results and writes them to a Parquet file.
-    """
-    # Collect all results
-    data = list(results)
-    if not data:
-        return
-
-    # Convert to DataFrame
-    try:
-        df = pl.DataFrame(data)
-    except Exception:
-        # Fallback: convert values to string if mixed types cause issues
-        for row in data:
-            row["value"] = str(row.get("value"))
-        df = pl.DataFrame(data)
-
-    # Ensure output directory exists
-    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-    df.lazy().sink_parquet(output_path)
+#
+# `stream_results_to_parquet` followed it, for the same reason. Parquet output
+# is live and reached two other ways -- the registered `parquet` output plugin
+# in `output/plugins.py`, and `runner.py`'s `--stream-output` -- and this
+# fourth copy was called by nothing. It also did not stream despite its name:
+# it materialised every result into a list before writing.
