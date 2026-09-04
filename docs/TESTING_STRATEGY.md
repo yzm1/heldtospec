@@ -252,6 +252,7 @@ of what that looks like.
 | `validation/thresholds.py` | 42/51 (82.4%) | **50/51 (98.0%)** | 1, a log-only default string |
 | `evaluator.py` | 20/31 (64.5%) | **27/29 (93.1%)** | 2, both argued |
 | `cli/runner.py` | 59/77 (76.6%) | **70/77 (90.9%)** | 7: CLI-flag conjunctions and one argued-equivalent numeric guard |
+| `ingest/remote_guard.py` | 23/29 (79.3%) | **29/29 (100%)** | none |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -260,6 +261,14 @@ literals and parameter markers, which are text and calling conventions rather
 than logic; and `cli/runner.py` first read 63.6% because the slowest file in its
 selection was dropped for runtime -- and that file was the one covering the
 verdict clause.
+
+`remote_guard.py` is the one module that reached 100%, and its shape is worth
+naming: all six survivors were comparison operators, in a module whose entire
+job is comparing. Two were the boundaries themselves -- a byte ceiling that
+could have refused a file of exactly the configured size, and a stall deadline
+that could have let a reply landing on the mark fall through to a read with no
+deadline of its own. The other three were in the function that formats the
+sizes the refusal quotes: covered on every line, asserted by nothing.
 
 ## Deliberately absent
 
