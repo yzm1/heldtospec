@@ -183,11 +183,26 @@ def analyze_protocol_error(uri: str, error: Exception) -> str | None:
                 "S3 Access Denied. Check AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY "
                 "or ~/.aws/credentials. Verify IAM permissions."
             )
-        if "no such bucket" in msg or "404" in msg:
+        # botocore renders the error *code* into the message, so the words
+        # arrive unspaced: "An error occurred (NoSuchBucket) when calling the
+        # ListObjectsV2 operation: The specified bucket does not exist". None
+        # of "no such bucket", "404" or "not found" appears in that string, so
+        # the commonest S3 misconfiguration reached no branch at all and the
+        # user got the raw error with no hint. Matched by code as well as by
+        # prose.
+        if any(p in msg for p in ("no such bucket", "nosuchbucket", "nosuchkey")):
             return "S3 Bucket or Key not found. Check the URI and AWS_DEFAULT_REGION."
-        if "missing" in msg and "credential" in msg:
+        if "404" in msg:
+            return "S3 Bucket or Key not found. Check the URI and AWS_DEFAULT_REGION."
+        # `InvalidAccessKeyId` and `SignatureDoesNotMatch` are credential
+        # failures that say neither "missing" nor "credential"; both used to
+        # fall through to no hint.
+        if ("missing" in msg and "credential" in msg) or any(
+            p in msg for p in ("invalidaccesskeyid", "signaturedoesnotmatch")
+        ):
             return (
-                "Missing AWS Credentials. Set AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY."
+                "Missing or invalid AWS credentials. Check "
+                "AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY."
             )
         if "module" in msg or "import" in msg or "not found" in msg:
             return "Missing S3 dependencies. Run: pip install heldtospec[s3]"
