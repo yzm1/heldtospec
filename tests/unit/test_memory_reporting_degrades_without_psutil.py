@@ -109,6 +109,31 @@ class TestWithPsutil:
     def test_a_request_the_machine_can_meet_is_allowed(self):
         assert check_memory_available(required_mb=1, buffer_mb=0) is True
 
+    def test_exactly_enough_memory_is_enough(self, monkeypatch):
+        """ "Sufficient" includes the exact figure, and only a fixed reading
+        can say so.
+
+        The real number moves between the call that reads it and the call that
+        tests it, so the boundary is unreachable against a live machine -- and
+        it is the one value where `<` and `<=` disagree. A request that fits
+        exactly must be allowed; refusing it would deny the last megabyte on
+        a machine that has it.
+        """
+        import psutil
+
+        class Reading:
+            total = 8 * 1024**3
+            available = 2 * 1024**3  # exactly 2048 MB
+            used = 6 * 1024**3
+            percent = 75.0
+
+        monkeypatch.setattr(psutil, "virtual_memory", lambda: Reading())
+
+        assert check_memory_available(2048.0, buffer_mb=0) is True
+        assert check_memory_available(2048.5, buffer_mb=0) is False
+        assert check_memory_available(1048.0, buffer_mb=1000) is True
+        assert check_memory_available(1048.0, buffer_mb=1001) is False
+
     def test_the_buffer_is_counted_against_what_is_available(self):
         """`buffer_mb` is headroom, not decoration.
 
