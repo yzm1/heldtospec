@@ -349,6 +349,7 @@ of what that looks like.
 | `anomaly/baseline.py` | 16/18 (88.9%) | **18/18 (100%)** | none |
 | `anomaly/models.py` | 3/5 (60.0%) | **4/5 (80.0%)** | 1, equivalent: reached only where the value is already infinite |
 | `metrics/stats.py` | 72/98 (73.5%) | **96/101 (95.0%)** | 5, all argued equivalent in the test file |
+| `metrics/temporal.py` | 61/72 (84.7%) | **70/72 (97.2%)** | 2, one `elif` whose body is `pass` |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -673,6 +674,39 @@ Five survivors are argued equivalent in the test file rather than forced: two
 quantiles that polars returns null together or not at all, two entropy
 comparisons against values that cannot reach them, and a conjunction whose
 operands are already known equal by a guard fourteen lines above it.
+
+`metrics/temporal.py` was measured immediately after, to see whether the
+prediction held twice. It did, and more cleanly: every survivor was one of the
+four settings that describe a span of time -- which hours count as business
+hours, which days do, how long a gap has to be, how old data may get.
+
+The instructive part is a test that was already there. `TestSubSecondFrequenciesParse`
+checks five frequency strings against a single five-hour gap, so `5ms`,
+`250ns`, `30s` and `1w` all report one gap and all pass, whatever they were
+parsed as. It was written to fix a real bug -- three unreachable branches --
+and it fixed it. It simply cannot see `5ms` being read as five nanoseconds,
+because one gap, five hours wide, is longer than every window it is compared
+against. **A test written for a bug is aimed at that bug**, and the assertion
+that proved the branch is now reachable is not the assertion that proves it is
+right.
+
+Pinning a unit needs both directions, and this is the general form of the
+lesson. One assertion per unit leaves a misreading in one direction invisible:
+one unit apart inside a two-unit window must find no gap, and three units
+apart inside a one-unit window must find one. The first catches a unit read
+too small, the second a unit read too large. Either alone passes for half the
+possible errors.
+
+The two survivors worth naming for their consequences are both ordinary
+comparisons. `weekday <= 5` narrowed by one drops **Friday** -- a fifth of
+every working week reported as out-of-hours, silently. `hour < end_hour`
+widened makes 17:00 business hours in a 9-to-5 window. Neither raises, neither
+looks wrong in a diff, and both change a compliance number.
+
+Two mutants are left alive and argued: the `elif weekdays_only and col_type ==
+pl.Time` branch has `pass` for a body, so no mutation of its condition can
+change anything. It is a comment written as code. The behaviour it documents
+is tested directly instead.
 
 
 ## Open decisions this work surfaced
