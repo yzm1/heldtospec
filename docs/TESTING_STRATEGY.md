@@ -341,6 +341,8 @@ of what that looks like.
 | `timeout/context.py` | 18/19 (94.7%) | **19/19 (100%)** | none |
 | `cancellation/token.py` | 8/8 (100%) | **8/8 (100%)** | none, already held |
 | `ratelimit/bucket.py` | 18/24 (75.0%) | **24/24 (100%)** | none |
+| `dag.py` | 22/24 (91.7%) | **24/24 (100%)** | none |
+| `resilience.py` | 14/16 (87.5%) | **16/16 (100%)** | none |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -503,6 +505,21 @@ covering by accident and badly. The answer was not to restore the clock but to
 *supply* one: patching `time.monotonic` and letting `asyncio.sleep` advance it
 makes the arithmetic exactly assertable, deterministically. Deleting a flaky
 assertion is not the same as replacing what it was holding.
+
+`dag.py` and `resilience.py` were both already strong -- 22 of 24 and 14 of 16
+-- and their survivors were the two shapes that recur throughout this table: a
+two-clause validation that only fires when *both* clauses hold (`not alias or
+not column`, so `.cust_id` and `orders.` pass as join keys), and a boundary
+that reads as a promise (`max_failure_percentage: 0.5` says up to half may
+fail, so exactly half is inside the budget).
+
+One survivor there was worth the misreading it caused. `total_count > 0`
+looked like part of the percentage comparison and is actually the guard on its
+division: `record_result` can be called before any total is known, and
+weakening the guard turns the first failure under a percentage policy into a
+ZeroDivisionError. A test written for the wrong line passes and leaves the
+mutant alive, which is the signal that the test is not pointed where its
+author thought.
 
 ## Open decisions this work surfaced
 
