@@ -360,6 +360,7 @@ of what that looks like.
 | `validation/builtin_validators.py` | 47/55 (85.5%) | **55/55 (100%)** | none |
 | `validation/validators.py` | 26/28 (92.9%) | **28/28 (100%)** | none |
 | `metrics/validity/*` (7 modules) | 114/120 (95.0%) | **119/120 (99.2%)** | 1, a guard that states its condition twice |
+| `metrics/cross_table/*` (3 modules) | 105/126 (83.3%) | **120/126 (95.2%)** | 6, all argued equivalent in the test file |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
