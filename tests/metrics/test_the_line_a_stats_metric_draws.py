@@ -57,6 +57,8 @@ two differ -- so at that point they are known equal and `and` and `or` agree.
 
 from __future__ import annotations
 
+import math
+
 import polars as pl
 import pytest
 
@@ -404,19 +406,28 @@ class TestAColumnThatCannotSupportTheStatistic:
         assert isinstance(result.value, float)
 
 
-class TestANaNInTheColumn:
+class TestAValueThatIsNotAFiniteNumber:
     """A single NaN made the Z-score method report no outliers at all.
 
-    Polars propagates NaN through `mean` and `std`, and every comparison
-    against a NaN limit is False. So the filter matched nothing and the metric
-    returned `0` -- not a NaN, not an error, a clean-looking zero on the
-    dirtiest data. A `outlier_count: {max: 5}` rule passed for exactly the
-    columns it exists to catch.
+    Every comparison against a NaN limit is False, and nothing exceeds an
+    infinite one. So the filter matched nothing and the metric returned `0` --
+    not a NaN, not an error, a clean-looking zero on the dirtiest data. An
+    `outlier_count: {max: 5}` rule passed for exactly the columns it exists to
+    catch. The guard above it stops at `std == 0`, which neither NaN nor
+    infinity is.
 
-    The guard above it stops at `std == 0`, which NaN is not, so nothing
-    caught it. `column_skewness` and `column_kurtosis` in this same module
-    already refuse to report a NaN, with comments explaining why; this is the
-    third instance of the same failure and it now answers the way they do.
+    Three different columns get there. A NaN makes both statistics NaN; an
+    infinity makes the mean infinite and the deviation NaN; and two values at
+    opposite ends of the float range leave the mean *finite* and only the
+    deviation infinite. That last one is why the check reads `isfinite` on
+    both statistics joined by `or`: it is the only one of the three where one
+    half of the condition is false, so it is the only column that
+    distinguishes the `or` from an `and`. It is also the only one an `isnan`
+    check would have missed entirely.
+
+    `column_skewness` and `column_kurtosis` in this same module already refuse
+    to report a NaN, with comments explaining why. This is the third instance
+    of that failure and it now answers the way they do.
     """
 
     #: Two values a Z-score of 2.0 must flag against thirty flat ones.
@@ -430,18 +441,49 @@ class TestANaNInTheColumn:
 
         assert result.value == 2
 
-    def test_one_nan_no_longer_hides_them(self):
-        result = outlier_count(
-            _frame([*self.WITH_OUTLIERS, float("nan")]),
-            method="zscore",
-            threshold=2.0,
-        )
+    @pytest.mark.parametrize(
+        ("label", "values"),
+        [
+            ("a NaN", [*WITH_OUTLIERS, float("nan")]),
+            ("an infinity", [*WITH_OUTLIERS, float("inf")]),
+            ("both ends of the float range", [1e308, -1e308, 1.0]),
+        ],
+        ids=["nan", "infinity", "float extremes"],
+    )
+    def test_it_no_longer_reports_a_confident_zero(self, label, values):
+        result = outlier_count(_frame(values), method="zscore", threshold=2.0)
 
         assert result.value != 0, (
-            "a NaN made every comparison False and the count came back zero"
+            f"{label} in the column made every comparison False and the count "
+            f"came back zero"
         )
         assert result.value is None
-        assert "contains NaN" in result.error
+        assert "non-finite" in result.error
+
+    @staticmethod
+    def _finiteness(values: list[float]) -> tuple[bool, bool]:
+        row = (
+            pl.LazyFrame({"v": values})
+            .select([pl.col("v").mean().alias("m"), pl.col("v").std().alias("s")])
+            .collect()
+        )
+        return math.isfinite(row.item(0, "m")), math.isfinite(row.item(0, "s"))
+
+    def test_one_of_the_three_leaves_the_mean_perfectly_finite(self):
+        """Non-vacuity, and the reason the guard is an `or`.
+
+        A NaN and an infinity both take the mean down with them, so a check on
+        the deviation alone would catch those two and a check on the mean
+        alone would as well. The float-extremes column is the one that
+        separates them: its mean is an ordinary number and only its deviation
+        overflows, so it is the single input where the two halves of the
+        condition disagree.
+        """
+        assert self._finiteness([1e308, -1e308, 1.0]) == (True, False)
+
+    def test_and_the_other_two_take_both_statistics_with_them(self):
+        assert self._finiteness([*self.WITH_OUTLIERS, float("nan")]) == (False, False)
+        assert self._finiteness([*self.WITH_OUTLIERS, float("inf")]) == (False, False)
 
     def test_the_message_says_what_to_do_about_it(self):
         result = outlier_count(_frame([1.0, 2.0, float("nan")]), method="zscore")

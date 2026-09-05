@@ -191,14 +191,22 @@ def outlier_count(
             if mean is None or std is None or std == 0:
                 return MetricResult(value=0)
 
-            if math.isnan(mean) or math.isnan(std):
-                # Polars propagates NaN through `mean` and `std`, and every
-                # comparison against a NaN limit is False -- so a single NaN
-                # anywhere in the column made this return 0. Not a NaN value,
-                # not an error: a clean-looking zero, on the dirtiest data.
+            if not math.isfinite(mean) or not math.isfinite(std):
+                # Every comparison against a NaN limit is False, and none
+                # exceeds an infinite one -- so a column carrying either made
+                # this return 0. Not a NaN value, not an error: a clean-looking
+                # zero, on the dirtiest data.
                 #
                 #   [10.0] * 30 + [1000.0, 2000.0]            -> 2 outliers
                 #   the same column with one NaN appended     -> 0 outliers
+                #
+                # Three ways in. A NaN makes both statistics NaN; an infinity
+                # makes the mean infinite and the deviation NaN; and two values
+                # at opposite ends of the float range leave the mean *finite*
+                # and only the deviation infinite. That last one is why this
+                # reads `isfinite` on both, joined by `or`: it is the only
+                # column of the three where one half of the condition is false,
+                # and the only one an `isnan` check would miss entirely.
                 #
                 # This is the same family as `column_skewness` and
                 # `column_kurtosis` further down, which already refuse to
@@ -208,10 +216,11 @@ def outlier_count(
                 return MetricResult(
                     value=None,
                     error=(
-                        f"Column {col_name} contains NaN, so its mean and "
-                        f"standard deviation are NaN and no value can be "
-                        f"compared against them. Filter or fill NaN before "
-                        f"counting Z-score outliers, or use method='iqr'."
+                        f"Column {col_name} has a non-finite mean or standard "
+                        f"deviation ({mean}, {std}), so no value can be "
+                        f"compared against them. Filter or fill NaN and "
+                        f"infinite values before counting Z-score outliers, "
+                        f"or use method='iqr'."
                     ),
                 )
 
