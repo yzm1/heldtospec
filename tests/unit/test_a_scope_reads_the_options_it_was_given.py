@@ -125,9 +125,17 @@ class TestAHalfEmptyColumnRangeIsRefused:
 
     @pytest.mark.parametrize("value", [",value2", "value1,", ","])
     def test_a_range_missing_one_end_is_refused(self, value):
+        """Matched on the specific complaint, not merely on ConfigError.
+
+        A range naming an empty column also fails further down, where the
+        lookup cannot find `''` -- and that error mentions `column_range` too.
+        Matching the type, or the words "column_range", passes under the
+        mutation just as well as under the fix; only the sentence this guard
+        writes distinguishes them.
+        """
         scope = get_scope("column_range")
 
-        with pytest.raises(ConfigError, match="column_range"):
+        with pytest.raises(ConfigError, match="Start/end column names empty"):
             scope._get_column_range_slice(FRAME, value, "t")
 
     def test_a_complete_range_is_accepted(self):
