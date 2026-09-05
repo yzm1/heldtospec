@@ -333,6 +333,7 @@ of what that looks like.
 | `memory/utils.py` | 12/21 (57.1%) | **21/21 (100%)** | none |
 | `ingest/utils.py` | 28/38 (73.7%) | **37/38 (97.4%)** | 1, a defensive check, measured equivalent |
 | `pipeline_executor.py` | 52/85 (61.2%) | **63/85 (74.1%)** | 22, in progress |
+| `validator.py` | 45/53 (84.9%) | **52/53 (98.1%)** | 1, measured equivalent over all 86 metrics |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -395,6 +396,17 @@ swaps away from silently reporting the wrong kind of problem, and neither
 changes anything a test looking only at "did it fail" would see. This module
 is not finished: 22 survivors remain, in the task-result region and the
 argument-checking helpers.
+
+`validator.py` is the counter-example, and worth recording as one: it started
+at 84.9% with no cluster, the highest baseline measured here. A well-held
+module looks like that -- survivors scattered one to a check rather than
+gathered in a function nobody called. Its eight were each a check that ran and
+could not fail, the sharpest being `if not issues:` becoming `if issues:`,
+which inverts *which* configs reach the planner: a clean config is never
+plan-checked and a broken one is planned anyway. The configs that phase would
+skip are exactly the ones that otherwise pass.
+
+With this, every module in "Deciding a verdict" above has been measured.
 
 ## Open decisions this work surfaced
 
