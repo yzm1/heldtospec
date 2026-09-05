@@ -90,3 +90,75 @@ def test_the_notice_names_sources_when_there_is_no_run_flag():
 
 def test_the_notice_is_absent_for_a_full_run():
     assert sampling_notice(_result(None)) is None
+
+
+class TestWhichKindOfSamplingIsReported:
+    """A run-level sample and a source-level one are different claims.
+
+    `sampling_notice` prefers the run-level description when both are present,
+    and `sampling.get("run") or {}` is what makes that preference. Turning the
+    `or` into an `and` discards a run flag that *is* set and falls through to
+    the sources branch, so a run that read 50 rows of everything is announced
+    as "Sampled sources: orders" -- naming which tables were sampled and not
+    that the whole run was.
+
+    The existing tests cover a run-level notice and a sources-level one
+    separately, and both still pass under that mutation: the first because it
+    has no sources to fall through to, the second because it has no run flag
+    to lose. Only a result carrying **both** tells them apart, which is also
+    the shape a real sampled run produces.
+    """
+
+    @staticmethod
+    def _notice(sampling: dict) -> str | None:
+        from types import SimpleNamespace
+
+        from heldtospec.output.processing import sampling_notice
+
+        return sampling_notice(SimpleNamespace(metadata={"sampling": sampling}))
+
+    def test_a_run_flag_wins_over_the_source_list(self):
+        notice = self._notice(
+            {
+                "run": {"strategy": "random", "size": 50},
+                "sources": {"orders": {}, "customers": {}},
+            }
+        )
+
+        assert notice is not None
+        assert notice.startswith("Sampled run:")
+        assert "orders" not in notice
+
+    def test_the_run_notice_carries_the_strategy_and_the_size(self):
+        """The two facts a reader needs to judge how much to trust the run."""
+        notice = self._notice({"run": {"strategy": "head", "size": 1000}})
+
+        assert "head" in notice
+        assert "1000" in notice
+
+    def test_without_a_run_flag_the_sources_are_named(self):
+        notice = self._notice({"sources": {"orders": {}, "customers": {}}})
+
+        assert notice.startswith("Sampled sources:")
+        assert "customers, orders" in notice, "named, and in a stable order"
+
+    def test_the_two_notices_are_distinguishable(self):
+        """Stated as a pair, because the failure is one becoming the other."""
+        run = self._notice({"run": {"strategy": "head", "size": 10}})
+        sources = self._notice({"sources": {"orders": {}}})
+
+        assert run != sources
+        assert run.startswith("Sampled run:")
+        assert sources.startswith("Sampled sources:")
+
+    def test_both_say_the_data_was_not_read_whole(self):
+        """The part that must survive whichever branch runs: the sentence
+        exists to stop a green run being read as a full one."""
+        for sampling in (
+            {"run": {"strategy": "head", "size": 10}},
+            {"sources": {"orders": {}}},
+        ):
+            assert "did not read the whole dataset" in self._notice(sampling)
+
+    def test_an_empty_sampling_block_is_not_a_sampled_run(self):
+        assert self._notice({}) is None
