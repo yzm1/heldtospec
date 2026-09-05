@@ -293,11 +293,28 @@ technique for it.
       defect, which is the argument for the technique: a list that mirrors a
       derivable set is not a stylistic problem, it is where the untested cases
       accumulate.
-- [ ] **6. State machines for the other stateful surfaces.** The history DB
-      (`--store-results`, `--compare-to-baseline`) and the schema cache. Same
-      argument as item 1, applied where corruption handling already exists --
-      `BaselineStore` preserves a damaged file as `.json.corrupt`, which is
-      recovery behaviour with no test driving it.
+- [x] **6. State machines for the other stateful surfaces.**
+      - The history DB behind `--compare-to-baseline` now has a model:
+        `tests/property/test_the_history_store_matches_a_model.py`. Its
+        contract is four rules that interact -- most recent first, a limit,
+        sampled runs excluded, and `column_name=None` meaning *no column*
+        rather than *any column* -- and two example tests covered one
+        interleaving each. The model is written from the contract rather than
+        from the query, so if the two disagree it sides with the contract.
+      - The schema cache turned out to be the one already covered: staleness,
+        concurrent saves, leftover temp files and a corrupt entry each have a
+        test, plus a cross-format sweep. Nothing to add, which is worth
+        recording so the next reader does not re-derive it.
+      - `BaselineStore`'s corruption recovery had no test at all -- nothing in
+        the suite mentioned `.json.corrupt`. Both branches are now driven,
+        including the one that refuses to overwrite a file it could not back
+        up, which runs when the filesystem is already misbehaving and destroys
+        data if it is wrong.
+        `tests/unit/test_a_damaged_baseline_file_is_preserved.py`
+
+Every numbered item is now done. What follows the checklist is the exit
+criterion, which is a measurement rather than a list, and the two open
+decisions recorded above.
 
 **Exit criterion.** Checkboxes are not a finish line. The measurable one is a
 mutation score on the modules that decide a verdict, with every survivor killed
