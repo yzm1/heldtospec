@@ -23,7 +23,13 @@ def _run(config: Path, *options: str) -> list[dict]:
         check=False,
         capture_output=True,
         text=True,
-        timeout=30,
+        # 300s matches the convention used by 71 other subprocess calls
+        # here. It is a hang guard, not an oracle: the assertion is that
+        # parallel and sequential agree, and the clock says nothing about
+        # that. 30s was a 2.3x margin over a 13s run, which `-n auto`
+        # spends -- this test failed a full-suite run on TimeoutExpired
+        # and passed alone. A real hang is unbounded and still trips 300.
+        timeout=300,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
     return json.loads(completed.stdout)

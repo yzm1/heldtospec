@@ -93,13 +93,16 @@ validate:
     return config_path
 
 
-def run_heldtospec_cli(*args, input_text=None, timeout=30, cwd=None, env=None):
+def run_heldtospec_cli(*args, input_text=None, timeout=300, cwd=None, env=None):
     """Run heldtospec CLI and return result.
 
     Args:
         *args: CLI arguments
         input_text: Optional stdin input
-        timeout: Timeout in seconds
+        timeout: Seconds before the subprocess is killed. A hang guard
+            rather than an assertion, so it is generous: under
+            `-n auto` a CLI invocation competes with fifteen others,
+            and a margin that looks ample when run alone is not.
         cwd: Working directory for subprocess
         env: Additional environment variables
 
