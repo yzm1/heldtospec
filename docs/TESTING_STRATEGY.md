@@ -362,6 +362,7 @@ of what that looks like.
 | `metrics/validity/*` (7 modules) | 114/120 (95.0%) | **119/120 (99.2%)** | 1, a guard that states its condition twice |
 | `metrics/cross_table/*` (3 modules) | 105/126 (83.3%) | **120/126 (95.2%)** | 6, all argued equivalent in the test file |
 | `metrics/network/source_validation.py` | 33/45 (73.3%) | **42/45 (93.3%)** | 3, redundant since the SSRF fix, monitored by an invariant |
+| `evaluation_strategies.py` | 19/22 (86.4%) | **22/22 (100%)** | none |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -815,6 +816,42 @@ no single-sided test can see one. Where a codebase has two paths to the same
 answer, making them check each other is cheaper than deciding which is
 canonical -- and it catches the failure that actually happens, which is one of
 them being edited alone.
+
+Two findings since then are the same shape as each other and worth stating as
+one rule.
+
+`metrics/network/source_validation.py` holds the only code in heldtospec that
+opens a connection, using addresses taken from the file being validated. Its
+SSRF guard had a *strong* test -- a real local HTTP server, asserting that no
+request was made -- and that test reaches exactly one of the guard's six
+clauses. The docstring names three kinds and the code lists six. Testing each
+clause separately found a real gap: `100.64.0.0/10`, RFC 6598 shared address
+space, which `ipaddress` calls neither private nor reserved and which cloud
+providers use for internal service endpoints.
+
+`evaluation_strategies.py`'s three survivors were the arithmetic behind
+`duration_ms` for a batched metric. `test_a_task_result_reports_real_units`
+already covers exactly this class of defect -- its docstring is about
+arithmetic operators surviving because "nothing looked at the numbers" -- for
+`duration_seconds` and `memory_delta_mb` in `pipeline_executor.py`. A
+different module, a different unit under a similar name, untouched.
+
+**Reaching one copy of a contract does not reach its siblings**, and the
+sibling is where the same defect goes on living. This has now happened four
+times: `BaselineStore`'s third reader, `integrity.py`'s three divisions (twice
+over), the units pair, and the SSRF guard's five untested clauses. In every
+case the first fix was correct and the search for other instances of it was
+the step that did not happen.
+
+The batched-duration case also produced a technique worth naming. **A real
+clock cannot discriminate there**: the batch finishes in under a millisecond,
+so the correct share and a share divided by a thousand are both zero to any
+tolerance a test would use. The clock is supplied instead, and the claim that
+a real one would not do is asserted, so that replacing the fixture with "just
+measure it" fails rather than producing a test that passes against every
+mutant. That is the same move as freezing the clock for `freshness_check`, and
+the general form is: **when a quantity cannot be observed at a scale where
+wrong answers differ, supply the scale.**
 
 `metrics/validity/` was measured next, seven modules at once, and the sweep
 produced two lessons about the *instrument* before it produced anything about
