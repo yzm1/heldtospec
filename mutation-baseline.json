@@ -12,7 +12,7 @@
       "tests/unit/test_the_library_exit_code_for_a_direct_run.py": "2a8acd18d83007099e60a5fcc21126258813ad0784b5c060601ed53aa1676485",
       "tests/unit/test_the_overall_status_of_a_run.py": "ac02cb8a5f9f2c524dfec00985cf866bf2c855e10ab541362acf49ae8b82b275",
       "tests/unit/test_the_written_envelope_is_the_versioned_one.py": "eb5733893bb07e389d8cb6791d75e34385d1a43617ceee1bab13d87aca238605",
-      "tests/unit/test_what_a_validation_result_reports_about_itself.py": "f65ae746c3230f33b4ac37aaa8753bf8f7d260645ce3b28cdae66afeb7bb1181"
+      "tests/unit/test_what_a_validation_result_reports_about_itself.py": "9737b7a21f3df76d66c7470d387cbf4ae75d49cbe7a279c7c83b6fc49f3d947f"
     },
     "killed": 46,
     "measured_at": "2026-09-05",
