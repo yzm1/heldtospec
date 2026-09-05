@@ -274,9 +274,15 @@ technique for it.
         four of the unexamined seventeen turned out to be lazy while the
         documented list said nothing. Now exhaustive in four categories.
         **Done.**
-      Still open: the output-type lists (`FILE_OUTPUTS` covers 4 of 11) and
-      `BATCHABLE_CHECKS` (8 hand-picked, and whether a metric batches is
-      derivable from `can_batch`).
+      - `test_batching_is_answer_preserving.py` listed eight metrics while
+        its own docstring said "the ten `can_batch` metrics" -- the drift
+        written down in the same file. Now derived. **Done**, and it exposed
+        an undocumented-by-test rule: putting a `column_metrics` block on the
+        task carrying `checks:` *replaces* those checks for the matched
+        columns, which cut that run from 40-odd records to 8.
+        `test_a_column_rule_replaces_the_checks_for_that_column.py` now holds
+        the rule `docs/CONFIG_REFERENCE.md` states in one clause.
+      Still open: the output-type lists (`FILE_OUTPUTS` covers 4 of 11).
 - [ ] **6. State machines for the other stateful surfaces.** The history DB
       (`--store-results`, `--compare-to-baseline`) and the schema cache. Same
       argument as item 1, applied where corruption handling already exists --
