@@ -84,11 +84,37 @@ UNCLASSIFIED = {
 }
 
 
+def _is_core(meta) -> bool:
+    """Whether this metric ships in the core distribution.
+
+    The classification below is exhaustive against the registry, and the
+    registry grows when an optional package is installed: `heldtospec-llm` and
+    `heldtospec-ml` register through the `heldtospec.metrics` entry point
+    group. That made the sweep depend on the environment -- exhaustive against
+    83 metrics on a plain install and 86 with the extensions, so the same
+    commit passed CI and failed for a contributor who had followed
+    GETTING_STARTED and installed them from source. Which is how it was found.
+
+    Neither list can be right in both places: naming an extension metric fails
+    the mirror test wherever that package is absent, and omitting it fails the
+    exhaustiveness test wherever it is present. So the sweep is scoped to the
+    metrics that are always there. The extensions carry their own suites under
+    `packages/*/tests`, and their metrics are a poor fit for this relation in
+    any case -- `linreg_r2` takes a predictor and a target, and an LLM judge's
+    score is not a deterministic function of the column at all.
+    """
+    target = meta.callable
+    module = getattr(target, "__module__", None) or type(target).__module__
+    return module.split(".", 1)[0] == "heldtospec"
+
+
 def _candidates() -> set[str]:
     discover_and_load_all_metrics()
     frame = pl.LazyFrame({"col": VALUES})
     found = set()
     for name, meta in _REGISTRY.items():
+        if not _is_core(meta):
+            continue
         if any(spec.get("required") for spec in (meta.parameters or {}).values()):
             continue
         if meta.input_mode is MetricInputMode.PREDICTOR_TARGET:
