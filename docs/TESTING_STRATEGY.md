@@ -334,6 +334,7 @@ of what that looks like.
 | `ingest/utils.py` | 28/38 (73.7%) | **37/38 (97.4%)** | 1, a defensive check, measured equivalent |
 | `pipeline_executor.py` | 52/85 (61.2%) | **84/85 (98.8%)** | 1, equivalent by the shape of the code |
 | `validator.py` | 45/53 (84.9%) | **52/53 (98.1%)** | 1, measured equivalent over all 86 metrics |
+| `scopes/strategies/base.py` | 24/27 (88.9%) | **27/27 (100%)** | none |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -415,6 +416,24 @@ plan-checked and a broken one is planned anyway. The configs that phase would
 skip are exactly the ones that otherwise pass.
 
 With this, every module in "Deciding a verdict" above has been measured.
+
+`scopes/strategies/base.py` was measured next because of what it is rather
+than what it scored: every one of the seventeen registered scopes inherits it,
+so a fault there is not one metric answering wrongly but every metric in the
+task answering about data the configuration did not describe. It started at
+88.9%, and the survivor that mattered was
+`task_config.scope_options or {}` -- `and` there yields `{}` for a task that
+*has* options, silently dropping every `columns`, `exclude_columns`,
+`group_by` and `column_range`, and a scope with no options is a legitimate
+configuration so nothing errors.
+
+Its last survivor is worth recording for a different reason: the test written
+for it **passed and did not discriminate**. `pytest.raises(ConfigError,
+match="column_range")` is satisfied by a *second* error further down the same
+path, where the lookup cannot find the empty column name -- that message says
+"column_range" too. Matching the guard's own sentence killed it. Mutation
+grades the assertions, not only the code, and an over-broad `match=` is
+exactly the "test passed anyway" shape aimed back at the test.
 
 ## Open decisions this work surfaced
 
