@@ -25,6 +25,20 @@ because that guard is a disjunction repeated across four metrics and only its
 empty-dict half was covered. A typo in a parent table name is the commonest
 way to reach it, and the dict is not empty then -- it simply lacks that key,
 which is the case an `and` would sail straight past into a `KeyError`.
+
+**Argued equivalent and left alive**, each checked rather than assumed:
+
+* `if orphan_count > 0` and `if unused_count > 0`, guarding the collection of
+  a sample. Widened, they collect a sample from a frame with nothing in it,
+  and `unique().limit(10).collect().to_series().to_list()` on an empty frame
+  is `[]` -- exactly the value the variable was initialised to.
+* `child_total > 0` and `parent_total > 0` in `_get_cardinality`, guarding
+  `unique_count == total`. Widened, the zero case evaluates `0 == 0`, which is
+  the `True` the `else` supplied.
+* `assert references is not None and parent is not None` in
+  `join_key_uniqueness`. It narrows types for mypy; the function has already
+  returned an error for exactly that condition thirty lines above, so the
+  assert cannot fail whatever its operator.
 """
 
 from __future__ import annotations
@@ -43,6 +57,7 @@ from heldtospec.metrics.cross_table.integrity import (
     lookup_coverage,
     orphan_count,
     referential_integrity,
+    referential_integrity_percentage,
 )
 from heldtospec.metrics.cross_table.keys import join_key_uniqueness
 
@@ -96,6 +111,58 @@ class TestAnEmptyTableIsNotAnError:
         assert result.value == 0.0
         assert result.details["total_parent_count"] == 0
 
+    def test_the_percentage_variant_takes_a_literal_key_list(self):
+        """`referential_integrity_percentage` is the odd one out: it takes the
+        parent keys as a list rather than a `references:` table, and returns a
+        percentage of rows rather than a ratio. Its own division is guarded
+        the same way and was reached by none of the calls above, because the
+        signature differs.
+        """
+        result = referential_integrity_percentage(
+            EMPTY_CHILD, fk_column="cid", parent_values=[1, 2, 3]
+        )
+
+        assert result.error is None
+        assert result.value == 0.0
+        assert result.details["total_rows"] == 0
+
+    def test_a_column_of_only_nulls_reaches_the_same_guard(self):
+        """Nulls are dropped before the count, so an all-null column is empty
+        by the time the division happens -- a likelier arrival than a table
+        with no rows at all."""
+        all_null = pl.LazyFrame({"cid": [None, None]}, schema={"cid": pl.Int64})
+
+        result = referential_integrity_percentage(
+            all_null, fk_column="cid", parent_values=[1, 2, 3]
+        )
+
+        assert result.error is None
+        assert result.details["total_rows"] == 0
+
+    def test_the_percentage_variant_is_a_percentage(self):
+        """Non-vacuity, and the distinction its docstring warns about: one
+        orphan in four rows is 25.0, not 0.25."""
+        result = referential_integrity_percentage(
+            CHILD, fk_column="cid", parent_values=[1, 2, 3]
+        )
+
+        assert result.value == 25.0
+
+    def test_an_empty_parent_side_has_no_ratio_either(self):
+        """The right-hand side has its own division, its own guard, and its
+        own counts -- none of which the left-hand tests reach."""
+        result = join_key_uniqueness(
+            CHILD,
+            columns=["cid"],
+            side="right",
+            references={"p": EMPTY_PARENT},
+            parent="p",
+            parent_columns=["id"],
+        )
+
+        assert result.error is None
+        assert result.details["right_uniqueness"]["ratio"] is None
+
     def test_an_empty_side_has_no_uniqueness_ratio_at_all(self):
         """`0/0` has no answer, so the ratio is `None` and a threshold on it
         is reported as unevaluated rather than silently passed or failed."""
@@ -145,6 +212,26 @@ class TestTheCountsAddUp:
 
         assert side["unique_count"] + side["duplicate_count"] == side["total_count"]
         assert side["duplicate_count"] == 1
+
+    def test_and_the_same_holds_for_the_parent_side(self):
+        """Written out separately rather than parametrised, because the two
+        sides are separate code with separate counts -- which is why only one
+        of them was held."""
+        duplicated_parent = pl.LazyFrame({"id": [1, 1, 2]})
+
+        result = join_key_uniqueness(
+            CHILD,
+            columns=["cid"],
+            side="right",
+            references={"p": duplicated_parent},
+            parent="p",
+            parent_columns=["id"],
+        )
+        side = result.details["right_uniqueness"]
+
+        assert side["unique_count"] + side["duplicate_count"] == side["total_count"]
+        assert side["duplicate_count"] == 1
+        assert result.value == pytest.approx(2 / 3, abs=1e-4)
 
 
 class TestTheJoinKeyThreshold:
