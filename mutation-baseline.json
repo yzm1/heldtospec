@@ -1,6 +1,51 @@
 [
   {
     "hashes": {
+      "src/heldtospec/api.py": "7c158c30b92fb136fb5a08d9222308cd8b1e3d4904a058275abb7f49a9136400",
+      "tests/unit/test_api.py": "37051e6bc7c5e035d38d750336577faa5514b344f527ff408c2bf53abe727dfe",
+      "tests/unit/test_core_runtime_edge_contracts.py": "cd175073efcc2c0659475f3c0978705fce3bb4ee919f56e6bf38700e2905e861",
+      "tests/unit/test_html_repr_escaping.py": "a57e87425e3ff19216c016553082cb1e47706c6a9eb5cba787c53c3def628c13",
+      "tests/unit/test_jupyter_repr.py": "0439fdd684793d977c92bca7a765a61ffc3c32e8bb0f6dd28b525f429483acf0",
+      "tests/unit/test_library_api_does_not_run_outputs.py": "bce4cb8ca668b80d3be5b70baf8a32b919cefd9f4691ebc648f1d17a1dc0c1e8",
+      "tests/unit/test_metric_records_carry_the_verdict.py": "a7d9dacc6bdd804daa642309dcbb477cdf76127b054c3078ac54be683be4a070",
+      "tests/unit/test_outcome_fields_agree.py": "b1b82f5d1fdea88f035566f3ed9f3f2dcd2a85ca7b12004058a38840f1e5c450",
+      "tests/unit/test_the_library_exit_code_for_a_direct_run.py": "2a8acd18d83007099e60a5fcc21126258813ad0784b5c060601ed53aa1676485",
+      "tests/unit/test_the_overall_status_of_a_run.py": "ac02cb8a5f9f2c524dfec00985cf866bf2c855e10ab541362acf49ae8b82b275",
+      "tests/unit/test_the_written_envelope_is_the_versioned_one.py": "eb5733893bb07e389d8cb6791d75e34385d1a43617ceee1bab13d87aca238605",
+      "tests/unit/test_what_a_validation_result_reports_about_itself.py": "f65ae746c3230f33b4ac37aaa8753bf8f7d260645ce3b28cdae66afeb7bb1181"
+    },
+    "killed": 46,
+    "measured_at": "2026-09-05",
+    "module": "src/heldtospec/api.py",
+    "mutants": 48,
+    "reach": [
+      "tests/unit/test_api.py",
+      "tests/unit/test_core_runtime_edge_contracts.py",
+      "tests/unit/test_html_repr_escaping.py",
+      "tests/unit/test_jupyter_repr.py",
+      "tests/unit/test_library_api_does_not_run_outputs.py",
+      "tests/unit/test_metric_records_carry_the_verdict.py",
+      "tests/unit/test_outcome_fields_agree.py",
+      "tests/unit/test_the_library_exit_code_for_a_direct_run.py",
+      "tests/unit/test_the_overall_status_of_a_run.py",
+      "tests/unit/test_the_written_envelope_is_the_versioned_one.py",
+      "tests/unit/test_what_a_validation_result_reports_about_itself.py"
+    ],
+    "survivors": [
+      {
+        "from": "==",
+        "line": 298,
+        "to": "!="
+      },
+      {
+        "from": "or",
+        "line": 544,
+        "to": "and"
+      }
+    ]
+  },
+  {
+    "hashes": {
       "src/heldtospec/output/base.py": "b7fd475f529902abfd37c160d606440fec7689d7f993b54870bb648b8c130470",
       "tests/unit/test_output_file_permissions.py": "527a4871667ed90384a5c0d1bc1de40357e9f9dad296d9c37f9c8b7e2e7f3241",
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff"

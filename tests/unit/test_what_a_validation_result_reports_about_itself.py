@@ -29,6 +29,25 @@ whose modules begin `heldtospec_ml`. Without the dot they collapse into the
 core package; with `!=` in place of `==`, every third-party plugin is
 attributed to heldtospec. Provenance that is wrong is worse than absent,
 because it is believed.
+
+**Two survivors are left alive and argued**, because forcing them would mean
+asserting things nobody depends on.
+
+`module == "heldtospec" or module.startswith("heldtospec.")` reduces to the
+second clause alone: `module == "heldtospec"` implies
+`module.split(".", 1)[0] == "heldtospec"`, so the `if` branch and the `else`
+branch return the same value for exactly the input the first clause matches.
+Turning that `or` into an `and` changes nothing, checked over every shape --
+bare, dotted, underscored, empty, and a module merely containing the word. The
+`==` in the same expression is *not* equivalent and is tested above; the two
+mutants sit on one line and only one of them is real.
+
+The alternating row shade in the notebook table alternates either way; the
+mutation swaps which of two near-identical yellows comes first. Pinning it
+would assert a fact no reader can perceive and no consumer reads, which is
+the failure `docs/TESTING_STRATEGY.md` calls forcing a number by killing
+survivors that hold nothing. What is asserted instead is the property that
+matters: adjacent rows differ and the pattern repeats.
 """
 
 from __future__ import annotations

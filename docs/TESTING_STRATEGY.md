@@ -371,6 +371,7 @@ of what that looks like.
 | `output/registry.py` | 11/15 (73.3%) | **15/15 (100%)** | none |
 | `output/base.py` | 4/6 (66.7%) | **6/6 (100%)** | none |
 | `output/s3.py` | 6/8 (75.0%) | **8/8 (100%)** | none |
+| `api.py` | 41/48 (85.4%) | **46/48 (95.8%)** | 2, argued equivalent in the test file |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
