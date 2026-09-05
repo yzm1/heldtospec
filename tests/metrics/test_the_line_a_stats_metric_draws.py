@@ -1,0 +1,382 @@
+"""Where each configurable number actually draws its line.
+
+`outlier_count`, `percentile_bounds` and `correlation_bounds` all take a
+number from the user and compare a measurement against it. That number is the
+whole interface: `threshold: 3.0` is a promise about which rows get counted,
+`max_value: 0.85` about which runs go red.
+
+Mutation left every one of those comparisons free. Twelve survivors in this
+module were a `<` widened to `<=` or a `>` to `>=`, plus the arithmetic that
+computes what is being compared -- and none of them changed a single existing
+assertion. The suite asks whether a metric fires; it does not ask *at what
+value* it starts firing, and those are different questions. The second one is
+the one a user configures.
+
+**The construction.** Each metric publishes what it measured in `details` --
+`q1`/`q3`/`iqr`, `mean`/`std`, `actual_value`, `correlation`. None of those
+depends on the threshold, so the threshold can be *chosen* to land exactly on
+a real data point: measure once to learn the value, then configure the bound
+to be precisely it. That is the only input where `>` and `>=` disagree, it
+needs no hand-picked dataset that happens to divide evenly, and it is exactly
+the case a user meets when they set `max: 0.85` and their number comes back
+`0.85`.
+
+Reading the published statistics also makes the expected counts independent
+of the code's own arithmetic: the test recomputes the bounds from `q1` and
+`q3`, so a metric that built them differently disagrees with the test rather
+than with itself.
+
+**The answer these metrics give.** All three are exclusive: a value sitting
+exactly on its bound is inside it. `outlier_count` counts rows *beyond* the
+whisker, `percentile_bounds` and `correlation_bounds` ask whether a value has
+*left* the range. That reading matches the documented rule for each, and it is
+the one an operator assumes when they write a limit down.
+"""
+
+from __future__ import annotations
+
+import polars as pl
+import pytest
+
+from heldtospec.metrics.stats import (
+    column_kurtosis,
+    column_skewness,
+    correlation_bounds,
+    outlier_count,
+    percentile_bounds,
+)
+
+#: One clear outlier against eight ordinary values, so the quartiles are
+#: nowhere near it and the threshold does all the work.
+SKEWED = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 100.0]
+OUTLIER = 100.0
+
+
+def _frame(values: list[float]) -> pl.LazyFrame:
+    return pl.LazyFrame({"v": values})
+
+
+class TestTheIQRWhisker:
+    """`q1 - k*IQR` and `q3 + k*IQR`, and what "beyond" means."""
+
+    def test_the_quartiles_are_published(self):
+        """Guard: every assertion below is built from these."""
+        details = outlier_count(_frame(SKEWED)).details
+
+        assert details["q1"] == 3.0
+        assert details["q3"] == 7.0
+        assert details["iqr"] == 4.0
+        assert details["threshold_used"] == 1.5
+
+    def test_the_count_matches_the_bounds_recomputed_independently(self):
+        """The arithmetic, checked against a second derivation of it.
+
+        `iqr` is `q3 - q1` and the whisker is `k` of them past each quartile.
+        A metric that added where it should subtract, or divided where it
+        should multiply, still reports a plausible count -- just not this one.
+        """
+        result = outlier_count(_frame(SKEWED), threshold=1.5)
+        q1, q3 = result.details["q1"], result.details["q3"]
+        lower, upper = q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1)
+
+        assert result.value == sum(1 for v in SKEWED if v < lower or v > upper)
+        assert result.value == 1, "the fixture must contain exactly one outlier"
+
+    def test_a_value_exactly_on_the_whisker_is_not_an_outlier(self):
+        """The threshold is chosen to put `100.0` precisely on the upper
+        whisker: `k = (100 - q3) / IQR`. The quartiles do not depend on `k`,
+        so this lands on the boundary exactly rather than approximately."""
+        details = outlier_count(_frame(SKEWED)).details
+        exact = (OUTLIER - details["q3"]) / details["iqr"]
+
+        result = outlier_count(_frame(SKEWED), threshold=exact)
+
+        assert result.value == 0
+        assert result.details["threshold_used"] == exact
+
+    def test_and_a_hair_inside_the_threshold_catches_it(self):
+        """Non-vacuity: the test above must be measuring the boundary, not a
+        threshold so wide that nothing could ever be an outlier."""
+        details = outlier_count(_frame(SKEWED)).details
+        exact = (OUTLIER - details["q3"]) / details["iqr"]
+
+        assert outlier_count(_frame(SKEWED), threshold=exact * 0.999).value == 1
+
+    def test_the_whisker_is_two_sided(self):
+        """A value far below `q1` is an outlier too. The lower bound has its
+        own subtraction, and one direction passing says nothing about the
+        other."""
+        values = [*SKEWED, -100.0]
+
+        assert outlier_count(_frame(values)).value == 2
+
+
+class TestTheZScoreLimit:
+    """`|value - mean| > k * stddev`, and the same question about `>`."""
+
+    def test_the_mean_and_deviation_are_published(self):
+        details = outlier_count(_frame(SKEWED), method="zscore").details
+
+        assert details["mean"] == pytest.approx(sum(SKEWED) / len(SKEWED))
+        assert details["std"] > 0
+        assert details["threshold_used"] == 3.0, (
+            "the Z-score default is 3.0, not the IQR default of 1.5"
+        )
+
+    def test_a_value_exactly_at_the_limit_is_not_an_outlier(self):
+        details = outlier_count(_frame(SKEWED), method="zscore").details
+        exact = abs(OUTLIER - details["mean"]) / details["std"]
+
+        assert (
+            outlier_count(_frame(SKEWED), method="zscore", threshold=exact).value == 0
+        )
+
+    def test_and_a_hair_inside_it_catches_it(self):
+        details = outlier_count(_frame(SKEWED), method="zscore").details
+        exact = abs(OUTLIER - details["mean"]) / details["std"]
+
+        result = outlier_count(_frame(SKEWED), method="zscore", threshold=exact * 0.999)
+
+        assert result.value == 1
+
+    def test_the_count_matches_the_limit_recomputed_independently(self):
+        result = outlier_count(_frame(SKEWED), method="zscore", threshold=2.0)
+        mean, std = result.details["mean"], result.details["std"]
+
+        assert result.value == sum(1 for v in SKEWED if abs(v - mean) > 2.0 * std)
+
+
+class TestAColumnWithNoSpreadToSpeakOf:
+    """A standard deviation needs two values, and may still be zero.
+
+    Both cases return "no outliers" rather than raising, and the guard that
+    does it is a chain of alternatives: `mean is None or std is None or std ==
+    0`. Only the all-null case was tested, where every clause is true at once
+    and turning any `or` into an `and` changes nothing.
+    """
+
+    def test_one_row_has_no_deviation_and_no_outliers(self):
+        """Polars returns a mean and a null deviation here -- exactly one
+        clause of the guard holds, which is the case an `and` would miss."""
+        result = outlier_count(_frame([5.0]), method="zscore")
+
+        assert result.value == 0
+        assert result.error is None
+
+    def test_a_constant_column_has_a_deviation_of_zero(self):
+        result = outlier_count(_frame([5.0] * 20), method="zscore")
+
+        assert result.value == 0
+        assert result.error is None
+
+    def test_an_empty_column_is_zero_not_an_error(self):
+        empty = pl.LazyFrame({"v": []}, schema={"v": pl.Float64})
+
+        assert outlier_count(empty, method="zscore").value == 0
+        assert outlier_count(empty, method="iqr").value == 0
+
+    def test_a_constant_column_still_answers_for_iqr(self):
+        """A collapsed IQR puts both whiskers on the value itself; nothing is
+        strictly outside them."""
+        result = outlier_count(_frame([5.0] * 20), method="iqr")
+
+        assert result.value == 0
+        assert result.details["iqr"] == 0.0
+
+
+class TestWhichPercentileWasAskedFor:
+    """The parameter accepts both `0.95` and `95`, which needs care.
+
+    Numbers above 1 are read as percentages and divided by 100. That makes
+    `1.0` the single ambiguous input in the whole range -- and it is resolved
+    the way a quantile function resolves it, as the *hundredth* percentile.
+    Widening the comparison to `>=` would send `1.0` down the percentage
+    branch and return the *first* percentile instead: the smallest value in
+    the column where the largest was asked for, with no error.
+    """
+
+    #: 0 to 100 inclusive, so the p-th percentile is p.
+    RAMP = [float(i) for i in range(101)]
+
+    def test_a_fraction_is_taken_as_a_quantile(self):
+        assert percentile_bounds(_frame(self.RAMP), percentile=0.95).details == {
+            "actual_value": 95.0
+        }
+
+    def test_a_percentage_means_the_same_thing(self):
+        assert percentile_bounds(_frame(self.RAMP), percentile=95.0).details == {
+            "actual_value": 95.0
+        }
+
+    def test_one_point_zero_is_the_top_of_the_column(self):
+        result = percentile_bounds(_frame(self.RAMP), percentile=1.0)
+
+        assert result.details["actual_value"] == 100.0, (
+            "1.0 is the hundredth percentile, not the first"
+        )
+
+    def test_and_the_first_percentile_is_something_else_entirely(self):
+        """Non-vacuity: the two readings of `1.0` must be distinguishable."""
+        assert percentile_bounds(_frame(self.RAMP), percentile=0.01).details == {
+            "actual_value": 1.0
+        }
+
+    def test_one_hundred_is_accepted(self):
+        """The last value of the percentage range, and the boundary of the
+        guard that rejects everything past it."""
+        result = percentile_bounds(_frame(self.RAMP), percentile=100.0)
+
+        assert result.error is None
+        assert result.details["actual_value"] == 100.0
+
+    def test_past_one_hundred_is_refused(self):
+        result = percentile_bounds(_frame(self.RAMP), percentile=101.0)
+
+        assert result.value is None
+        assert "between 0 and 100" in result.error
+
+
+class TestWhetherAPercentileIsInsideItsBounds:
+    """1.0 means inside, 0.0 means outside -- the reverse of the other 1.0/0.0
+    metric in this module, which is why the direction is asserted explicitly
+    rather than left to read as "true"."""
+
+    RAMP = [float(i) for i in range(101)]
+
+    def _measured(self) -> float:
+        return percentile_bounds(_frame(self.RAMP), percentile=0.5).details[
+            "actual_value"
+        ]
+
+    def test_a_value_exactly_at_the_minimum_is_inside(self):
+        value = self._measured()
+
+        result = percentile_bounds(_frame(self.RAMP), percentile=0.5, min_value=value)
+
+        assert result.value == 1.0
+
+    def test_a_value_exactly_at_the_maximum_is_inside(self):
+        value = self._measured()
+
+        result = percentile_bounds(_frame(self.RAMP), percentile=0.5, max_value=value)
+
+        assert result.value == 1.0
+
+    def test_a_minimum_a_hair_above_it_is_not(self):
+        value = self._measured()
+
+        result = percentile_bounds(
+            _frame(self.RAMP), percentile=0.5, min_value=value + 0.001
+        )
+
+        assert result.value == 0.0
+
+    def test_a_maximum_a_hair_below_it_is_not(self):
+        value = self._measured()
+
+        result = percentile_bounds(
+            _frame(self.RAMP), percentile=0.5, max_value=value - 0.001
+        )
+
+        assert result.value == 0.0
+
+    def test_both_bounds_are_checked_not_just_the_first(self):
+        """A range where the value clears the minimum and fails the maximum."""
+        value = self._measured()
+
+        result = percentile_bounds(
+            _frame(self.RAMP),
+            percentile=0.5,
+            min_value=value - 10.0,
+            max_value=value - 1.0,
+        )
+
+        assert result.value == 0.0
+
+
+class TestWhetherACorrelationIsInsideItsBounds:
+    """Same shape, same 1.0-is-good scale, its own pair of comparisons."""
+
+    PAIRED = {"a": [1.0, 2.0, 3.0, 4.0, 5.0], "b": [2.0, 4.0, 5.0, 4.0, 5.0]}
+
+    def _measured(self) -> float:
+        return correlation_bounds(pl.LazyFrame(self.PAIRED)).details["correlation"]
+
+    def test_the_correlation_is_published(self):
+        """Guard: a degenerate pair would make every bound below trivial."""
+        measured = self._measured()
+
+        assert 0.0 < measured < 1.0
+
+    def test_exactly_at_the_minimum_is_inside(self):
+        result = correlation_bounds(
+            pl.LazyFrame(self.PAIRED), min_correlation=self._measured()
+        )
+
+        assert result.value == 1.0
+
+    def test_exactly_at_the_maximum_is_inside(self):
+        result = correlation_bounds(
+            pl.LazyFrame(self.PAIRED), max_correlation=self._measured()
+        )
+
+        assert result.value == 1.0
+
+    def test_a_minimum_just_above_it_is_not(self):
+        result = correlation_bounds(
+            pl.LazyFrame(self.PAIRED), min_correlation=self._measured() + 1e-6
+        )
+
+        assert result.value == 0.0
+
+    def test_a_maximum_just_below_it_is_not(self):
+        result = correlation_bounds(
+            pl.LazyFrame(self.PAIRED), max_correlation=self._measured() - 1e-6
+        )
+
+        assert result.value == 0.0
+
+    def test_one_non_numeric_column_is_refused(self):
+        """Both columns have to be numeric, and the guard is a conjunction:
+        only the both-are-strings case was tested, where either half of it
+        would do. A string column silently correlated against a numeric one
+        is a number with no meaning."""
+        mixed = pl.LazyFrame({"a": [1.0, 2.0, 3.0], "b": ["x", "y", "z"]})
+
+        result = correlation_bounds(mixed)
+
+        assert result.value is None
+        assert "numeric" in result.error
+
+    def test_the_other_way_round_too(self):
+        mixed = pl.LazyFrame({"a": ["x", "y", "z"], "b": [1.0, 2.0, 3.0]})
+
+        assert correlation_bounds(mixed).value is None
+
+
+class TestAColumnThatCannotSupportTheStatistic:
+    """Skewness and kurtosis of a column that never moves.
+
+    Polars returns NaN rather than null here, and NaN passes every threshold
+    comparison silently -- `column_skewness: {max: 2}` succeeded on every
+    constant column. The guard that catches it is `x is None or isnan(x)`, and
+    only the `None` half was exercised: turning the `or` into an `and` returns
+    the NaN again, restoring exactly the bug the guard was written for.
+    """
+
+    @pytest.mark.parametrize("metric", [column_skewness, column_kurtosis])
+    def test_a_constant_column_is_an_error_not_a_number(self, metric):
+        result = metric(_frame([5.0] * 20))
+
+        assert result.value is None, (
+            "a NaN reported as a value passes every threshold rule silently"
+        )
+        assert "insufficient data" in result.error
+
+    @pytest.mark.parametrize("metric", [column_skewness, column_kurtosis])
+    def test_a_column_that_does_move_still_answers(self, metric):
+        """Guard against over-fixing."""
+        result = metric(_frame([1.0, 2.0, 3.0, 10.0, 50.0]))
+
+        assert result.error is None
+        assert isinstance(result.value, float)
