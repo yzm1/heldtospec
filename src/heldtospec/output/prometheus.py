@@ -181,6 +181,30 @@ class PrometheusOutput(OutputTarget):
                 status_val = 0 if key in violation_keys else 1
             metric_passed.labels(**labels).set(status_val)
 
+        self._export(
+            registry,
+            config,
+            file_path=file_path,
+            push_gateway=push_gateway,
+            job=job,
+            grouping_key=grouping_key,
+        )
+
+    def _export(
+        self,
+        registry: Any,
+        config: dict[str, Any],
+        *,
+        file_path: str | None,
+        push_gateway: str | None,
+        job: str,
+        grouping_key: dict[str, str] | None,
+    ) -> None:
+        """Write the file, push to the gateway, and report what failed.
+
+        Extracted from `write` because reporting these failures at all took
+        that method over the 180-line maintainability limit.
+        """
         # Export
         #
         # Both branches used to log their failure and return normally, so a
