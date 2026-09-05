@@ -357,6 +357,8 @@ of what that looks like.
 | `metrics/string_checks.py` | 28/28 (100%) | 28/28 (100%) | none, already held |
 | `metrics/consistency_checks.py` | 4/4 (100%) | 4/4 (100%) | none, already held |
 | `metrics/completeness.py` | 4/4 (100%) | 4/4 (100%) | none, already held |
+| `validation/builtin_validators.py` | 47/55 (85.5%) | **55/55 (100%)** | none |
+| `validation/validators.py` | 26/28 (92.9%) | **28/28 (100%)** | none |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -785,6 +787,31 @@ it stands, with the polars behaviour asserted beside it, so that changing it
 is deliberate rather than a side effect of touching the guard. **Checking
 whether a survivor is equivalent is itself a review of the code**, and this
 one would have been recorded as equivalent on the reasoning alone.
+
+The validator layer was measured next, and it produced the sharpest instance
+of this document's recurring finding. `validation/builtin_validators.py` holds
+the comparisons that every `min:`, `max:` and `eq:` in every config comes down
+to, and **not one of them recorded whether a bound includes the value it
+names.** Widening `numeric_value < self.min_value` to `<=` failed nothing.
+
+`min: 0.95` is written by somebody who means "0.95 is acceptable", and a
+metric sitting exactly on its bound is not an edge case: thresholds are set to
+the number the data already produces, so the boundary is where a gate spends
+its life. This is the same shape as `ratelimit/bucket.py`, `metrics/stats.py`
+and `metrics/temporal.py` -- control flow held, amounts free -- arrived at
+from the opposite end. Those were metrics computing a number; this is the code
+comparing it. The gap was in both.
+
+It also produced a construction worth reusing where it applies. There are
+**two implementations** of min/max/eq: `check_thresholds` on the main path and
+`ThresholdRuleValidator` through the pluggable protocol, and a config does not
+say which one will read it. Each is an independent oracle for the other, so
+beyond asserting the boundary on each separately they are cross-checked over a
+grid of rules and values. A disagreement is a bug whichever side is right, and
+no single-sided test can see one. Where a codebase has two paths to the same
+answer, making them check each other is cheaper than deciding which is
+canonical -- and it catches the failure that actually happens, which is one of
+them being edited alone.
 
 
 ## Open decisions this work surfaced
