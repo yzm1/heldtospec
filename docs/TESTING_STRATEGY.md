@@ -365,6 +365,12 @@ of what that looks like.
 | `evaluation_strategies.py` | 19/22 (86.4%) | **22/22 (100%)** | none |
 | `errors.py` | 31/52 (59.6%) | **52/52 (100%)** | none |
 | `output/slack.py`, `teams.py`, `email.py` | 69/107 (64.5%) | **107/107 (100%)** | measured together; siblings |
+| `output/junit.py` | 21/21 (100%) | 21/21 (100%) | none, already held |
+| `output/processing.py` | 10/15 (66.7%) | **15/15 (100%)** | none |
+| `output/prometheus.py` | 16/18 (88.9%) | 16/18 (88.9%) | 2, not yet read |
+| `output/registry.py` | 11/15 (73.3%) | **15/15 (100%)** | none |
+| `output/base.py` | 4/6 (66.7%) | **6/6 (100%)** | none |
+| `output/s3.py` | 6/8 (75.0%) | **8/8 (100%)** | none |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and

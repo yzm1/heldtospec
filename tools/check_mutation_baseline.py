@@ -50,8 +50,21 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 BASELINE = REPO_ROOT / "mutation-baseline.json"
 STRATEGY = REPO_ROOT / "docs" / "TESTING_STRATEGY.md"
 
-#: Rows in the strategy table look like `| \`module.py\` | 12/34 | ... |`.
-TABLE_ROW = re.compile(r"^\|\s*`([a-z_0-9/]+\.py)`", re.MULTILINE)
+#: A row of the score table: a `killed/total` figure in some cell, and one or
+#: more module names in the first.
+#:
+#: Three tables in that document have a `.py` name in their first cell, and
+#: only one of them is a score. Matching the name alone reported the other two
+#: as modules with missing baseline entries -- a rule generated, believed, and
+#: producing six false findings inside the checker written to make findings
+#: visible. Requiring the score fixed that and dropped a real row whose first
+#: cell names three modules at once, so the correction produced false
+#: *negatives*, which is the worse direction. Neither error was visible from
+#: the rule; both were visible from comparing it against the file.
+SCORED_ROW = re.compile(
+    r"^\|(?P<first>[^|]*)\|(?P<rest>.*\b\d+/\d+\b.*)$", re.MULTILINE
+)
+MODULE_NAME = re.compile(r"`([a-z_0-9/]+\.py)`")
 
 
 def _digest(path: Path) -> str:
@@ -73,7 +86,11 @@ def _modules_the_strategy_claims() -> set[str]:
     """
     if not STRATEGY.exists():
         return set()
-    return {match for match in TABLE_ROW.findall(STRATEGY.read_text(encoding="utf-8"))}
+
+    claimed: set[str] = set()
+    for row in SCORED_ROW.finditer(STRATEGY.read_text(encoding="utf-8")):
+        claimed.update(MODULE_NAME.findall(row.group("first")))
+    return claimed
 
 
 def _state(entry: dict) -> tuple[str, list[str]]:

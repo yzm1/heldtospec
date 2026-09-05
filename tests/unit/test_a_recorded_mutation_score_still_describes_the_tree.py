@@ -183,6 +183,81 @@ class TestItEnumeratesRatherThanAnswering:
         assert "no baseline entry" in result.stdout
 
 
+class TestWhichRowsCountAsAScore:
+    """The rule that reads `docs/TESTING_STRATEGY.md`, checked by hand.
+
+    That document carries three tables whose first cell is a backticked `.py`
+    name, and only one of them is a score:
+
+        the score table   | `errors.py` | 31/52 | **52/52** | none |
+        a risk table      | `document.py` | 316 | 2 | JSON path validation |
+        a tool audit      | `check_todos.py` | yes -- a seeded TODO | ... |
+
+    Matching the name alone reported all three, so the checker written to make
+    findings visible produced six of its own. Requiring a `killed/total`
+    figure fixed that and dropped a real row naming three modules in one cell,
+    turning false positives into false negatives -- the worse direction, and
+    the one that reads as "nothing to see".
+
+    Neither error was visible from the rule. Both were visible from running it
+    against the file and reading the difference, which is why this fixture is
+    written out by hand rather than sampled from the document: a rule checked
+    only against the input it was tuned on is a rule checked against itself.
+    """
+
+    FIXTURE = """
+| Module | Before | Now | Survivors |
+|---|---|---|---|
+| `errors.py` | 31/52 (59.6%) | **52/52 (100%)** | none |
+| `output/slack.py`, `teams.py`, `email.py` | 69/107 | **107/107** | siblings |
+
+| Module | Lines | Reach | Risk |
+|---|---|---|---|
+| `document.py` | 316 | 2 | JSON path validation |
+
+| Tool | Fails | Enumerates | Could not look |
+|---|---|---|---|
+| `check_todos.py` | yes -- a seeded TODO | file:line | no |
+"""
+
+    def _claimed(self, monkeypatch, tmp_path) -> set[str]:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "baseline_checker", REPO_ROOT / "tools" / "check_mutation_baseline.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        strategy = tmp_path / "STRATEGY.md"
+        strategy.write_text(self.FIXTURE, encoding="utf-8")
+        monkeypatch.setattr(module, "STRATEGY", strategy)
+        return module._modules_the_strategy_claims()
+
+    def test_a_scored_row_is_a_claim(self, monkeypatch, tmp_path):
+        assert "errors.py" in self._claimed(monkeypatch, tmp_path)
+
+    def test_every_module_in_a_shared_cell_is_claimed(self, monkeypatch, tmp_path):
+        """The row that the first correction dropped."""
+        claimed = self._claimed(monkeypatch, tmp_path)
+
+        assert {"output/slack.py", "teams.py", "email.py"} <= claimed
+
+    def test_a_row_with_no_score_is_not_a_claim(self, monkeypatch, tmp_path):
+        """The risk table names modules and scores none of them."""
+        assert "document.py" not in self._claimed(monkeypatch, tmp_path)
+
+    def test_a_tool_in_the_audit_table_is_not_a_module(self, monkeypatch, tmp_path):
+        assert "check_todos.py" not in self._claimed(monkeypatch, tmp_path)
+
+    def test_the_fixture_contains_all_three_shapes(self):
+        """Non-vacuity: a fixture with only score rows would pass every
+        exclusion above by having nothing to exclude."""
+        assert self.FIXTURE.count("| Module |") == 2
+        assert "| Tool |" in self.FIXTURE
+        assert "316" in self.FIXTURE, "the risk row"
+
+
 class TestTheShippedBaseline:
     """The real file, checked as it stands."""
 
