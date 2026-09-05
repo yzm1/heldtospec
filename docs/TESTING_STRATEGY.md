@@ -350,6 +350,7 @@ of what that looks like.
 | `anomaly/models.py` | 3/5 (60.0%) | **4/5 (80.0%)** | 1, equivalent: reached only where the value is already infinite |
 | `metrics/stats.py` | 72/98 (73.5%) | **96/101 (95.0%)** | 5, all argued equivalent in the test file |
 | `metrics/temporal.py` | 61/72 (84.7%) | **70/72 (97.2%)** | 2, one `elif` whose body is `pass` |
+| `metrics/stability_checks.py` | 49/70 (70.0%) | **68/76 (89.5%)** | 8, all argued equivalent in the test file |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -707,6 +708,41 @@ Two mutants are left alive and argued: the `elif weekdays_only and col_type ==
 pl.Time` branch has `pass` for a body, so no mutation of its condition can
 change anything. It is a comment written as code. The behaviour it documents
 is tested directly instead.
+
+`metrics/stability_checks.py` was the third in a row and produced three fixes,
+one of which was to a test I had just written.
+
+**A NaN made `value_anomaly_zscore` answer "checked, and fine."** Third
+instance of the failure `metrics/stats.py` produced twice, and the worst of
+the three, because here the metric's *value* is the verdict: `nan > threshold`
+is False, so a column holding a NaN returned `False` -- a boolean that reads
+as "measured, no anomaly" -- and any rule gating on it passed. `outlier_count`
+at least returned a suspicious zero.
+
+**Two column types passed the guard and failed the arithmetic.**
+`cross_run_output_stability` admits anything polars calls numeric or temporal,
+then subtracts the max and the min. A `Time` column -- the natural place to
+check "did the nightly batch finish at its usual hour" -- and a `Decimal`
+column -- what a money column is -- both fell through to the unsupported-types
+branch, where the metric returned `value=None` with `error=None`. Downstream
+that is not "could not measure" but "measured, nothing to report", so the
+threshold was never evaluated. The fix that matters most is not the two types
+but the property now asserted over every shape: **no path may return no value
+and no error.**
+
+**And a test of mine passed for the wrong reason.** It was written to catch a
+loosened `isinstance(end, K) and isinstance(start, K)` and asserted that the
+raised `TypeError` names both types. A loosened branch also raises
+`TypeError`, and Python's own text for `float(a_datetime)` names both types
+too -- so all three mutants survived a test aimed directly at them. Asserting
+the whole sentence fixed it. This is the second time in two modules that
+measuring my own work found it weaker than it looked, and the pattern is
+identical: an assertion that is *satisfied by* the failure it is meant to
+exclude. A test that names its target is not the same as a test that
+discriminates against it.
+
+Eight survivors are argued equivalent, all for one reason: a guard above them
+has already made their branch unreachable. Nothing was forced.
 
 
 ## Open decisions this work surfaced

@@ -26,12 +26,25 @@ once in the words the user configured and once in a percentage they did not.
 And `_parse_threshold` reads a cutoff out of a registered metric name, which
 must stay silent for the ordinary names that carry no cutoff at all.
 
-**Argued equivalent, and left alive:** `if count > 0` guarding the read of the
-last value is preceded by an early return on `count == 0`, so it is always
-true. In the `expected_count == 0` branch every arithmetic mutant of
-`int(expected_count * (1 + tolerance_percentage / 100.0))` yields the same
-`0`, because the multiplicand is zero -- that expression is a longhand way of
-writing the `0` the comment above it describes.
+**Argued equivalent, and left alive.** Eight mutants survive here on purpose,
+all for the same underlying reason: the branch they sit in has already been
+made unreachable by a guard above it.
+
+* `if count > 0`, guarding the read of the last value, is preceded by an early
+  return on `count == 0`.
+* `mean_val_any is not None and isinstance(mean_val_any, (int, float))`, and
+  the same pair for the deviation. The series reaching them was cast to
+  `Float64` and had its nulls dropped, and holds at least three values, so
+  both operands are always true and `and` and `or` agree. `float('nan')` is an
+  instance of `float`, so a non-finite statistic passes here too -- it is
+  caught by the `isfinite` branch further down, which is tested.
+* `std_val is None or mean_val is None or last_value is None`, for the same
+  reason: none of the three can be `None` at that point, so the whole
+  condition is constant and its operator does not matter.
+* In the `expected_count == 0` branch, every arithmetic mutant of
+  `int(expected_count * (1 + tolerance_percentage / 100.0))` yields the same
+  `0`, because the multiplicand is zero. That expression is a longhand way of
+  writing the `0` the comment above it describes.
 """
 
 from __future__ import annotations
