@@ -419,6 +419,15 @@ def load_source(
             "LazyFrame became None unexpectedly at end of processing."
         )
     final_schema = lf.collect_schema()
+    # This cannot currently fire, and the reason is worth writing down because
+    # it is not obvious: `_select_requested_columns` returns an empty frame for
+    # exactly one input, `cols: "None"`, and the second clause below excludes
+    # that. Every other route either returns the frame unchanged, selects a
+    # non-empty subset, or raises `DataIngestError` naming the missing columns.
+    # So the guard is defensive against a shape the selection cannot produce.
+    # Left in place rather than removed: it costs a schema read that already
+    # happened, and it is the right warning if a future loader can return an
+    # empty frame for a non-empty `cols`.
     if (
         not final_schema
         and cast(Any, source.cols) != "None"

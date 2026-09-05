@@ -14,6 +14,20 @@ way about. Every metric afterwards is computed over a different subset than
 the configuration asked for, and nothing anywhere reports a disagreement --
 the run succeeds, over data nobody chose.
 
+Mutation score for `ingest/core.py`: 43 of 46, with this file,
+`test_what_the_tool_says_when_it_cannot_find_your_data.py` and the nine
+beside them. The three survivors are all equivalent in effect:
+
+  * `elif is_glob and not is_remote:` guards a body that is a single
+    `logger.debug`, so flipping it changes which paths emit a debug line and
+    nothing else;
+  * the two in the empty-schema warning cannot change an outcome, because the
+    warning cannot fire. `not final_schema` is reachable only for
+    `cols: "None"` -- every other input returns the frame, selects a non-empty
+    subset, or raises -- and the next clause excludes exactly that. The
+    contradiction is now written at the site, and the reachable half of the
+    behaviour is pinned by `TestSelectingNoColumnsIsDeliberateAndSilent` below.
+
 Then the schema cache, which is keyed on the local file's identity and must
 not be written for a remote path whose bytes the tool does not control; and
 the empty-schema warning, which is the only signal that a `cols:` selection
@@ -116,6 +130,38 @@ class TestTheSchemaCache:
         assert cache.get(str(path)) is None, (
             "a format outside SCHEMA_CACHED_EXTENSIONS was cached anyway"
         )
+
+
+class TestSelectingNoColumnsIsDeliberateAndSilent:
+    """`cols: "None"` is the one input that yields an empty frame.
+
+    It is a choice a user makes -- load the rows, none of the columns -- so it
+    is not warned about. That silence is asserted here because the warning
+    beside it looks as though it covers this case and does not: its condition
+    excludes `"None"` explicitly, and no other input reaches an empty schema.
+    A missing column raises instead, naming what it could not find.
+    """
+
+    def test_it_yields_an_empty_schema(self, data):
+        frame = load_source(FileSource(alias="a", path=str(data), cols="None"))
+
+        assert frame.collect_schema().names() == []
+
+    def test_it_says_nothing_about_an_empty_schema(self, data, caplog):
+        import logging
+
+        with caplog.at_level(logging.WARNING, logger="heldtospec"):
+            load_source(FileSource(alias="a", path=str(data), cols="None"))
+
+        assert "empty schema" not in caplog.text.lower(), caplog.text
+
+    def test_a_column_that_is_not_there_raises_instead(self, data):
+        """Why an empty schema cannot arrive from a list: the selection
+        refuses before it can."""
+        from heldtospec.errors import DataIngestError
+
+        with pytest.raises(DataIngestError, match="not present"):
+            load_source(FileSource(alias="a", path=str(data), cols=["nosuch"]))
 
 
 class TestWhenTheSelectionMatchesNothing:
