@@ -229,6 +229,70 @@ class TestATaskIsNeverRecordedTwice:
         assert "boom" in (result.tasks[0].error or "")
 
 
+class TestWhatAHookIsToldAboutAFailedTask:
+    """`on_task_error` receives an Exception built from the task's message.
+
+    `result.error or "Unknown failure"` is the fallback for a task that failed
+    without saying why. Under `and` it becomes `None`, and the hook is handed
+    `Exception(None)` -- which stringifies to "None" and tells a hook author
+    writing an incident report precisely nothing.
+    """
+
+    def test_a_failure_with_no_message_still_says_something(self):
+        from heldtospec.resilience import ResilientExecutor
+        from heldtospec.results import TaskResult
+
+        class Spy:
+            def __init__(self):
+                self.errors = []
+
+            def on_task_error(self, task, error):
+                self.errors.append(str(error))
+
+        executor = PipelineExecutor()
+        spy = Spy()
+        executor.hook_manager.hooks.append(spy)
+        task = MagicMock(spec=AnalysisTask)
+        task.name = "t"
+
+        executor._record_task_result(
+            task,
+            TaskResult(task_name="t", status=ExecutionStatus.FAILURE, error=None),
+            ResilientExecutor(DegradationPolicy(continue_on_error=True)),
+        )
+
+        assert spy.errors == ["Unknown failure"], spy.errors
+
+    def test_a_failure_with_a_message_keeps_it(self):
+        """The other half, so the fallback is a fallback rather than the
+        only thing a hook ever hears."""
+        from heldtospec.resilience import ResilientExecutor
+        from heldtospec.results import TaskResult
+
+        class Spy:
+            def __init__(self):
+                self.errors = []
+
+            def on_task_error(self, task, error):
+                self.errors.append(str(error))
+
+        executor = PipelineExecutor()
+        spy = Spy()
+        executor.hook_manager.hooks.append(spy)
+        task = MagicMock(spec=AnalysisTask)
+        task.name = "t"
+
+        executor._record_task_result(
+            task,
+            TaskResult(
+                task_name="t", status=ExecutionStatus.FAILURE, error="orders.csv gone"
+            ),
+            ResilientExecutor(DegradationPolicy(continue_on_error=True)),
+        )
+
+        assert spy.errors == ["orders.csv gone"], spy.errors
+
+
 class TestWhoseMetricErrorWasIt:
     """A pipeline-level METRIC_ERROR still has to be attributed to a task."""
 

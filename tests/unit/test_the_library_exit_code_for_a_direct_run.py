@@ -232,6 +232,47 @@ class TestTheSyntheticErrorRecord:
         assert result.results["metric"].to_list() == ["row_count"]
 
 
+class TestWhereARecordsDatasetComesFrom:
+    """Records carry the task's data source, looked up from the config."""
+
+    def test_the_dataset_is_resolved_from_the_task(self):
+        """`(cfg.analysis_tasks or [])` becoming `and` yields an empty list
+        for a config that *has* tasks, so the lookup table is empty and every
+        record falls back to whatever the raw row happened to carry -- which,
+        for a metric that does not set one, is nothing.
+        """
+        cfg = RootConfig.model_validate(
+            {
+                "sources": [
+                    {"name": "orders", "files": [{"alias": "a", "path": "d.csv"}]}
+                ],
+                "validate": [
+                    {
+                        "name": "t",
+                        "dataset": "orders",
+                        "scope": "table",
+                        "checks": ["row_count"],
+                    }
+                ],
+            }
+        )
+
+        result = _canonical_hook_result(
+            cfg, run(ExecutionStatus.SUCCESS, [task(records=[measured()])])
+        )
+
+        assert result.results["dataset"].to_list() == ["orders"]
+
+    def test_a_config_with_no_tasks_leaves_the_row_as_it_was(self):
+        """The control: the fallback is the row's own value, and it is used
+        when there is genuinely nothing to look up."""
+        result = _canonical_hook_result(
+            config(), run(ExecutionStatus.SUCCESS, [task(records=[measured()])])
+        )
+
+        assert result.results["dataset"].to_list() == ["s"]
+
+
 def test_the_reported_duration_is_never_negative():
     """`max(0.0, end - start)` guards a clock that went backwards.
 
