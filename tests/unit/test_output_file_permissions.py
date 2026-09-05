@@ -156,6 +156,49 @@ def test_an_unparseable_file_mode_is_refused(value):
         resolve_file_mode({"file_mode": value})
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("0000", 0o0000), ("7777", 0o7777), (0, 0o0000), (0o7777, 0o7777)],
+    ids=["no bits as text", "every bit as text", "no bits as int", "every bit as int"],
+)
+def test_the_ends_of_the_permitted_range_are_inside_it(value, expected):
+    """`0o0000` and `0o7777` are the range, not the first values outside it.
+
+    Both edges are legitimate. `0000` is a file nobody may read, which is a
+    real thing to ask for when the next step chowns it; `7777` is every
+    permission bit including setuid and sticky, which is unwise and is the
+    author's business rather than ours to forbid. Narrowing the comparison at
+    either end refuses a mode the documentation accepts -- and it fails a run
+    that had asked for *more* restriction than the default, which is the worst
+    direction for this option to break in.
+    """
+    assert resolve_file_mode({"file_mode": value}) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ("10000", "one past the top, as text"),
+        (0o10000, "one past the top, as an int"),
+        (-1, "below the bottom"),
+    ],
+)
+def test_one_step_outside_the_range_is_refused(value, reason: str):
+    """Non-vacuity for the edges above: the check still fires, one step out."""
+    with pytest.raises(ConfigError, match="outside"):
+        resolve_file_mode({"file_mode": value})
+
+
+def test_the_range_message_names_the_bounds():
+    """A reader who wrote `file_mode: "0900"` needs to know what is allowed,
+    not merely that theirs is not."""
+    with pytest.raises(ConfigError) as raised:
+        resolve_file_mode({"file_mode": 0o10000})
+
+    assert "0o0000" in str(raised.value)
+    assert "0o7777" in str(raised.value)
+
+
 def test_no_file_mode_means_no_opinion():
     assert resolve_file_mode({}) is None
     assert resolve_file_mode({"file_mode": None}) is None

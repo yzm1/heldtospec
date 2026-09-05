@@ -286,3 +286,94 @@ class TestCompressionKeepsTheKeyTheUserWrote:
                 S3Output().write(
                     Result(), {"path": "s3://bucket/o.json", "compression": "gz"}
                 )
+
+
+class TestThePathMustBeAnS3Uri:
+    """The guard is a disjunction and only its empty half was covered.
+
+    A path that is set but not an S3 URI -- a local file, an https link, a
+    bucket name written without the scheme -- is the likelier mistake of the
+    two, and it is the case where an `and` sails past the guard. What follows
+    is `fsspec.filesystem("s3")` being handed a local path, which fails
+    somewhere inside s3fs with a message about the wrong thing entirely.
+    """
+
+    @staticmethod
+    def _result():
+        class Result:
+            results = pl.DataFrame({"metric": ["m"], "value": [1.0]})
+            metadata = {}
+            passed = True
+            violations = []
+
+        return Result()
+
+    @pytest.mark.parametrize(
+        "path",
+        ["/tmp/out.json", "out.json", "https://example.com/o.json", "bucket/key"],
+        ids=["absolute local", "relative local", "https", "no scheme"],
+    )
+    def test_a_path_that_is_not_s3_is_refused(self, path: str):
+        with pytest.raises(ValueError, match="starting with s3://"):
+            S3Output().write(self._result(), {"path": path})
+
+    @pytest.mark.parametrize("path", [None, ""], ids=["absent", "empty"])
+    def test_a_missing_path_is_refused_the_same_way(self, path):
+        with pytest.raises(ValueError, match="starting with s3://"):
+            S3Output().write(self._result(), {"path": path})
+
+    def test_an_s3_uri_is_accepted(self, mock_fs):
+        """Non-vacuity: inverting the guard rejects every valid path."""
+        S3Output().write(self._result(), {"path": "s3://bucket/key.json"})
+
+        assert mock_fs.open.called
+
+
+class TestAnUnwritableFormatSaysWhichKindOfProblemItIs:
+    """`parquet` is unimplemented; anything else is a mistake.
+
+    Two different messages for two different situations, and the branch
+    telling them apart was free. "Not yet implemented" tells a reader to ask
+    for it or pick another format; "unsupported" tells them they made a typo.
+    Collapsing the two sends each reader down the other one's path.
+    """
+
+    @staticmethod
+    def _result():
+        class Result:
+            results = pl.DataFrame({"metric": ["m"], "value": [1.0]})
+            metadata = {}
+            passed = True
+            violations = []
+
+        return Result()
+
+    def test_parquet_is_declared_unimplemented(self, mock_fs):
+        with pytest.raises(NotImplementedError, match="not yet implemented"):
+            S3Output().write(
+                self._result(), {"path": "s3://b/k.parquet", "format": "parquet"}
+            )
+
+    @pytest.mark.parametrize("output_format", ["xml", "avro", "", "JSON"])
+    def test_anything_else_is_an_unsupported_format(self, output_format: str, mock_fs):
+        """Including `JSON` in the wrong case, which is a typo rather than a
+        request for a feature."""
+        with pytest.raises(ValueError, match="Unsupported format"):
+            S3Output().write(
+                self._result(), {"path": "s3://b/k", "format": output_format}
+            )
+
+    def test_the_two_messages_are_not_the_same(self, mock_fs):
+        with pytest.raises(NotImplementedError) as unimplemented:
+            S3Output().write(self._result(), {"path": "s3://b/k", "format": "parquet"})
+        with pytest.raises(ValueError) as unsupported:
+            S3Output().write(self._result(), {"path": "s3://b/k", "format": "xml"})
+
+        assert str(unimplemented.value) != str(unsupported.value)
+
+    @pytest.mark.parametrize("output_format", ["json", "csv"])
+    def test_the_formats_that_do_work_still_do(self, output_format: str, mock_fs):
+        """Non-vacuity for both classes above."""
+        S3Output().write(self._result(), {"path": "s3://b/k", "format": output_format})
+
+        assert mock_fs.open.called
