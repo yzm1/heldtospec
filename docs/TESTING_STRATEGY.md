@@ -255,10 +255,28 @@ technique for it.
       `src/` for unrelated reasons and would return a confident false negative
       on exactly the fields that turned out to be unreachable. See the open
       decision below. Still to do: capabilities no scope provides.
-- [ ] **5. Remaining hand-written lists.** Targets *partial coverage of a set*
+- [~] **5. Remaining hand-written lists.** Targets *partial coverage of a set*
       (30), a mode this project has repeated at least four times. Find lists
       that mirror something derivable and derive them. `doctor` and the remote
-      HTML guard were two; the audit is for the rest.
+      HTML guard were two; the audit found the rest by parsing every
+      module-level literal collection in `tests/` and reporting those that are
+      a *proper subset* of a derivable set -- the registry, the loader
+      extensions, the output types, the scopes, the exit codes. Eighteen hits,
+      most of them legitimate classifications that already carry an
+      exhaustiveness guard. Three were not:
+      - `test_sql_identifiers_are_validated.py` named three modules; now
+        discovers every module that splices into a SQL string. **Done.**
+      - `test_no_metric_contacts_the_network.py` verified a product-level
+        privacy claim for 3 metrics of 86, chosen because their *names*
+        suggested a remote call -- the one property a metric that phones home
+        is least likely to have. Now sweeps 47. **Done.**
+      - `test_large_file_loaders_stay_lazy.py` classified 8 extensions of 25;
+        four of the unexamined seventeen turned out to be lazy while the
+        documented list said nothing. Now exhaustive in four categories.
+        **Done.**
+      Still open: the output-type lists (`FILE_OUTPUTS` covers 4 of 11) and
+      `BATCHABLE_CHECKS` (8 hand-picked, and whether a metric batches is
+      derivable from `can_batch`).
 - [ ] **6. State machines for the other stateful surfaces.** The history DB
       (`--store-results`, `--compare-to-baseline`) and the schema cache. Same
       argument as item 1, applied where corruption handling already exists --
