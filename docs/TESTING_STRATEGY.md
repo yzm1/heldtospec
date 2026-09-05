@@ -87,7 +87,7 @@ week nothing generated sequences.
 | Exact output | most | strong | Metric values, error messages, exit codes |
 | Invariant | 9 | good | No silent NaN; a metric is pure; nulls handled |
 | Differential | 2 | good | parallel/serial, streaming/in-memory, batched/unbatched, CLI/library |
-| Metamorphic | 9 | two relations only | Row order and constant offset; scaling and duplication unclaimed |
+| Metamorphic | 11 | four relations | Row order, constant offset, scaling, and a join against a unique key; **duplication still unclaimed** |
 | Round-trip | 17 | good | Config load/dump, GX migration, envelope serialisation |
 | Snapshot / golden | 4 | deliberately small | Plugin template copies, completion scripts |
 | Characterization | 0 | correctly absent | For legacy code nobody understands; not this codebase |
@@ -142,7 +142,7 @@ invisible: the run completes, the table renders, the exit code is confident.
 |---|---|---|---|---|---|
 | `planning.py` | 774 | **4** | Name resolution, source binding, `plan_id` | A task planned against the wrong dataset; **two different configs sharing a `plan_id`** | Determinism is tested; **injectivity is not**. A collision makes two different plans indistinguishable to any cache or audit trail |
 | `planning_bindings.py` | 165 | **0** | Whether a metric can bind to a scope and columns | A binding accepted that fails at run time | Reached only through `planning`; preflight/run agreement is the property |
-| `dag.py` | 327 | 8 | Dataset construction and joins | Join semantics: `left` behaving as `inner`, row multiplication on a non-unique key | Metamorphic: a join against a unique key must not change row count |
+| `dag.py` | 327 | 8 | Dataset construction and joins | Join semantics: `left` behaving as `inner`, row multiplication on a non-unique key | Join types were already held with an exhaustiveness guard. The relation is now too: `test_a_join_does_not_change_what_the_left_table_says.py`. **A repeated right key multiplies rows with no signal at all** -- open decision below |
 
 ### Data in
 
@@ -218,7 +218,7 @@ technique for it.
       by casting the Parquet loader's columns to text: it parses fine and the
       answers move.
       `tests/property/test_every_format_reads_the_same_table.py`
-- [ ] **3. Metamorphic: scaling and duplication.** Targets *silent wrong
+- [x] **3a. Metamorphic: scaling.** Targets *silent wrong
       answer* (114) on the numeric core. Multiplying a column by k must scale
       location metrics by k, scale spread by |k| and leave ratios untouched;
       duplicating every row must leave ratios unchanged and double counts. The
@@ -226,6 +226,21 @@ technique for it.
       wrong without ever erroring. Subjects derived from the registry, and the
       classification of each metric predicted rather than measured -- measuring
       it would assert whatever the code does.
+      `tests/property/test_scaling_a_column_moves_the_right_metrics.py`, 83
+      core metrics triaged. Scoped to the core package after the sweep proved
+      environment-dependent: installing `heldtospec-llm` adds metrics to the
+      registry, so the same commit passed CI and failed for a contributor who
+      had followed GETTING_STARTED.
+- [ ] **3b. Metamorphic: duplication.** The other half, and the sharper one:
+      duplicating every row must leave ratios unchanged and double counts,
+      which is how a wrong denominator is caught. Not simply the mirror of
+      scaling -- `column_uniqueness_percentage` *halves* (distinct over a
+      doubled total), and any sample-corrected moment moves, because an `n-1`
+      denominator does not survive duplication. Each of those has to be
+      predicted from the metric's meaning, not read off a run.
+- [x] **3c. Metamorphic: a join preserves the left table's answers.** Done
+      alongside, because a fan-out join is the way row duplication actually
+      reaches a user.
 - [ ] **4. Reachability sweeps.** Targets *declared but unreachable* (29). One
       exists for exceptions; the same shape applies to config fields that no
       code path reads, capabilities no scope provides, and error codes no path
@@ -304,6 +319,29 @@ branch at all: botocore renders the error *code* into the message, so
 never saw it. The added lesson is about where the strings come from. A hint
 matched only by text the test made up is a hint that never fires in the
 field, and it passes just as green.
+
+## Open decisions this work surfaced
+
+One question the tests raised that is not a test's to answer.
+
+**A join against a repeated key multiplies rows, silently.** Three orders
+joined to a customer table with one duplicated customer come back as four,
+and `column_sum` of `amount` reports 700 where the orders total 600. A
+`row_count` threshold sees 4 where there are 3. No metric is broken; both are
+answering about a frame the configuration did not describe, and the log says
+"Dataset built successfully".
+
+This is Polars' documented join behaviour and correct as SQL, so it is a gap
+in what HeldToSpec offers rather than a defect in what it does. It matters
+here more than it would elsewhere: a tool whose purpose is to say when data
+is wrong should not silently produce wrong data on the way in.
+
+Polars can refuse it directly -- `join(..., validate="m:1")` raises when the
+right key repeats, and the default `m:m` costs nothing -- so the capability is
+one optional `JoinRule` field away. It is a config-surface addition, so it is
+recorded here rather than taken.
+`test_nothing_reports_the_multiplication` pins the current silence and is
+written to fail, with an explanation, the moment any signal is added.
 
 ## Deliberately absent
 
