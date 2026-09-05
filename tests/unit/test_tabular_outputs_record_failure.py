@@ -170,3 +170,43 @@ def test_the_console_table_is_left_plain(target, monkeypatch):
         # Writing may fail on its own terms; what matters is the frame it asked for.
         writer_cls().write(_result([VIOLATION]), {})
     assert seen == []
+
+
+def test_a_frame_that_already_has_a_status_column_is_left_alone():
+    """The other half of the early return, and the one that would raise.
+
+    `results_with_status` returns the frame untouched when it is empty *or*
+    already carries a `status` column, and only the empty half was covered.
+    A frame arriving with its own status is not hypothetical: this function
+    runs on the way into several writers, and a result that has been through
+    one of them already has the column. Falling past the guard adds a second
+    column of the same name, which polars refuses -- so the failure is not a
+    wrong label but a `DuplicateError` from inside an output writer.
+    """
+    labelled = pl.DataFrame(
+        {"metric": ["row_count"], "value": [1.0], "status": ["FAIL"]}
+    )
+
+    returned = results_with_status(
+        ValidationResult(results=labelled, violations=[], exit_code=ExitCode.SUCCESS)
+    )
+
+    assert returned.columns == ["metric", "value", "status"]
+    assert returned["status"].to_list() == ["FAIL"], (
+        "the existing label is kept, not recomputed from the violations"
+    )
+
+
+def test_the_guard_is_about_the_column_not_the_values_in_it():
+    """Any status column stops the relabelling, whatever it holds -- so an
+    empty one is still respected rather than quietly filled in."""
+    labelled = pl.DataFrame(
+        {"metric": ["row_count"], "value": [1.0], "status": [None]},
+        schema={"metric": pl.Utf8, "value": pl.Float64, "status": pl.Utf8},
+    )
+
+    returned = results_with_status(
+        ValidationResult(results=labelled, violations=[], exit_code=ExitCode.SUCCESS)
+    )
+
+    assert returned["status"].to_list() == [None]
