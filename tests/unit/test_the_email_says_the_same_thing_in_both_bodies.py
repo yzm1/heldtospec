@@ -268,6 +268,65 @@ class TestTheConfigIsCheckedBeforeConnecting:
         assert PLUGIN._validate_config(dict(SMTP))["smtp_port"] == 587
 
 
+class TestWhenItAuthenticates:
+    """Both halves of a credential, or neither.
+
+    A half-configured credential -- a username with no password, which is what
+    an unset environment variable leaves behind -- must not be sent. Loosening
+    the conjunction hands `smtp.login` a `None` and turns a missing
+    configuration value into a stack trace from inside smtplib, at the point
+    where the notification about a failed run is being delivered.
+    """
+
+    @staticmethod
+    def _login_calls(**credentials) -> list:
+        from unittest.mock import MagicMock, patch
+
+        smtp = MagicMock()
+        config = {**SMTP, **credentials}
+        settings = PLUGIN._validate_config(dict(config))
+        message = PLUGIN._build_message(
+            _Result(passed=True, violations=[]), config, settings
+        )
+
+        with patch("smtplib.SMTP", return_value=smtp):
+            PLUGIN._send_email(message, settings, config)
+
+        return smtp.login.call_args_list
+
+    def test_both_credentials_present_logs_in(self):
+        calls = self._login_calls(smtp_username="u", smtp_password="p")
+
+        assert len(calls) == 1
+        assert calls[0].args == ("u", "p")
+
+    def test_a_username_with_no_password_does_not(self):
+        assert self._login_calls(smtp_username="u") == []
+
+    def test_a_password_with_no_username_does_not(self):
+        assert self._login_calls(smtp_password="p") == []
+
+    def test_neither_does_not(self):
+        assert self._login_calls() == []
+
+    def test_the_message_is_sent_either_way(self):
+        """Non-vacuity, and the behaviour that matters: an unauthenticated
+        relay is a normal configuration, so withholding the login must not
+        withhold the mail."""
+        from unittest.mock import MagicMock, patch
+
+        smtp = MagicMock()
+        settings = PLUGIN._validate_config(dict(SMTP))
+        message = PLUGIN._build_message(
+            _Result(passed=True, violations=[]), SMTP, settings
+        )
+
+        with patch("smtplib.SMTP", return_value=smtp):
+            PLUGIN._send_email(message, settings, SMTP)
+
+        assert smtp.send_message.call_count == 1
+
+
 class TestTheSubject:
     @staticmethod
     def _subject(config: dict, *, passed: bool) -> str:

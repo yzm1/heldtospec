@@ -364,6 +364,7 @@ of what that looks like.
 | `metrics/network/source_validation.py` | 33/45 (73.3%) | **42/45 (93.3%)** | 3, redundant since the SSRF fix, monitored by an invariant |
 | `evaluation_strategies.py` | 19/22 (86.4%) | **22/22 (100%)** | none |
 | `errors.py` | 31/52 (59.6%) | **52/52 (100%)** | none |
+| `output/slack.py`, `teams.py`, `email.py` | 69/107 (64.5%) | **106/107 (99.1%)** | measured together; siblings |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -887,6 +888,39 @@ survived, and removing a `not` inverts the contract exactly -- the key written
 when nothing was supplied, omitted when something was. The table that fixes it
 is checked for exhaustiveness against the module, and that check failed on its
 first run over a field that is not a detail at all.
+
+The three notification writers were then measured as a set rather than in
+turn, because the sibling rule predicts what a set will contain. It did.
+`output/slack.py` came in at 23 of 32 and `output/teams.py` at 18 of 36, and
+the two survivor lists were largely *the same shapes*: the config name and its
+fallbacks, three plural ternaries each, the guard on whether a violation line
+carries a comparison, the truncation notice and the subtraction behind it, and
+the conjunction deciding whether a violations section appears at all.
+
+Then the rule caught the person applying it. The commit that fixed Teams --
+whose message argued against stopping at the sibling -- omitted one of the
+Slack tests, and two mutants survived on exactly that omission. **Knowing the
+rule is not applying it**, and the measurement is what said so. That is the
+argument for the exit criterion being a measurement rather than a checklist,
+made against the author of the checklist.
+
+`output/email.py` is the strongest case of the shape and suggested its own
+remedy. It sends `multipart/alternative`, so every one of those contracts
+exists **twice in one file** -- once for the text body, once for HTML -- and
+the recipient's mail client decides which they will ever see. Asserting each
+separately is what had just failed. So the two bodies are cross-checked
+against each other instead: if the text says fifteen more violations and the
+HTML says twenty-five, one is wrong whichever is right, and no single-sided
+assertion can see it.
+
+That is the second time this construction has been the answer, after the two
+threshold implementations in `validation/`. The general form is worth stating:
+**where a codebase renders one fact twice, make the renderings check each
+other.** It costs one test, it needs no decision about which is canonical, and
+it catches the failure that actually happens -- one of them being edited
+alone. Agreement is not correctness, so the absolute value is still pinned
+once, and the case table is checked for exercising both answers, since a table
+where nothing is ever truncated makes every agreement trivially true.
 
 `metrics/validity/` was measured next, seven modules at once, and the sweep
 produced two lessons about the *instrument* before it produced anything about
