@@ -3,6 +3,8 @@ from unittest.mock import MagicMock, patch
 import polars as pl
 import pytest
 
+from heldtospec.errors import OutputWriteError
+
 # We need to install prometheus_client or mock it if not present
 # The implementation handles ImportError gracefully, but for testing we assume we can mock it
 # or that we are in environment where we can install it.
@@ -280,11 +282,24 @@ class TestThePushGatewayUrlIsMasked:
 
         # An unroutable host so push_to_gateway fails fast.
         url = "http://user:hunter2@127.0.0.1:1/"
-        with caplog.at_level(logging.ERROR):
+        with (
+            caplog.at_level(logging.ERROR),
+            pytest.raises(OutputWriteError) as excinfo,
+        ):
             PrometheusOutput().write(Result(), {"push_gateway": url})
+
         messages = " ".join(record.getMessage() for record in caplog.records)
         assert messages, "the failure was not logged"
         assert "hunter2" not in messages, messages
+
+        # The raised message is a second surface, added when this output
+        # started reporting its failures instead of swallowing them: a
+        # `required: true` push that could not reach its gateway now exits 7,
+        # and the error text reaches the action log and the envelope. It is
+        # raised `from None` so the unmasked original is not chained to it.
+        assert "hunter2" not in str(excinfo.value), excinfo.value
+        assert excinfo.value.__cause__ is None
+        assert "gateway" in str(excinfo.value)
 
     def test_the_masker_is_called_by_this_module(self):
         import inspect

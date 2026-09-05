@@ -1,9 +1,17 @@
 """Which public exception classes a caller can actually catch.
 
-`heldtospec.__all__` exports 37 exception classes. Fourteen are raised or caught
-somewhere in the package. The other 23 are exported, rendered in the API
-reference, and never occur: a caller can write `except heldtospec.OutputWriteError`
+`heldtospec.__all__` exports 37 exception classes. Fifteen are raised or caught
+somewhere in the package. The other 22 are exported, rendered in the API
+reference, and never occur: a caller can write `except heldtospec.SchemaError`
 around every call they make and it will never fire.
+
+`OutputWriteError` was the example in this paragraph until it stopped being
+true. The Prometheus output caught its own write failures and returned
+normally, so a `required: true` output that could not be written exited 0; it
+now raises `OutputWriteError`, and this list shrank by one. That is the shape
+the list is meant to have -- an entry leaves it when someone gives the
+exception a reason to exist, and the test says so rather than the list quietly
+going stale.
 
 That is not a bug in itself -- an exception hierarchy is often designed ahead
 of the code that raises from it -- but 23 of 37 is most of the surface, and
@@ -48,7 +56,6 @@ NEVER_RAISED = {
     "MetricTimeoutError",
     "OutputError",
     "OutputSerializationError",
-    "OutputWriteError",
     "QueryExecutionError",
     "ResourceExhaustedError",
     "RetryExhaustedError",
@@ -117,7 +124,8 @@ def test_a_listed_exception_is_at_least_constructible(name):
 
 def test_the_reachable_ones_are_the_documented_majority_case():
     """Recorded as a measurement so the ratio is visible when the decision is
-    made: 14 of 37 when this was written."""
+    made: 14 of 37 when this was written, 15 of 37 once `OutputWriteError`
+    earned its place."""
     source = _package_source()
     reachable = [n for n in _public_exceptions() if _is_reachable(n, source)]
     assert len(reachable) + len(NEVER_RAISED) == len(_public_exceptions())
