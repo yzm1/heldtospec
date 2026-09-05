@@ -64,6 +64,25 @@ def _config(tmp_path, data, tasks):
     return path
 
 
+def _columns_measured(output: str) -> int:
+    """How many distinct columns the run got a `column_median` answer for.
+
+    The results table prints one row per (task, metric, column), so the number
+    of columns carrying a measurement is exactly how far the run got. Counting
+    one metric rather than all four keeps the number equal to the column count
+    and independent of how many checks the config happens to name.
+    """
+    return len(
+        {
+            line.split("column_median")[1].split()[1]
+            for line in output.splitlines()
+            if "column_median" in line
+            and len(line.split("column_median")) > 1
+            and len(line.split("column_median")[1].split()) > 1
+        }
+    )
+
+
 #: Printed once startup is done and the signal handler is installed. Waiting for
 #: it beats sleeping: a fixed delay raced startup and the SIGINT arrived before
 #: anything could catch it, killing the process outright (exit -2) rather than
@@ -144,8 +163,23 @@ def _run_and_interrupt(config, signals=1, after=0.4, extra=()):
 
 @pytest.fixture(scope="module")
 def uninterrupted(tmp_path_factory, data):
-    """How long the one-task run takes when nobody stops it. Everything below
-    is relative to this, so the assertions mean the same thing on any machine."""
+    """A complete one-task run: how long it took, and how much it measured.
+
+    The duration is kept only for the sanity check below -- a run that
+    finishes too quickly cannot be interrupted at all. It is deliberately
+    *not* what the cancellation assertion compares against any more.
+
+    Comparing the interrupted run's wall clock to this one's meant comparing
+    two subprocesses that ran at different moments under different load. Under
+    `-n auto`, which is how CONTRIBUTING says to run the suite and how CI does,
+    that is a coin flip: a full-suite run measured the interrupted case at
+    16.16s against a 13.10s baseline and failed, while the same test passed
+    alone in 60s. The sibling test below records the same lesson from the same
+    cause.
+
+    So what is compared instead is the work: a complete run measures every
+    column, and a run that stopped early cannot have. That is a fact about
+    what happened rather than about how busy the machine was."""
     tmp_path = tmp_path_factory.mktemp("baseline")
     started = time.time()
     completed = subprocess.run(
@@ -164,18 +198,27 @@ def uninterrupted(tmp_path_factory, data):
     elapsed = time.time() - started
     assert completed.returncode == 0
     assert elapsed > 2.0, f"run finishes in {elapsed:.2f}s; too fast to interrupt"
-    return elapsed
+
+    measured = _columns_measured(completed.stdout)
+    assert measured > 1, (
+        f"a complete run measured {measured} columns; there is no room below "
+        "it for an interrupted run to measure fewer"
+    )
+    return measured
 
 
 def test_a_single_task_run_stops_when_interrupted(tmp_path, data, uninterrupted):
-    exit_code, elapsed, output = _run_and_interrupt(_config(tmp_path, data, tasks=1))
+    exit_code, _, output = _run_and_interrupt(_config(tmp_path, data, tasks=1))
 
     assert exit_code == 9, f"expected CANCELLED, got {exit_code}"
-    assert elapsed < uninterrupted, (
-        f"the run took {elapsed:.2f}s against an uninterrupted {uninterrupted:.2f}s "
-        "- it did not stop, it merely reported that it had"
-    )
     assert "cancel" in output.lower()
+
+    measured = _columns_measured(output)
+    assert measured < uninterrupted, (
+        f"the run measured {measured} of the {uninterrupted} columns a "
+        "complete run measures - it did not stop, it merely reported that it "
+        "had"
+    )
 
 
 def test_a_multi_task_run_still_stops(tmp_path, data, uninterrupted):
