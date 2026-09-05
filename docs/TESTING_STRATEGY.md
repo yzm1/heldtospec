@@ -345,6 +345,7 @@ of what that looks like.
 | `resilience.py` | 14/16 (87.5%) | **16/16 (100%)** | none |
 | `metric_loader.py` | 23/32 (71.9%) | **25/32 (78.1%)** | 7, argued: 3 log-only, 3 strategy-not-contract, 1 unreachable |
 | `planning.py` | 41/49 (83.7%) | **49/49 (100%)** | none |
+| `anomaly/detectors.py` | 46/90 (51.1%) | **90/90 (100%)** | none |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -564,7 +565,50 @@ Writing one of these tests demonstrated the check it was about: planning
 *refused* `value_anomaly_zscore` under `each_column`, because that scope
 provides ITERATES_OVER_COLUMNS and not ordering. The test uses `grouped`,
 which provides both.
-answer.
+
+`anomaly/detectors.py` measured 46 of 90 -- the lowest baseline in this table,
+in the module that decides whether `heldtospec watch` raises an alert, at a
+reach of one test file. It is the sharpest instance of the point made above:
+**reach counts files, not rigour.**
+
+The surviving half had one shape, and it is the `ratelimit/bucket.py` finding
+again in a different module: **the control flow was held and the amounts were
+free.** Every test asked *whether* a value was an anomaly; none asked *how
+much*. So `is_anomaly` was pinned everywhere while the numbers around it moved
+untouched -- which multiplier each `sensitivity` maps to, where the boundary
+sits, where the severity bands step, what the score counts, and every
+statistic `learn` writes down.
+
+Twice is enough to name it. Wherever a function returns a judgement alongside
+the evidence for it, the judgement is what the caller branches on, so it is
+what a test reaches for -- and the evidence, which is the part a human reads,
+goes unasserted. `ThresholdViolation` has the same shape (a verdict, plus the
+`value` and `threshold` that produced it), and so does every metric result
+carrying a number beside its outcome. Worth checking for first in whatever is
+measured next: find the returns that carry both, and see which half the suite
+is asking about.
+
+The magnitudes are not decoration. `sensitivity: high` is a promise about how
+far a metric may drift before somebody is woken up; the severity band decides
+whether that happens at 3am; the score is the column an operator sorts by. All
+three could be changed without a test noticing.
+
+Two things made the fix stick. The multipliers are read back through
+`expected_range` -- what the detector *published* -- rather than by calling the
+private lookup, so a test cannot keep passing after its result stops being
+used. And IQR's hand-rolled quantile is checked against
+`statistics.quantiles(method="inclusive")` over random samples: a second
+implementation of the same definition is an oracle, whereas numbers read off a
+run and pasted into a test are a transcription of the bug.
+
+The last cluster was the `or`-chain again -- the shape this document has now
+recorded in `ingest/utils.py`, `ingest/core.py`, `dag.py`, `planning.py` and
+here. Each detector guards on `a is None or b is None`, only the all-missing
+case was ever tried, and past the guard the failure is a `TypeError` from
+`None - None` blamed on arithmetic rather than on the baseline file. It has two real causes here -- changing `algorithm:` against a
+baseline keyed by metric rather than by algorithm, and a hand-edited JSON
+baseline whose every field is optional by construction.
+
 
 ## Open decisions this work surfaced
 

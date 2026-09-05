@@ -6,6 +6,32 @@ from ..log import logger
 from .models import Baseline, MetricIdentity
 
 
+def _parse_record(key: str, file_path: Path, value: object) -> Baseline | None:
+    """Parse one stored record, or report it unreadable and treat it as absent.
+
+    Three places read records out of a baseline file, and each one used to
+    decide for itself what a malformed record meant. Two settled on "a record
+    we cannot parse is a baseline we do not have"; the third -- the legacy-key
+    branch of `load` -- kept raising, so the same damaged bytes made
+    `list_baselines` return cleanly and `load` die with a pydantic traceback.
+    Deciding it once is what stops a fourth reader from diverging again.
+
+    `save` deliberately does not come through here: it parses a legacy record
+    only to decide whether the entry it is superseding is really the same
+    metric, and a record it cannot read is simply one it must not delete.
+    """
+    try:
+        return Baseline.model_validate(value)
+    except (TypeError, ValueError) as exc:
+        logger.error(
+            "Baseline record %r in %s is unreadable (%s); treating it as absent.",
+            key,
+            file_path,
+            exc.__class__.__name__,
+        )
+        return None
+
+
 class BaselineStore:
     """
     Persists and retrieves Baseline objects.
@@ -97,31 +123,22 @@ class BaselineStore:
         except json.JSONDecodeError:
             return None
 
+        # Consistent with the unreadable-file path above, which returns None:
+        # a record we cannot parse is a baseline we do not have. Logged rather
+        # than swallowed, so it is not indistinguishable from never having been
+        # written.
         key = identity.to_key()
         if key in data:
-            try:
-                return Baseline.model_validate(data[key])
-            except (TypeError, ValueError) as exc:
-                # Consistent with the unreadable-file path above, which returns
-                # None: a record we cannot parse is a baseline we do not have.
-                # Logged rather than swallowed, so it is not indistinguishable
-                # from never having been written.
-                logger.error(
-                    "Baseline record %r in %s is unreadable (%s); treating it "
-                    "as absent.",
-                    key,
-                    file_path,
-                    exc.__class__.__name__,
-                )
-                return None
+            return _parse_record(key, file_path, data[key])
 
         # Baselines written before canonical identity keys used a delimiter
         # join. Read those files during migration, but verify the embedded
         # identity because the legacy representation was not injective.
-        legacy_value = data.get(identity._legacy_key())
+        legacy_key = identity._legacy_key()
+        legacy_value = data.get(legacy_key)
         if legacy_value is not None:
-            baseline = Baseline.model_validate(legacy_value)
-            if baseline.identity == identity:
+            baseline = _parse_record(legacy_key, file_path, legacy_value)
+            if baseline is not None and baseline.identity == identity:
                 return baseline
         return None
 
@@ -146,22 +163,15 @@ class BaselineStore:
                     )
                     continue
                 for key, value in data.items():
-                    try:
-                        baseline = Baseline.model_validate(value)
-                    except (TypeError, ValueError) as exc:
-                        # One damaged record must not take the rest with it.
-                        # The unreadable-*file* path above logs and continues
-                        # for exactly this reason - "say so rather than
-                        # returning a silently short list" - but a malformed
-                        # record inside a readable file raised straight out of
-                        # `list_baselines`, which is worse than a short list:
-                        # it is no list at all, for every dataset in the store.
-                        logger.error(
-                            "Skipping unreadable baseline record %r in %s (%s).",
-                            key,
-                            file_path,
-                            exc.__class__.__name__,
-                        )
+                    # One damaged record must not take the rest with it. The
+                    # unreadable-*file* path above logs and continues for
+                    # exactly this reason - "say so rather than returning a
+                    # silently short list" - but a malformed record inside a
+                    # readable file raised straight out of `list_baselines`,
+                    # which is worse than a short list: it is no list at all,
+                    # for every dataset in the store.
+                    baseline = _parse_record(key, file_path, value)
+                    if baseline is None:
                         continue
                     # Filter on identity, not just on which file it came from:
                     # relying on the filename alone leaked other datasets'
