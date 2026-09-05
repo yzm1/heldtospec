@@ -359,6 +359,7 @@ of what that looks like.
 | `metrics/completeness.py` | 4/4 (100%) | 4/4 (100%) | none, already held |
 | `validation/builtin_validators.py` | 47/55 (85.5%) | **55/55 (100%)** | none |
 | `validation/validators.py` | 26/28 (92.9%) | **28/28 (100%)** | none |
+| `metrics/validity/*` (7 modules) | 114/120 (95.0%) | **119/120 (99.2%)** | 1, a guard that states its condition twice |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -813,6 +814,36 @@ answer, making them check each other is cheaper than deciding which is
 canonical -- and it catches the failure that actually happens, which is one of
 them being edited alone.
 
+`metrics/validity/` was measured next, seven modules at once, and the sweep
+produced two lessons about the *instrument* before it produced anything about
+the code.
+
+**A low score is a claim about the reach list before it is a claim about the
+tests.** `validity/constraints.py` came back at 35%, the lowest reading since
+`anomaly/detectors.py`, and the cause was a test file left out of the reach
+list -- `tests/unit/test_expr_check.py` covers exactly the branches that
+appeared to survive. Measured with it, the module is at 100%. Verifying the
+reach is the first move on a surprising number, not the last; without it the
+next hour goes into writing a test file for behaviour that is already held.
+
+**And the driver could silently report a score it had not measured.**
+`tools/mutate.py` built its worker trees under a fixed `/tmp/heldtospec-mutate`,
+and `_make_worktrees` begins by deleting whatever is already at `w0..wN`. Two
+concurrent runs therefore delete each other's trees mid-flight. The visible
+symptom is the "not in HEAD" refusal firing on committed paths, which is how
+it was found. The invisible one is the hazard that refusal exists to prevent
+and its comment describes: a worker reading an incomplete tree fails to
+*collect*, pytest exits nonzero, and nonzero is indistinguishable from a
+killed mutant. Every score in this table was measured serially so none is
+affected, but measuring several modules at once is the obvious thing to do and
+must not be the dangerous thing to do. Each run now gets its own directory and
+removes it afterwards.
+
+The code findings were smaller: a timed reference truncated to midnight, an
+awareness mismatch polars would refuse, and a single-value range. All are the
+same shape this document has recorded throughout -- a configured quantity
+whose exact value nothing asserted.
+
 
 ## Open decisions this work surfaced
 
@@ -865,6 +896,31 @@ computed over. Either is a maintainer's call, so
 `TestTheDtypesItDeclinesEvenThoughPolarsWouldAnswer` pins the present answer
 and asserts the polars behaviour beside it, so a change is deliberate rather
 than a side effect of touching the guard.
+
+**`regex_match` runs two regex engines and the column's dtype picks which.**
+Rust's engine is linear in the input, which is why it is tried first: a
+user-supplied pattern handed to Python's `re` can backtrack for hours. But the
+choice is made by `any(not isinstance(value, str) ...)`, so a column of
+strings goes to Rust and a column of anything else goes to Python -- the
+engine rides along with the dtype rather than with the pattern.
+
+The two are not the same dialect:
+
+    [[:digit:]]   String column of "123", "456"   ->  100.0
+    [[:digit:]]   Int64  column of  123 ,  456    ->    0.0
+
+Rust supports POSIX character classes and `re` reads them as a nested set. The
+mirror case is `a$` against a value ending in a newline, where Python matches
+and Rust does not. So the same pattern can mean two things in one config
+depending on which column it is pointed at, and nothing says so.
+
+Neither fix is free. Always using `re` gives up the linear-time guarantee the
+fallback was built for. Always using Rust means casting dates and numbers to
+text by Polars' rules rather than Python's `str()`, which the code avoids
+deliberately -- `details['dtype']` exists to record what was matched against.
+A third option is to document the dialect and validate patterns against it.
+`test_which_regex_dialect_a_column_gets.py` pins both engines' answers so the
+difference is visible rather than latent.
 
 ## Deliberately absent
 
