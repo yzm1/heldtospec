@@ -344,6 +344,7 @@ of what that looks like.
 | `dag.py` | 22/24 (91.7%) | **24/24 (100%)** | none |
 | `resilience.py` | 14/16 (87.5%) | **16/16 (100%)** | none |
 | `metric_loader.py` | 23/32 (71.9%) | **25/32 (78.1%)** | 7, argued: 3 log-only, 3 strategy-not-contract, 1 unreachable |
+| `planning.py` | 41/49 (83.7%) | **49/49 (100%)** | none |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -539,7 +540,30 @@ protects is object identity that no registry assertion can see; and one
 `list[str]`.
 
 Forcing those would raise the number and hold nothing. **A score is evidence,
-not the goal** -- the goal is that every survivor has been read and has an
+not the goal** -- the goal is that every survivor has been read and has an answer.
+
+`planning.py` was measured last of the core modules and is the one where the
+consequences are furthest from where they would be noticed. A plan is
+immutable and `plan_id` is a hash *of* it, so a field that quietly empties does
+not merely lose information -- it changes the identity two runs are compared
+by, and a stored baseline stops matching a config that has not changed.
+
+Three of its survivors were of that kind. `capabilities or ()` becoming `and`
+records no capabilities for a metric that declares them, which is what
+preflight compatibility is checked against, so an incompatible metric and scope
+pass planning and fail at run time as a metric error blamed on the data.
+`planned != current or planned.implementation_ref is not current.implementation_ref`
+becoming `and` stops the plan noticing a *swapped implementation*: since
+`implementation_ref` is `compare=False`, two identities naming the same plugin
+at the same version are equal while pointing at different objects, and the
+object check is the only thing that sees a reload or a shadowing
+distribution. And the loader-identity guard credits a `.sqlite` source with a
+loader it never calls, because `get_loader(".sqlite")` happens to answer.
+
+Writing one of these tests demonstrated the check it was about: planning
+*refused* `value_anomaly_zscore` under `each_column`, because that scope
+provides ITERATES_OVER_COLUMNS and not ordering. The test uses `grouped`,
+which provides both.
 answer.
 
 ## Open decisions this work surfaced
