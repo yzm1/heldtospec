@@ -364,7 +364,7 @@ of what that looks like.
 | `metrics/network/source_validation.py` | 33/45 (73.3%) | **42/45 (93.3%)** | 3, redundant since the SSRF fix, monitored by an invariant |
 | `evaluation_strategies.py` | 19/22 (86.4%) | **22/22 (100%)** | none |
 | `errors.py` | 31/52 (59.6%) | **52/52 (100%)** | none |
-| `output/slack.py`, `teams.py`, `email.py` | 69/107 (64.5%) | **106/107 (99.1%)** | measured together; siblings |
+| `output/slack.py`, `teams.py`, `email.py` | 69/107 (64.5%) | **107/107 (100%)** | measured together; siblings |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
