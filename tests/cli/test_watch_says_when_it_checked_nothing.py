@@ -83,8 +83,18 @@ def test_a_baseline_below_the_minimum_is_reported_as_unchecked(workspace):
     completed = _detect(workspace, 500)
 
     assert "Nothing was checked" in completed.stdout, completed.stdout
-    assert "8" in completed.stdout, "say how short the baseline is"
-    assert "10" in completed.stdout, "say what is required"
+
+    # Matched as the phrases that carry the numbers, not as the digits. The
+    # run prints a results table over 500 rows, so `"8" in stdout` and
+    # `"10" in stdout` are true of almost any output -- including one that
+    # reported the wrong figures, or none at all. The digit has to be read in
+    # the sentence that explains it.
+    assert "below the 10-sample minimum" in completed.stdout, (
+        "say what is required, in the sentence that explains it:\n" + completed.stdout
+    )
+    assert "the smallest has 8" in completed.stdout, (
+        "say how short the baseline is:\n" + completed.stdout
+    )
     assert "No anomalies detected" not in completed.stdout, (
         "a clean bill for a check that never ran:\n" + completed.stdout
     )
