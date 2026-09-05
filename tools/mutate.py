@@ -29,6 +29,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import tokenize
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -204,7 +205,16 @@ def main(argv: list[str]) -> int:
     parser.add_argument("target", help="Module to mutate, relative to the repo root")
     parser.add_argument("tests", nargs="+", help="Test paths the mutants must survive")
     parser.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 4))
-    parser.add_argument("--scratch", default="/tmp/heldtospec-mutate")
+    parser.add_argument(
+        "--scratch",
+        default=None,
+        help=(
+            "Where to build the worker trees. Defaults to a directory unique "
+            "to this run, which is removed afterwards. Pass a path to keep "
+            "the trees for inspection -- but not while another run is using "
+            "it: see below."
+        ),
+    )
     arguments = parser.parse_args(argv[1:])
 
     root = Path(__file__).resolve().parent.parent
@@ -214,7 +224,41 @@ def main(argv: list[str]) -> int:
         print("no mutable operators found", file=sys.stderr)
         return 2
 
-    scratch = Path(arguments.scratch)
+    # Unique per run, because `_make_worktrees` starts by deleting whatever is
+    # already at `w0..wN`. Two runs sharing one scratch directory therefore
+    # delete each other's trees mid-flight, and the second one's copy lands on
+    # top of the first one's workers while they are reading. The visible
+    # symptom is the refusal below firing on paths that are plainly in HEAD.
+    # The invisible one is worse and is the same hazard that refusal exists
+    # for: a worker reading a tree that is missing files fails to collect, the
+    # nonzero exit is indistinguishable from a killed mutant, and the run
+    # reports a score it did not measure. Measuring several modules at once is
+    # the obvious thing to do, so it must not be the dangerous thing to do.
+    if arguments.scratch is not None:
+        scratch = Path(arguments.scratch)
+        remove_when_done = False
+    else:
+        scratch = Path(tempfile.mkdtemp(prefix="heldtospec-mutate-"))
+        remove_when_done = True
+
+    try:
+        return _measure(
+            root, source, positions, trees_root=scratch, arguments=arguments
+        )
+    finally:
+        if remove_when_done:
+            shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _measure(
+    root: Path,
+    source: str,
+    positions: list,
+    *,
+    trees_root: Path,
+    arguments: argparse.Namespace,
+) -> int:
+    scratch = trees_root
     scratch.mkdir(parents=True, exist_ok=True)
     trees = [str(t) for t in _make_worktrees(root, scratch, arguments.workers)]
 
