@@ -25,7 +25,7 @@
         "python-api-users"
       ],
       "fingerprints": {
-        "exact": "860b9cb52ee969a68f745804f16a2cd77ef905f345e7335b93e3d52b1203bbec",
+        "exact": "653e7a9f9b05ffc71c43e6baeb7500a938d52dd1e0bcd492ff796d9c08fa3a82",
         "behavior": "c6dde266bd1c53d72c518bac5937ad1aeb3ca991e13a7dd1b0e390c3d638ebcb",
         "boundary": "a9523a165a343affe01daae6e959a449026057867a1da647c205431fe73358ab",
         "compat": null
@@ -185,7 +185,7 @@
         "documentation-readers"
       ],
       "fingerprints": {
-        "exact": "ec3ab953877055c1c513588d0db73ddf47be177a78f0eda7398b950d743024f4",
+        "exact": "f3f6ff6357073ff17d036b7f91b43a33549ca4e6d5f95fa08f07d3955363971c",
         "behavior": null,
         "boundary": "ad13547e97b3fc28c74ffeea2d51be6f75f224609afcddcc9031706dbd239930",
         "compat": null
