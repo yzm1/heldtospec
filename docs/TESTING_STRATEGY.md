@@ -332,7 +332,7 @@ of what that looks like.
 | `ingest/json_streaming.py` | 22/32 (68.8%) | **30/32 (93.8%)** | 2, both the same batch-flush bound, measured equivalent |
 | `memory/utils.py` | 12/21 (57.1%) | **21/21 (100%)** | none |
 | `ingest/utils.py` | 28/38 (73.7%) | **37/38 (97.4%)** | 1, a defensive check, measured equivalent |
-| `pipeline_executor.py` | 52/85 (61.2%) | **63/85 (74.1%)** | 22, in progress |
+| `pipeline_executor.py` | 52/85 (61.2%) | **84/85 (98.8%)** | 1, equivalent by the shape of the code |
 | `validator.py` | 45/53 (84.9%) | **52/53 (98.1%)** | 1, measured equivalent over all 86 metrics |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
@@ -393,9 +393,17 @@ precedence rules were the valuable part: a global error becomes DATA_ERROR
 *unless* the run is already PARTIAL, and violations become
 THRESHOLD_VIOLATION *unless* any record is an error. Both are `and`/`or`
 swaps away from silently reporting the wrong kind of problem, and neither
-changes anything a test looking only at "did it fail" would see. This module
-is not finished: 22 survivors remain, in the task-result region and the
-argument-checking helpers.
+changes anything a test looking only at "did it fail" would see. Finishing it took five more files and turned up
+the same lesson repeatedly: every survivor was a *value nobody read* or a
+*fallback nobody reached*. A task's duration and memory, the duration in a
+hook payload, the planner's reason for a missing source, the message a hook
+gets for a failure with no message -- each is produced on a path the tests
+exercised and asserted by none of them.
+
+The last survivor is equivalent by the shape of the code rather than by
+sampling: the mutated clause is the left operand of `... or already_recorded`,
+and every path reaching that handler has appended the task's result first, so
+the expression is `X or True` whatever X is.
 
 `validator.py` is the counter-example, and worth recording as one: it started
 at 84.9% with no cluster, the highest baseline measured here. A well-held

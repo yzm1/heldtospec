@@ -25,6 +25,18 @@ per task, and a run that aborted stops where it stopped. Three tasks are used
 throughout so that "stopped early" and "ran everything" are different numbers
 rather than the same one.
 
+Mutation score for `pipeline_executor.py`: 84 of 85, with this file and the
+five beside it. The survivor is `isinstance(error, RuntimeError) and
+"Aborting" in str(error)` becoming `or`, and it is equivalent -- by the shape
+of the code rather than by sampling. That clause is the left operand of
+`... or already_recorded`, and on every path that reaches this handler
+`already_recorded` is true: `results.append(result)` runs immediately before
+`_record_task_result`, and `_record_task_result` is the only statement in that
+`try` which can raise an exception the generic handler sees. `_run_single_task`
+catches everything itself except the three it re-raises, and those are taken by
+the earlier `except`. So the expression is `X or True` whatever X is, and no
+mutation of X can change it.
+
 The second half of this file covers the neighbouring decision, which turns a
 pipeline-level METRIC_ERROR into *this* task's status. It is the branch that
 answers "some metrics failed -- was it mine?", and it was reported by a log
