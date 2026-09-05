@@ -191,6 +191,30 @@ def outlier_count(
             if mean is None or std is None or std == 0:
                 return MetricResult(value=0)
 
+            if math.isnan(mean) or math.isnan(std):
+                # Polars propagates NaN through `mean` and `std`, and every
+                # comparison against a NaN limit is False -- so a single NaN
+                # anywhere in the column made this return 0. Not a NaN value,
+                # not an error: a clean-looking zero, on the dirtiest data.
+                #
+                #   [10.0] * 30 + [1000.0, 2000.0]            -> 2 outliers
+                #   the same column with one NaN appended     -> 0 outliers
+                #
+                # This is the same family as `column_skewness` and
+                # `column_kurtosis` further down, which already refuse to
+                # report a NaN, and it answers the same way they do. The IQR
+                # method is unaffected: it compares against quantiles, which
+                # polars leaves finite.
+                return MetricResult(
+                    value=None,
+                    error=(
+                        f"Column {col_name} contains NaN, so its mean and "
+                        f"standard deviation are NaN and no value can be "
+                        f"compared against them. Filter or fill NaN before "
+                        f"counting Z-score outliers, or use method='iqr'."
+                    ),
+                )
+
             # |(x - mean) / std| > threshold
             # => |x - mean| > threshold * std
 

@@ -93,6 +93,41 @@ class TestThePSINumber:
 
         assert forward == pytest.approx(backward, rel=1e-9)
 
+    def test_it_is_never_negative(self):
+        """PSI is a divergence: every term is `(a - e) * ln(a / e)`, and the
+        two factors always share a sign, so no term can be negative.
+
+        The closed form above is evaluated against a 50/50 expected split,
+        where the expected share is the same in both bins -- and on a uniform
+        expected distribution a ratio and a product inside the logarithm give
+        the *same* answer, because the difference between them is
+        `2 * sum((a - e) * ln e)` and `sum(a) = sum(e) = 1`. So it takes an
+        uneven expected split to tell them apart, and the property that
+        separates them is this one: with unequal bins the product form goes
+        negative, which no divergence can.
+
+        The expected column below carries ties, so two of its quantile edges
+        coincide and collapse, leaving bins of unequal width.
+        """
+        tied_expected = [0.0] * 40 + [float(i) for i in range(1, 61)]
+        drifted = [0.0] * 10 + [float(i) for i in range(1, 91)]
+
+        for buckets in (2, 3, 4, 5, 10):
+            value = _psi(drifted, tied_expected, buckets=buckets).value
+            assert value >= 0.0, f"PSI went negative at buckets={buckets}: {value}"
+
+    def test_it_grows_as_the_two_distributions_move_apart(self):
+        """The other half of being a divergence, and the reason a band like
+        0.25 means anything at all."""
+        base = [float(i) for i in range(100)]
+        readings = [
+            _psi([x + shift for x in base], base, buckets=5).value
+            for shift in (0, 10, 25, 50, 100)
+        ]
+
+        assert readings == sorted(readings), readings
+        assert readings[0] == 0.0
+
     def test_asking_for_more_buckets_still_returns_a_number(self):
         """Non-vacuity for the bin-edge arithmetic: the count of edges is
         `buckets + 1`, and getting it wrong leaves `np.histogram` with a bin

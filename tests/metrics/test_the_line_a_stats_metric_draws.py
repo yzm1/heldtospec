@@ -31,6 +31,28 @@ exactly on its bound is inside it. `outlier_count` counts rows *beyond* the
 whisker, `percentile_bounds` and `correlation_bounds` ask whether a value has
 *left* the range. That reading matches the documented rule for each, and it is
 the one an operator assumes when they write a limit down.
+
+**Four survivors in this module are equivalent and are left alive**, argued
+here rather than forced:
+
+* `q1 is None or q3 is None` in `outlier_count`. Both quantiles come from one
+  aggregation over one column, and a column that yields a null quantile
+  yields null for every quantile -- checked across empty, all-null, single-row
+  and all-NaN columns, where the two are always null together. An `and` here
+  cannot behave differently.
+* `if p > 0` in `column_entropy`. The probabilities come from `value_counts`
+  divided by their own total, so every one is at least `1 / total` and none
+  can be zero. `>=` admits a case that does not arise.
+* `normalize and n_unique > 1`, also in `column_entropy`. With one distinct
+  value the entropy is already `0.0` (`-1 * ln(1)`), and the normalising
+  branch divides it by a guarded zero and returns `0.0` as well. Both
+  readings give the same number.
+* `max_entropy > 0` in the same expression, reached only where
+  `n_unique > 1`, so `ln(n_unique)` is at least `ln(2)`.
+
+A fifth, `is_numeric = a.is_numeric() and b.is_numeric()` in the PSI metric,
+is equivalent because the guard fourteen lines above already returns when the
+two differ -- so at that point they are known equal and `and` and `or` agree.
 """
 
 from __future__ import annotations
@@ -380,3 +402,66 @@ class TestAColumnThatCannotSupportTheStatistic:
 
         assert result.error is None
         assert isinstance(result.value, float)
+
+
+class TestANaNInTheColumn:
+    """A single NaN made the Z-score method report no outliers at all.
+
+    Polars propagates NaN through `mean` and `std`, and every comparison
+    against a NaN limit is False. So the filter matched nothing and the metric
+    returned `0` -- not a NaN, not an error, a clean-looking zero on the
+    dirtiest data. A `outlier_count: {max: 5}` rule passed for exactly the
+    columns it exists to catch.
+
+    The guard above it stops at `std == 0`, which NaN is not, so nothing
+    caught it. `column_skewness` and `column_kurtosis` in this same module
+    already refuse to report a NaN, with comments explaining why; this is the
+    third instance of the same failure and it now answers the way they do.
+    """
+
+    #: Two values a Z-score of 2.0 must flag against thirty flat ones.
+    WITH_OUTLIERS = [10.0] * 30 + [1000.0, 2000.0]
+
+    def test_the_clean_column_finds_them(self):
+        """Guard: without this the NaN case below proves nothing."""
+        result = outlier_count(
+            _frame(self.WITH_OUTLIERS), method="zscore", threshold=2.0
+        )
+
+        assert result.value == 2
+
+    def test_one_nan_no_longer_hides_them(self):
+        result = outlier_count(
+            _frame([*self.WITH_OUTLIERS, float("nan")]),
+            method="zscore",
+            threshold=2.0,
+        )
+
+        assert result.value != 0, (
+            "a NaN made every comparison False and the count came back zero"
+        )
+        assert result.value is None
+        assert "contains NaN" in result.error
+
+    def test_the_message_says_what_to_do_about_it(self):
+        result = outlier_count(_frame([1.0, 2.0, float("nan")]), method="zscore")
+
+        assert "v" in result.error, "the column has to be named"
+        assert "iqr" in result.error, "the method that still works is named"
+
+    def test_the_iqr_method_is_unaffected(self):
+        """It compares against quantiles, which polars leaves finite. Stated
+        here so the fix above is known not to have been applied too widely."""
+        result = outlier_count(
+            _frame([*self.WITH_OUTLIERS, float("nan")]), method="iqr"
+        )
+
+        assert result.error is None
+        assert result.value >= 2
+
+    def test_an_ordinary_column_still_answers(self):
+        """Guard against over-fixing: no NaN, no error."""
+        result = outlier_count(_frame(SKEWED), method="zscore", threshold=2.0)
+
+        assert result.error is None
+        assert result.value == 1
