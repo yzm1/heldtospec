@@ -144,6 +144,12 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
   of 41 characters went from hours to 0.0035s. A pattern that *both* needs the
   fallback and backtracks catastrophically can still hang; the docstring says
   so, and neither `--timeout` nor SIGTERM can interrupt it.
+- `research_source_url_validity` now refuses `100.64.0.0/10` as well. Its SSRF
+  guard listed six address properties, and RFC 6598 shared address space is
+  none of them: `ipaddress` reports it as neither private nor reserved, while
+  cloud providers place internal service endpoints in it. `not is_global`
+  closes that, and the named properties stay because they do not follow from
+  it either -- `224.0.0.1` is multicast and globally scoped at once.
 - `bandit` runs on every CI build rather than once, configured in
   `pyproject.toml` where each suppression carries its reason.
 - A remote source that answers with HTML where a data file was expected is

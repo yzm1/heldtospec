@@ -30,6 +30,19 @@ def _is_private_host(host: str) -> bool:
     Loopback, link-local (which is where cloud instance-metadata services
     live), private ranges and reserved space. Resolution failures count as
     private: refusing to connect is the safe answer when we cannot tell.
+
+    The host is **resolved before it is judged**, which is what defeats the
+    usual spellings of an internal address: `2130706433`, `0177.0.0.1`,
+    `127.1`, `localhost` and `[::ffff:127.0.0.1]` all arrive here as loopback
+    and are refused. A check against the literal text would pass every one.
+
+    `not address.is_global` is the final clause because the six named
+    properties do not cover everything IANA marks unroutable. The gap that
+    prompted it is `100.64.0.0/10`, RFC 6598 shared address space: `ipaddress`
+    reports it as neither private nor reserved, and cloud providers put
+    internal service endpoints in it. The named clauses stay because
+    `is_global` does not subsume them either -- `224.0.0.1` is multicast and
+    globally scoped at once.
     """
     if not host:
         return True
@@ -49,6 +62,7 @@ def _is_private_host(host: str) -> bool:
             or address.is_reserved
             or address.is_multicast
             or address.is_unspecified
+            or not address.is_global
         ):
             return True
     return False
