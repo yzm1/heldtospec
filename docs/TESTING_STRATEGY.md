@@ -346,6 +346,8 @@ of what that looks like.
 | `metric_loader.py` | 23/32 (71.9%) | **25/32 (78.1%)** | 7, argued: 3 log-only, 3 strategy-not-contract, 1 unreachable |
 | `planning.py` | 41/49 (83.7%) | **49/49 (100%)** | none |
 | `anomaly/detectors.py` | 46/90 (51.1%) | **90/90 (100%)** | none |
+| `anomaly/baseline.py` | 16/18 (88.9%) | **18/18 (100%)** | none |
+| `anomaly/models.py` | 3/5 (60.0%) | **4/5 (80.0%)** | 1, equivalent: reached only where the value is already infinite |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -605,9 +607,32 @@ The last cluster was the `or`-chain again -- the shape this document has now
 recorded in `ingest/utils.py`, `ingest/core.py`, `dag.py`, `planning.py` and
 here. Each detector guards on `a is None or b is None`, only the all-missing
 case was ever tried, and past the guard the failure is a `TypeError` from
-`None - None` blamed on arithmetic rather than on the baseline file. It has two real causes here -- changing `algorithm:` against a
-baseline keyed by metric rather than by algorithm, and a hand-edited JSON
-baseline whose every field is optional by construction.
+`None - None` blamed on arithmetic rather than on the baseline file. It has
+two real causes here -- changing `algorithm:` against a baseline keyed by
+metric rather than by algorithm, and a hand-edited JSON baseline whose every
+field is optional by construction.
+
+The rest of the `anomaly` package was measured with it, so the whole `watch`
+path is now covered end to end. `baseline.py` and `models.py` both started
+high, and their survivors were all the same kind: **the case that only arises
+when something has already gone slightly wrong.** A legacy entry belonging to
+a different metric. A record that will not parse. A score that fell off the
+bottom of the scale instead of the top. None of them is a path a working
+system takes, which is exactly why they were untested -- and why each one
+loses data quietly rather than loudly.
+
+`baseline.py` produced the one defect of this round, and how it survived is
+worth recording. `load` looks up two keys -- the canonical identity key, then
+the pre-0.3.0 delimiter key -- and two earlier commits had already fixed this
+same "a record we cannot parse is a baseline we do not have" behaviour in
+`list_baselines` and in the canonical lookup. The legacy lookup stayed broken
+because it is a *second* lookup inside a function whose *first* lookup was
+covered: reach measured at the function level said the code was tested. Nine
+test files touch this module. **A fix applied to the readers that had tests is
+not a fix applied to the behaviour**, and the reader left behind was the
+migration path -- the one place a record the current model rejects is most
+likely, since it exists to read files an older version wrote. All three
+readers now go through one `_parse_record`, so the decision is made once.
 
 
 ## Open decisions this work surfaced
