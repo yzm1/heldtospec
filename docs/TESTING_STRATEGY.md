@@ -87,7 +87,7 @@ week nothing generated sequences.
 | Exact output | most | strong | Metric values, error messages, exit codes |
 | Invariant | 9 | good | No silent NaN; a metric is pure; nulls handled |
 | Differential | 2 | good | parallel/serial, streaming/in-memory, batched/unbatched, CLI/library |
-| Metamorphic | 11 | four relations | Row order, constant offset, scaling, and a join against a unique key; **duplication still unclaimed** |
+| Metamorphic | 12 | five relations | Row order, constant offset, scaling, duplication, and a join against a unique key |
 | Round-trip | 17 | good | Config load/dump, GX migration, envelope serialisation |
 | Snapshot / golden | 4 | deliberately small | Plugin template copies, completion scripts |
 | Characterization | 0 | correctly absent | For legacy code nobody understands; not this codebase |
@@ -231,20 +231,30 @@ technique for it.
       environment-dependent: installing `heldtospec-llm` adds metrics to the
       registry, so the same commit passed CI and failed for a contributor who
       had followed GETTING_STARTED.
-- [ ] **3b. Metamorphic: duplication.** The other half, and the sharper one:
-      duplicating every row must leave ratios unchanged and double counts,
-      which is how a wrong denominator is caught. Not simply the mirror of
-      scaling -- `column_uniqueness_percentage` *halves* (distinct over a
-      doubled total), and any sample-corrected moment moves, because an `n-1`
-      denominator does not survive duplication. Each of those has to be
-      predicted from the metric's meaning, not read off a run.
+- [x] **3b. Metamorphic: duplication.** The other half, and the sharper one:
+      it is how a wrong denominator is caught.
+      `tests/property/test_duplicating_every_row_moves_only_the_counts.py`,
+      15 metrics classified and 20 excluded with a reason. Not the mirror of
+      scaling, which is what made it worth writing:
+      `column_uniqueness_percentage` *halves* (distinct values over a doubled
+      total), and every sample-corrected moment moves, because `n-1` does not
+      become `2(n-1)`. Two fixture decisions carry their own tests: the rows
+      are repeated in place rather than the frame concatenated with itself,
+      since concatenation also permutes; and the column carries a repeat, a
+      null and a far outlier, because on five clean distinct values three of
+      the counts are zero and "doubles" is satisfied by `2 * 0 == 0`.
 - [x] **3c. Metamorphic: a join preserves the left table's answers.** Done
       alongside, because a fan-out join is the way row duplication actually
       reaches a user.
-- [ ] **4. Reachability sweeps.** Targets *declared but unreachable* (29). One
-      exists for exceptions; the same shape applies to config fields that no
-      code path reads, capabilities no scope provides, and error codes no path
-      returns.
+- [~] **4. Reachability sweeps.** Targets *declared but unreachable* (29).
+      Exceptions and exit codes are both swept
+      (`test_public_exceptions_are_reachable.py`,
+      `test_documented_exit_codes_are_reachable.py`). Config fields are now
+      asked of the *output* rather than of the source, because a name-based
+      sweep cannot do this job -- `.name` and `.version` occur throughout
+      `src/` for unrelated reasons and would return a confident false negative
+      on exactly the fields that turned out to be unreachable. See the open
+      decision below. Still to do: capabilities no scope provides.
 - [ ] **5. Remaining hand-written lists.** Targets *partial coverage of a set*
       (30), a mode this project has repeated at least four times. Find lists
       that mirror something derivable and derive them. `doctor` and the remote
@@ -323,6 +333,19 @@ field, and it passes just as green.
 ## Open decisions this work surfaced
 
 One question the tests raised that is not a test's to answer.
+
+**A config's `metadata:` block reaches no output.** `name`, `version`,
+`description`, `author`, `environment`, `tags` and `custom` are documented
+"for documentation and tooling purposes", and no tooling can read them: not
+the canonical envelope, not the tabular writers, not stdout. The envelope's
+own `metadata` key holds run facts -- timestamp, duration, counts, run id --
+and the only thing identifying the configuration is `config_identity`, a bare
+sha256. So a CI consumer can prove two runs used the same config and cannot
+say which config, which version of it, or which environment it was written
+for. Adding it is a change to the documented automation contract, hence a
+decision rather than a fix.
+`tests/integration/test_what_the_config_declares_about_itself.py` pins the
+current answer and fails, with an explanation, if it changes.
 
 **A join against a repeated key multiplies rows, silently.** Three orders
 joined to a customer table with one duplicated customer come back as four,
