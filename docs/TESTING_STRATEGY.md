@@ -348,6 +348,7 @@ of what that looks like.
 | `anomaly/detectors.py` | 46/90 (51.1%) | **90/90 (100%)** | none |
 | `anomaly/baseline.py` | 16/18 (88.9%) | **18/18 (100%)** | none |
 | `anomaly/models.py` | 3/5 (60.0%) | **4/5 (80.0%)** | 1, equivalent: reached only where the value is already infinite |
+| `metrics/stats.py` | 72/98 (73.5%) | **96/101 (95.0%)** | 5, all argued equivalent in the test file |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -633,6 +634,45 @@ not a fix applied to the behaviour**, and the reader left behind was the
 migration path -- the one place a record the current model rejects is most
 likely, since it exists to read files an older version wrote. All three
 readers now go through one `_parse_record`, so the decision is made once.
+
+`metrics/stats.py` was measured next, as the largest module in `metrics/` and
+the one where the survivor shape above predicted the most: eight metrics that
+each return a number a user has configured a bound against. Twelve of its
+twenty-six survivors were a `<` widened to `<=` or a `>` to `>=`, and every
+one of them was the comparison written into somebody's config file.
+
+The construction that killed them generalises, and is worth reusing. Each of
+these metrics publishes what it measured in `details` -- `q1`/`q3`/`iqr`,
+`mean`/`std`, `actual_value`, `correlation` -- and none of those depends on
+the threshold. So rather than contriving a dataset whose quartiles land on
+round numbers, **measure once and then configure the bound to be exactly what
+came back.** It hits the single input where `>` and `>=` disagree, it needs no
+arithmetic in the fixture, and it is literally the case a user meets when they
+set `max: 0.85` and their number comes back `0.85`. Reading the published
+statistics back also makes the expected counts independent of the code's own
+arithmetic, so a metric that added where it subtracts disagrees with the test
+rather than with itself.
+
+The defect it found is the sharpest example so far of why a mutation score is
+worth the time. `outlier_count(method='zscore')` returned **0** for any column
+containing a NaN -- every comparison against a NaN limit is False, so the
+filter matched nothing and the count came back clean. `{max: 5}` therefore
+passed for exactly the columns it exists to catch, and the dirtier the data
+the more certainly it passed.
+
+Then measuring *the fix* found the fix was too narrow. The first version
+tested `isnan(mean) or isnan(std)`; mutation split the two halves and showed
+that a NaN is one of three ways in. An infinity leaves the mean infinite and
+the deviation NaN. Two values at opposite ends of the float range leave the
+mean **finite** and only the deviation infinite -- which `isnan` never saw,
+and which produced the same confident zero. **The second measurement was worth
+as much as the first**, and it is the argument against treating a fix as
+finished when its own test passes.
+
+Five survivors are argued equivalent in the test file rather than forced: two
+quantiles that polars returns null together or not at all, two entropy
+comparisons against values that cannot reach them, and a conjunction whose
+operands are already known equal by a guard fourteen lines above it.
 
 
 ## Open decisions this work surfaced
