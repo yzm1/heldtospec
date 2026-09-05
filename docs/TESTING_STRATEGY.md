@@ -351,6 +351,12 @@ of what that looks like.
 | `metrics/stats.py` | 72/98 (73.5%) | **96/101 (95.0%)** | 5, all argued equivalent in the test file |
 | `metrics/temporal.py` | 61/72 (84.7%) | **70/72 (97.2%)** | 2, one `elif` whose body is `pass` |
 | `metrics/stability_checks.py` | 49/70 (70.0%) | **68/76 (89.5%)** | 8, all argued equivalent in the test file |
+| `metrics/table_checks.py` | 17/20 (85.0%) | **20/20 (100%)** | none |
+| `metrics/schema_checks.py` | 28/30 (93.3%) | **29/30 (96.7%)** | 1, unreachable behind an empty-schema refusal |
+| `metrics/correlation.py` | 9/12 (75.0%) | **12/12 (100%)** | none |
+| `metrics/string_checks.py` | 28/28 (100%) | 28/28 (100%) | none, already held |
+| `metrics/consistency_checks.py` | 4/4 (100%) | 4/4 (100%) | none, already held |
+| `metrics/completeness.py` | 4/4 (100%) | 4/4 (100%) | none, already held |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -744,10 +750,46 @@ discriminates against it.
 Eight survivors are argued equivalent, all for one reason: a guard above them
 has already made their branch unreachable. Nothing was forced.
 
+The rest of `metrics/` was measured in the same pass, which finishes the
+package: `table_checks.py`, `schema_checks.py` and `correlation.py` each had a
+handful of survivors, `string_checks.py`, `consistency_checks.py` and
+`completeness.py` were already at 100%, and `validity_checks.py` and
+`distribution.py` contain no mutable operators at all.
+
+Two things from that sweep are worth carrying forward.
+
+**A test that could not reach its boundary until the clock was frozen.**
+`freshness_check` measures against `datetime.now(timezone.utc)` at call time,
+which its own docstring calls "deliberately not reproducible". That is exactly
+why no test sat a reading *on* the limit: the clock moves between building the
+fixture and reading it, so a timestamp built to be exactly at the bound is
+always a few microseconds past. Freezing it needed care -- the metric uses the
+`datetime` name twice, once to ask the time and once for `isinstance`, so a
+stub answering only `now()` sends every column down the "not a datetime"
+branch and the tests pass for the wrong reason. **Where a boundary cannot be
+reached, that is a fact about the test harness, not about the boundary.**
+
+**A survivor that looked equivalent and was not.** `pearson_r` guards its
+correlation with `col.dtype.is_numeric() and y.dtype.is_numeric()`, and a
+`try`/`except` below it already turns a failed correlation into `None` -- so
+loosening the guard appeared to change nothing. It changes a great deal:
+`pl.corr` returns a real coefficient for Boolean, Date, Datetime and Duration
+columns, correlating their physical representation. The guard is what declines
+them.
+
+That is worth a decision rather than a test. A Boolean predictor against a
+numeric target is a point-biserial correlation, and a Date predictor is a
+trend over time; both are statistics a data scientist would expect to get.
+Today they come back as `None` with no explanation. The behaviour is pinned as
+it stands, with the polars behaviour asserted beside it, so that changing it
+is deliberate rather than a side effect of touching the guard. **Checking
+whether a survivor is equivalent is itself a review of the code**, and this
+one would have been recorded as equivalent on the reasoning alone.
+
 
 ## Open decisions this work surfaced
 
-One question the tests raised that is not a test's to answer.
+Questions the tests raised that are not a test's to answer.
 
 **A config's `metadata:` block reaches no output.** `name`, `version`,
 `description`, `author`, `environment`, `tags` and `custom` are documented
@@ -780,6 +822,22 @@ one optional `JoinRule` field away. It is a config-surface addition, so it is
 recorded here rather than taken.
 `test_nothing_reports_the_multiplication` pins the current silence and is
 written to fail, with an explanation, the moment any signal is added.
+
+**`pearson_r` declines four dtypes polars would correlate.** `is_numeric()` is
+False for Boolean, Date, Datetime and Duration, and `pearson_r` records `None`
+for each -- but `pl.corr` returns a real coefficient for all four, correlating
+their physical representation. A Boolean predictor against a numeric target is
+a point-biserial correlation; a Date predictor is a trend over time. Both are
+statistics somebody supplying those columns would expect to get, and today
+they get `None` with no explanation of why that column was skipped.
+
+The narrow fix is a sentence in `details` saying which columns were declined
+and on what grounds. The wider one is admitting some of these dtypes, which is
+a change to what the metric means and to what a `min_abs_correlation` gate is
+computed over. Either is a maintainer's call, so
+`TestTheDtypesItDeclinesEvenThoughPolarsWouldAnswer` pins the present answer
+and asserts the polars behaviour beside it, so a change is deliberate rather
+than a side effect of touching the guard.
 
 ## Deliberately absent
 

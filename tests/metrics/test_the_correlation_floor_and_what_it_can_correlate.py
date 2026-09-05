@@ -25,6 +25,8 @@ construction used for every other configured bound in `metrics/`.
 
 from __future__ import annotations
 
+import datetime
+
 import polars as pl
 import pytest
 
@@ -91,6 +93,60 @@ class TestWhichColumnsItCanCorrelate:
         result = _run({"a": [1.0, 2.0, 3.0]}, [1.0, 2.0, 4.0])
 
         assert result.details["correlations"]["a"] is not None
+
+
+class TestTheDtypesItDeclinesEvenThoughPolarsWouldAnswer:
+    """`is_numeric()` is narrower than what `pl.corr` will compute.
+
+    Polars returns a coefficient for Boolean, Date, Datetime and Duration
+    columns -- it correlates their physical representation. `pearson_r` asks
+    `dtype.is_numeric()` first, which is False for all four, so it records
+    `None` for them instead.
+
+    That is a decision, not an accident, and it is the reason the guard is not
+    redundant with the `try`/`except` below it: without the guard these four
+    would each come back with a number. Whether they *should* is a question
+    for the maintainers -- a Boolean predictor against a numeric target is a
+    point-biserial correlation, which is a real statistic, and a Date
+    predictor is a trend over time. Both are things a data scientist would
+    expect to work.
+
+    Pinned as it stands, with the polars behaviour asserted alongside, so that
+    changing the answer is a deliberate act rather than a silent consequence
+    of touching the guard.
+    """
+
+    TARGET = [1.0, 2.0, 3.0, 4.0]
+
+    CASES = {
+        "bool": [True, False, True, False],
+        "date": [datetime.date(2026, 1, day) for day in (1, 2, 3, 4)],
+        "datetime": [datetime.datetime(2026, 1, day) for day in (1, 2, 3, 4)],
+        "duration": [datetime.timedelta(hours=hour) for hour in range(4)],
+    }
+
+    @pytest.mark.parametrize("kind", sorted(CASES))
+    def test_polars_would_return_a_number_for_it(self, kind: str):
+        """Non-vacuity: if polars refused these too, the rows below would be
+        testing nothing and the guard would be dead weight."""
+        frame = pl.DataFrame({"_x": self.CASES[kind], "_y": self.TARGET})
+
+        assert frame.select(pl.corr("_x", "_y")).item() is not None
+
+    @pytest.mark.parametrize("kind", sorted(CASES))
+    def test_but_the_metric_records_no_coefficient(self, kind: str):
+        result = _run({"a": self.CASES[kind]}, self.TARGET)
+
+        assert result.details["correlations"]["a"] is None
+
+    def test_and_a_frame_of_only_those_produces_no_value(self):
+        result = _run({"a": self.CASES["bool"]}, self.TARGET)
+
+        assert result.value is None
+        assert "numeric" in result.error, (
+            "the message has to name the reason, since the columns look "
+            "perfectly correlatable to whoever supplied them"
+        )
 
 
 class TestTheFloorOnTheStrongestCorrelation:
