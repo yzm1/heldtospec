@@ -19,6 +19,16 @@ executes and cannot fail:
     the planner -- a clean config is never plan-checked, and a broken one is
     planned anyway.
 
+Two survivors are left after this file and one of them is equivalent:
+`name != "self"` in the *first* comprehension of `_signature_parameter_names`
+only feeds `positional[0]`, and the first parameter of a metric is always the
+positional data argument, so widening that list cannot change its head.
+Measured rather than argued: the mutant and the original were run over all 86
+registered metrics and returned identical parameter sets. `self` never reaches
+a signature in any case, because every registered callable is a wrapper
+function -- which is also why the same clause in the *second* comprehension is
+not equivalent, and is killed here.
+
 The last is the one with teeth. Plan-time validation is the phase that catches
 what structure alone cannot, and skipping it for exactly the configs that
 reach it is invisible: those configs are the ones that pass.
@@ -139,6 +149,26 @@ class TestAColumnSelectorIsNotATypo:
 
         assert _validate_task_columns(task, {"s": SCHEMA}, issues) is True
         assert issues == []
+
+    def test_a_regex_in_scope_options_is_not_reported_missing(self):
+        """`scope_options.columns` repeats the check, so it repeats the rule.
+
+        Held separately from the `column_metrics` case because it is a second
+        copy of the same two-clause condition, and a copy is exactly what
+        drifts.
+        """
+        issues: list = []
+        task = AnalysisTask(
+            name="t",
+            dataset="s",
+            scope="table",
+            checks=["row_count"],
+            scope_options={"columns": "^value.*$"},
+        )
+
+        _validate_task_columns(task, {"s": SCHEMA}, issues)
+
+        assert issues == [], [issue.message for issue in issues]
 
     def test_the_same_rule_applies_to_scope_options(self):
         """`column_range` names columns too, and repeats the check."""
