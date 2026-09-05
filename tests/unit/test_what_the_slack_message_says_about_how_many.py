@@ -149,6 +149,106 @@ class TestThePluralsInTheSummary:
         assert "Violations" not in self._fields(metrics=2, violations=0)
 
 
+class TestWhichConfigTheMessageNames:
+    """The `*Source:*` line, and its three fallbacks.
+
+    A channel receiving alerts from several pipelines needs this line to tell
+    them apart, and it degrades through three states rather than one. The
+    distinction between them is the point: "unknown" means no config reached
+    the notification at all, while "config.yaml" means one did and could not
+    name itself. Collapsing them loses the difference between a plumbing bug
+    and an unnamed file.
+    """
+
+    class _Named:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+    class _Nameless:
+        """A config object with no `name` at all -- what a plugin or an older
+        model can hand over."""
+
+    @staticmethod
+    def _source(config: object) -> str:
+        result = _Result(passed=False, violations=_violations(1))
+        result.config = config
+        section = PLUGIN._build_summary_section(result, {})
+        return next(
+            field["text"]
+            for field in section["fields"]
+            if field["text"].startswith("*Source")
+        )
+
+    def test_a_named_config_is_named(self):
+        assert "checks.yaml" in self._source(self._Named("checks.yaml"))
+
+    def test_a_config_with_no_name_attribute_falls_back(self):
+        """Loosening the conjunction reads `.name` off an object that has
+        none, which raises out of building a notification -- so a run that
+        already failed also fails to report."""
+        assert "config.yaml" in self._source(self._Nameless())
+
+    def test_a_config_whose_name_is_empty_falls_back_too(self):
+        assert "config.yaml" in self._source(self._Named(""))
+
+    def test_no_config_at_all_is_a_different_answer(self):
+        """Not the same fallback: nothing reached the notification."""
+        assert "unknown" in self._source(None)
+
+    def test_the_three_answers_are_distinct(self):
+        """Stated as a set, so two of them collapsing fails here even if each
+        row above still happens to match."""
+        answers = {
+            self._source(self._Named("checks.yaml")),
+            self._source(self._Nameless()),
+            self._source(None),
+        }
+
+        assert len(answers) == 3, answers
+
+
+class TestTheComparisonInAViolationLine:
+    """`value < threshold` is only written when both halves exist."""
+
+    @staticmethod
+    def _line(violation: dict) -> str:
+        section = PLUGIN._build_violations_section(
+            _Result(passed=False, violations=[violation]), {}
+        )
+        return section["text"]["text"].splitlines()[-1]
+
+    def test_both_halves_present_gives_a_comparison(self):
+        line = self._line(
+            {"metric": "m", "value": 3, "threshold_type": "min", "threshold": 5}
+        )
+
+        assert "3" in line and "5" in line
+
+    def test_a_type_with_no_threshold_writes_no_comparison(self):
+        """Loosening the conjunction prints `value < ` with nothing after it:
+        a sentence that stops mid-comparison, which reads as a truncated
+        message rather than as a missing field."""
+        line = self._line({"metric": "m", "threshold_type": "min", "threshold": None})
+
+        assert line == "• m"
+
+    def test_a_threshold_with_no_type_writes_no_comparison(self):
+        """The other half. Without a type there is no symbol to put between
+        the two numbers."""
+        line = self._line({"metric": "m", "threshold_type": "", "threshold": 5})
+
+        assert line == "• m"
+
+    def test_the_metric_is_named_either_way(self):
+        """Non-vacuity: the line is not simply empty when the comparison is
+        withheld."""
+        for violation in (
+            {"metric": "m", "threshold_type": "min", "threshold": None},
+            {"metric": "m", "threshold_type": "", "threshold": 5},
+        ):
+            assert "m" in self._line(violation)
+
+
 class TestWhenTheViolationsSectionAppears:
     """A passing run must not carry one, whatever the configuration says."""
 
