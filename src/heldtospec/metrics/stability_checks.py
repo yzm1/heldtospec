@@ -1,5 +1,6 @@
 # --- src/metrics/stability_checks.py ---
 import datetime
+import math
 from typing import Any
 
 import polars as pl
@@ -342,6 +343,29 @@ class ValueAnomalyZScore:
 
             if std_val is None or mean_val is None or last_value is None:
                 reason_msg = "Cannot calculate Z-score (mean, std, or last_value is None after processing)"
+                is_anomaly = None
+            elif not math.isfinite(mean_val) or not math.isfinite(std_val):
+                # A NaN or an infinity anywhere in the column makes one or both
+                # statistics non-finite, and `nan > threshold` is False -- so
+                # this reported `is_anomaly=False` and returned `False` as its
+                # value: a clean "checked, and fine" for a column it could not
+                # read at all.
+                #
+                #   [10.0] * 10 + [1000.0]                -> anomaly
+                #   the same column with one NaN appended -> not an anomaly
+                #
+                # `value` is the verdict a rule gates on, so the run passed.
+                # Same family as `outlier_count`, `column_skewness` and
+                # `column_kurtosis` in `metrics/stats.py`, and answered the
+                # same way: unmeasurable, not fine. `isfinite` on both rather
+                # than `isnan` on either, because two values at opposite ends
+                # of the float range leave the mean finite and only the
+                # deviation infinite.
+                reason_msg = (
+                    "Cannot calculate Z-score: the column holds NaN or "
+                    "infinity, so its mean and standard deviation are not "
+                    "finite. Filter or fill those values first."
+                )
                 is_anomaly = None
             elif std_val == 0:
                 reason_msg = "Cannot calculate Z-score (std is zero, all values likely identical)"
