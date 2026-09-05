@@ -363,6 +363,7 @@ of what that looks like.
 | `metrics/cross_table/*` (3 modules) | 105/126 (83.3%) | **120/126 (95.2%)** | 6, all argued equivalent in the test file |
 | `metrics/network/source_validation.py` | 33/45 (73.3%) | **42/45 (93.3%)** | 3, redundant since the SSRF fix, monitored by an invariant |
 | `evaluation_strategies.py` | 19/22 (86.4%) | **22/22 (100%)** | none |
+| `errors.py` | 31/52 (59.6%) | **52/52 (100%)** | none |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -852,6 +853,40 @@ measure it" fails rather than producing a test that passes against every
 mutant. That is the same move as freezing the clock for `freshness_check`, and
 the general form is: **when a quantity cannot be observed at a scale where
 wrong answers differ, supply the scale.**
+
+`errors.py` measured 31 of 52, the lowest reading since the anomaly detectors,
+and the reach list was checked first this time because the last low number
+turned out to be one. It was not: widening the reach from nine test files to
+sixteen, and from 122 tests to 259, moved the score not at all.
+
+Its second half is the sharper finding, and it is the clearest instance yet of
+the failure this whole effort keeps returning to. `_redact_url` strips
+credentials out of a URL before it reaches a log line, and the assertion
+guarding it was `SECRET not in masked`.
+
+**That assertion is satisfied by every possible over-redaction.** It holds for
+`<redacted>`, for the empty string, for a function that returns a constant. So
+the other half of the contract -- that enough survives for the message to name
+what failed -- was held by nothing, and mutation demonstrates it: one operator
+change replaces every valid URL with `<redacted>` and the whole suite still
+passes. An operator told "reading <redacted> failed" has been protected from a
+leak and handed nothing to act on.
+
+This is the same shape as the `TypeError`-names-both-types assertion recorded
+above, and it generalises past both: **a one-sided assertion cannot see
+over-correction.** Wherever a test says "the bad thing is absent", something
+has to say what good thing is present -- and for a redaction, a sanitiser, a
+filter or an escaper, the over-correcting implementation is usually the easier
+one to write by accident. The pairs are now written as pairs, and the
+one-sided assertion is kept as an executable note asserting that it holds for
+output which keeps nothing.
+
+The first half is ordinary by comparison and larger in volume: twenty-two
+exceptions fold optional context into `details`, thirteen of those guards
+survived, and removing a `not` inverts the contract exactly -- the key written
+when nothing was supplied, omitted when something was. The table that fixes it
+is checked for exhaustiveness against the module, and that check failed on its
+first run over a field that is not a detail at all.
 
 `metrics/validity/` was measured next, seven modules at once, and the sweep
 produced two lessons about the *instrument* before it produced anything about
