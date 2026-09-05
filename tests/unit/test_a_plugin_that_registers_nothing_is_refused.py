@@ -20,6 +20,25 @@ user's config then names a metric that does not exist, and the failure
 arrives later as an unknown-metric error pointing at their config rather than
 at the plugin.
 
+Mutation score for `metric_loader.py`: 25 of 32, and it stops there
+deliberately. The seven survivors are argued rather than killed, which is a
+different outcome from the rest of the table and worth stating plainly:
+
+  * three guard branches whose entire body is a `logger.debug` or
+    `logger.info` -- flipping them changes which runs emit a line and nothing
+    else;
+  * three (`_has_registered_metrics`, and the two `restore_cached_registration`
+    clauses) choose between *restoring* a cached module's registrations and
+    *reloading* the module. Both paths converge: measured over a full
+    discover, clear-the-registry, rediscover cycle, the mutant and the
+    original both end with the same 86 metrics. What the choice protects is
+    object identity for re-exporting modules, which the
+    `_restore_module_registrations` docstring explains and which no registry
+    assertion can see.
+
+A test that forced those three would be asserting an implementation strategy,
+not a contract. Writing one would raise the number and hold nothing.
+
 The malformed-`metric_packages` guard is here for the same reason: it is the
 other place a broken extension is supposed to be named at load time rather
 than blamed on the config that mentions it.

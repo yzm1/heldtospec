@@ -343,6 +343,7 @@ of what that looks like.
 | `ratelimit/bucket.py` | 18/24 (75.0%) | **24/24 (100%)** | none |
 | `dag.py` | 22/24 (91.7%) | **24/24 (100%)** | none |
 | `resilience.py` | 14/16 (87.5%) | **16/16 (100%)** | none |
+| `metric_loader.py` | 23/32 (71.9%) | **25/32 (78.1%)** | 7, argued: 3 log-only, 3 strategy-not-contract, 1 unreachable |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -520,6 +521,26 @@ weakening the guard turns the first failure under a percentage policy into a
 ZeroDivisionError. A test written for the wrong line passes and leaves the
 mutant alive, which is the signal that the test is not pointed where its
 author thought.
+
+`metric_loader.py` is the entry that stops short on purpose, and the reason
+belongs in this table as much as any score. Two of its survivors were real and
+are killed: a plugin that registers nothing must be refused by name -- `==`
+becoming `!=` credits it with every *other* module's metrics, which is never
+empty, so the guard cannot fire and a broken extension installs silently --
+and an empty `metric_packages` entry must be named as a config mistake rather
+than handed to `importlib`.
+
+The remaining seven are argued. Three guard branches whose whole body is a
+debug or info log; three that choose between restoring a cached module's
+registrations and reloading it, where both paths converge (measured: the same
+86 metrics after a discover, clear, rediscover cycle) and what the choice
+protects is object identity that no registry assertion can see; and one
+`isinstance` check that `RootConfig` makes unreachable by typing the field
+`list[str]`.
+
+Forcing those would raise the number and hold nothing. **A score is evidence,
+not the goal** -- the goal is that every survivor has been read and has an
+answer.
 
 ## Open decisions this work surfaced
 
