@@ -293,3 +293,140 @@ class TestCarryingAConfigSectionForward:
 
     def test_a_plain_value_is_taken_whole(self):
         assert _carry_forward({"a": 1}, {"b": 2}) == {"b": 2}
+
+
+class TestTheDuplicateTestsCompareContentNotJustName:
+    """A shorthand must survive a *different* rule that shares its key.
+
+    The first version of this file asserted that two `expr_check`s with
+    different expressions both survive, and two rules for one column both
+    survive -- and both assertions held under the mutation they were written
+    for, because in each case the model already carried the shorthand's own
+    output before the comparison ran. The mutants died to nothing.
+
+    The shape that separates them is a task carrying a rule that shares the
+    key and differs in content, with the shorthand still to be expanded: a
+    task that *inherits* an `expr_check` and *declares* its own `expr:`, or
+    inherits a column rule and declares `columns:` for that column. Under a
+    loosened comparison the inherited one counts as the declared one, and what
+    the user wrote in this file is dropped in favour of what they wrote in
+    another.
+    """
+
+    def test_a_declared_expression_survives_an_inherited_one(self):
+        from heldtospec.config.models import ParameterizedMetric
+
+        task = AnalysisTask(
+            **BASE,
+            expr="total > 0",
+            default_metrics=[
+                ParameterizedMetric(
+                    name="expr_check", parameters={"expression": "quantity > 0"}
+                )
+            ],
+        )
+
+        expressions = sorted(
+            m.parameters.get("expression")
+            for m in task.default_metrics
+            if m.name == "expr_check"
+        )
+
+        assert expressions == ["quantity > 0", "total > 0"]
+
+    def test_a_declared_column_rule_survives_a_different_one(self):
+        from heldtospec.config.models import ColumnMetricRule
+
+        task = AnalysisTask(
+            **BASE,
+            columns={"email": ["column_null_percentage"]},
+            column_metrics=[
+                ColumnMetricRule(cols=["email"], metrics=["column_cardinality"])
+            ],
+        )
+
+        assert sorted(tuple(r.metrics) for r in task.column_metrics) == [
+            ("column_cardinality",),
+            ("column_null_percentage",),
+        ]
+
+    def test_an_identical_rule_is_still_not_duplicated(self):
+        """The other half: content that matches exactly is the case the guard
+        exists for, and it must still be recognised."""
+        from heldtospec.config.models import ColumnMetricRule
+
+        task = AnalysisTask(
+            **BASE,
+            columns={"email": ["column_null_percentage"]},
+            column_metrics=[
+                ColumnMetricRule(cols=["email"], metrics=["column_null_percentage"])
+            ],
+        )
+
+        assert len(task.column_metrics) == 1
+
+
+class TestValidatorsAttachedToAColumn:
+    """`column_validators` is a mapping of mappings, built one column at a time."""
+
+    @staticmethod
+    def _task(**kwargs) -> AnalysisTask:
+        from heldtospec.config.models import ValidatorConfig
+
+        return AnalysisTask(
+            **BASE,
+            column_validators={
+                "email": {"m1": ValidatorConfig(type="max", params={"max_value": 0})},
+                "id": {"m2": ValidatorConfig(type="min", params={"min_value": 1})},
+                **kwargs,
+            },
+        )
+
+    def test_each_column_gets_its_own_entry(self):
+        """Inverting the guard that creates a column's dictionary means the
+        first validator for each column has nowhere to go."""
+        _global, per_column = self._task().get_effective_validators()
+
+        assert sorted(per_column) == ["email", "id"]
+        assert sorted(per_column["email"]) == ["m1"]
+
+    def test_a_task_with_no_column_validators_yields_none(self):
+        _global, per_column = AnalysisTask(**BASE).get_effective_validators()
+
+        assert per_column == {}
+
+
+class TestMergingMetricPackages:
+    """A package name that is not a name must not reach the loader."""
+
+    @staticmethod
+    def _merged(*package_lists) -> set[str]:
+        from heldtospec.config.models import RootConfig
+
+        configs = [
+            RootConfig(data_sources=[], analysis_tasks=[], metric_packages=list(names))
+            for names in package_lists
+        ]
+        return set(RootConfig.merge(*configs).metric_packages)
+
+    def test_an_empty_name_is_dropped(self):
+        """The model accepts `metric_packages: ["ok", ""]` -- a trailing YAML
+        list item is enough to produce one -- so the guard here is the last
+        thing between it and an `import ""`."""
+        assert self._merged(["ok", ""]) == {"ok"}
+
+    def test_real_names_from_several_configs_are_kept(self):
+        """Non-vacuity: the guard must not be dropping everything."""
+        assert self._merged(["a"], ["b", "a"]) == {"a", "b"}
+
+    def test_the_model_lets_an_empty_string_through(self):
+        """Stated because it is why the guard is not merely defensive: if the
+        model rejected it, this branch would be unreachable and the mutant
+        equivalent."""
+        from heldtospec.config.models import RootConfig
+
+        config = RootConfig(
+            data_sources=[], analysis_tasks=[], metric_packages=["ok", ""]
+        )
+
+        assert "" in config.metric_packages
