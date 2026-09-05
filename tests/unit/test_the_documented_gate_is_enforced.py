@@ -33,6 +33,9 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 #: where someone reading the workflow would look.
 ENFORCED_BY_A_TEST = {
     "python tools/check_todos.py": "tests/unit/test_check_todos_tool.py",
+    "python tools/check_mutation_baseline.py": (
+        "tests/unit/test_a_recorded_mutation_score_still_describes_the_tree.py"
+    ),
 }
 
 

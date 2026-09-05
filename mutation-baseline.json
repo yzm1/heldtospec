@@ -1,0 +1,189 @@
+[
+  {
+    "hashes": {
+      "src/heldtospec/output/base.py": "b7fd475f529902abfd37c160d606440fec7689d7f993b54870bb648b8c130470",
+      "tests/unit/test_output_file_permissions.py": "527a4871667ed90384a5c0d1bc1de40357e9f9dad296d9c37f9c8b7e2e7f3241",
+      "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff"
+    },
+    "killed": 6,
+    "measured_at": "2026-09-05",
+    "module": "src/heldtospec/output/base.py",
+    "mutants": 6,
+    "reach": [
+      "tests/unit/test_output_file_permissions.py",
+      "tests/unit/test_output_registration_is_complete.py"
+    ],
+    "survivors": []
+  },
+  {
+    "hashes": {
+      "src/heldtospec/output/email.py": "8611b282b3e645f177aaba3e20f019988dc1bf26c5b4261722f9a411ded47fd9",
+      "tests/unit/test_credential_masking.py": "c94245ca114ba91fb88dc6a157d3cb30954a25c6ec3d2d89dba71a0fab852bec",
+      "tests/unit/test_notifications_disclose_sampling.py": "4c7b56203a7fcee745e3f9657903779b3dab5e2934861aaaadcae684fa43dd5e",
+      "tests/unit/test_output_email.py": "735e5d5e044fda4502fe322fab95f1a4f0b9530285a6e8ea898024eb8793083b",
+      "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff",
+      "tests/unit/test_the_email_says_the_same_thing_in_both_bodies.py": "202d5a5f34b24d31641382aacaad27d358ffabdb9874885648c82665a736e194"
+    },
+    "killed": 39,
+    "measured_at": "2026-09-05",
+    "module": "src/heldtospec/output/email.py",
+    "mutants": 39,
+    "reach": [
+      "tests/unit/test_credential_masking.py",
+      "tests/unit/test_notifications_disclose_sampling.py",
+      "tests/unit/test_output_email.py",
+      "tests/unit/test_output_registration_is_complete.py",
+      "tests/unit/test_the_email_says_the_same_thing_in_both_bodies.py"
+    ],
+    "survivors": []
+  },
+  {
+    "hashes": {
+      "src/heldtospec/output/junit.py": "46cbccf539ab187ac00d47fde0c162242a6d8f7e270f1a55ece70bfb168cbda1",
+      "tests/integration/test_junit_ci_integration.py": "bffe2eb1e32c227f67c6230fab81b9edb295275c3d4823c70e7b8f7ef19437e1",
+      "tests/unit/test_junit_xml_illegal_characters.py": "7ffc451d8f6fa450095cba587f24aee87ed7dfd94fef523f860a399a2fa59f32",
+      "tests/unit/test_output_junit.py": "a95f2a05cc5333cf11fd14cea4824e77990c57ccaf0637682973a1bf8aede821"
+    },
+    "killed": 21,
+    "measured_at": "2026-09-05",
+    "module": "src/heldtospec/output/junit.py",
+    "mutants": 21,
+    "reach": [
+      "tests/integration/test_junit_ci_integration.py",
+      "tests/unit/test_junit_xml_illegal_characters.py",
+      "tests/unit/test_output_junit.py"
+    ],
+    "survivors": []
+  },
+  {
+    "hashes": {
+      "src/heldtospec/output/processing.py": "52c45fdfcd9faa661a0ec62ebe0cba3c8083053af2cc1fda00f62fc3c0bc7b0c",
+      "tests/unit/test_metric_records_carry_the_verdict.py": "a7d9dacc6bdd804daa642309dcbb477cdf76127b054c3078ac54be683be4a070",
+      "tests/unit/test_notifications_disclose_sampling.py": "4c7b56203a7fcee745e3f9657903779b3dab5e2934861aaaadcae684fa43dd5e",
+      "tests/unit/test_output_serialization.py": "3b6c592eefdcc62a7c5ea501427e883c66ec13eebd153a4a22d888e692c05032",
+      "tests/unit/test_scope_slice_meta_keys.py": "1ff06e4576a766c04c43b0acd041bc030fd541960151a77560b47fed3daada39",
+      "tests/unit/test_tabular_outputs_record_failure.py": "db53a40db1c4b7d2f453b8c136c34dffb0ca265fa91d99cae3df1cf3e829f6ef",
+      "tests/unit/validation/test_report_reads_the_real_columns.py": "7bb3925afaf34c11b7c80a85197a6ecc37edeb8384b72ceb3260072d34cdd4c6"
+    },
+    "killed": 15,
+    "measured_at": "2026-09-05",
+    "module": "src/heldtospec/output/processing.py",
+    "mutants": 15,
+    "reach": [
+      "tests/unit/test_metric_records_carry_the_verdict.py",
+      "tests/unit/test_notifications_disclose_sampling.py",
+      "tests/unit/test_output_serialization.py",
+      "tests/unit/test_scope_slice_meta_keys.py",
+      "tests/unit/test_tabular_outputs_record_failure.py",
+      "tests/unit/validation/test_report_reads_the_real_columns.py"
+    ],
+    "survivors": []
+  },
+  {
+    "hashes": {
+      "src/heldtospec/output/prometheus.py": "ec9b314859a1652ba5c94d49d460282d598a8f3e9a7995559fa132f91a0bcb56",
+      "tests/unit/test_output_prometheus.py": "1112bba647b2b500a068654dcaade373c2ece325eaba036da4dd8e3768b99b45",
+      "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff"
+    },
+    "killed": 16,
+    "measured_at": "2026-09-05",
+    "module": "src/heldtospec/output/prometheus.py",
+    "mutants": 18,
+    "reach": [
+      "tests/unit/test_output_prometheus.py",
+      "tests/unit/test_output_registration_is_complete.py"
+    ],
+    "survivors": [
+      {
+        "from": "!=",
+        "line": 73,
+        "to": "=="
+      },
+      {
+        "from": "and",
+        "line": 159,
+        "to": "or"
+      }
+    ]
+  },
+  {
+    "hashes": {
+      "src/heldtospec/output/registry.py": "3cd215f66ce601e836be988f8595777acee30704e5f8f75ff976f1efd8b614d1",
+      "tests/unit/test_an_output_plugin_must_be_a_class_that_writes.py": "7b3c0b6dc6caa348ef3f695308afa02e6124522e5748114ee9881c8010ff8735",
+      "tests/unit/test_output_plugins.py": "541584f07ce8f3ee89f2d160f422945e4e4166a55da5891869760f5a6137b96e",
+      "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff",
+      "tests/unit/test_output_serialization.py": "3b6c592eefdcc62a7c5ea501427e883c66ec13eebd153a4a22d888e692c05032"
+    },
+    "killed": 15,
+    "measured_at": "2026-09-05",
+    "module": "src/heldtospec/output/registry.py",
+    "mutants": 15,
+    "reach": [
+      "tests/unit/test_an_output_plugin_must_be_a_class_that_writes.py",
+      "tests/unit/test_output_plugins.py",
+      "tests/unit/test_output_registration_is_complete.py",
+      "tests/unit/test_output_serialization.py"
+    ],
+    "survivors": []
+  },
+  {
+    "hashes": {
+      "src/heldtospec/output/s3.py": "a54d5fa3500934c259c057406c8f0245b7992a41ebc340e3d72d4ccfded880b3",
+      "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff",
+      "tests/unit/test_s3_output.py": "92d938fe23bae9c0308e1ef61927073e848317287d0926980a6eaa8578879461"
+    },
+    "killed": 8,
+    "measured_at": "2026-09-05",
+    "module": "src/heldtospec/output/s3.py",
+    "mutants": 8,
+    "reach": [
+      "tests/unit/test_output_registration_is_complete.py",
+      "tests/unit/test_s3_output.py"
+    ],
+    "survivors": []
+  },
+  {
+    "hashes": {
+      "src/heldtospec/output/slack.py": "c86dd4dd1ff52e1bee2eab8a16e02285c9b095fa0b0166aacd9da58894148dd0",
+      "tests/unit/test_credential_masking.py": "c94245ca114ba91fb88dc6a157d3cb30954a25c6ec3d2d89dba71a0fab852bec",
+      "tests/unit/test_notifications_disclose_sampling.py": "4c7b56203a7fcee745e3f9657903779b3dab5e2934861aaaadcae684fa43dd5e",
+      "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff",
+      "tests/unit/test_output_slack.py": "f3c735a45ee66a5a09cd707dc6366b2dd1927dac2715b69f94914a10a80909e9",
+      "tests/unit/test_what_the_slack_message_says_about_how_many.py": "35584fc2a4b94fb62017b687506c5903caa785b09814514a05cf837e29209a94"
+    },
+    "killed": 32,
+    "measured_at": "2026-09-05",
+    "module": "src/heldtospec/output/slack.py",
+    "mutants": 32,
+    "reach": [
+      "tests/unit/test_credential_masking.py",
+      "tests/unit/test_notifications_disclose_sampling.py",
+      "tests/unit/test_output_registration_is_complete.py",
+      "tests/unit/test_output_slack.py",
+      "tests/unit/test_what_the_slack_message_says_about_how_many.py"
+    ],
+    "survivors": []
+  },
+  {
+    "hashes": {
+      "src/heldtospec/output/teams.py": "fb191c5a32ea43a8fcc1edc1bd800dad314ff40cee67db39c2a1bc3d98182f47",
+      "tests/unit/test_credential_masking.py": "c94245ca114ba91fb88dc6a157d3cb30954a25c6ec3d2d89dba71a0fab852bec",
+      "tests/unit/test_notifications_disclose_sampling.py": "4c7b56203a7fcee745e3f9657903779b3dab5e2934861aaaadcae684fa43dd5e",
+      "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff",
+      "tests/unit/test_output_teams.py": "84c88c082e476f4e72cb37785c64885e29d5b5a10095fcdf5dc56c113132c02a",
+      "tests/unit/test_what_the_teams_card_says_and_when.py": "06e5117658686fcd3b6f923cbe275400e76d801cb1746b69382ceebe37aa293c"
+    },
+    "killed": 36,
+    "measured_at": "2026-09-05",
+    "module": "src/heldtospec/output/teams.py",
+    "mutants": 36,
+    "reach": [
+      "tests/unit/test_credential_masking.py",
+      "tests/unit/test_notifications_disclose_sampling.py",
+      "tests/unit/test_output_registration_is_complete.py",
+      "tests/unit/test_output_teams.py",
+      "tests/unit/test_what_the_teams_card_says_and_when.py"
+    ],
+    "survivors": []
+  }
+]

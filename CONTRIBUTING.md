@@ -46,6 +46,7 @@ python -m pytest tests/ -W error          # ~45 min; add -n auto to parallelise
 python -m pytest packages/*/tests -W error   # the shipped extension packages
 python tools/check_todos.py
 python tools/check_maintainability.py
+python tools/check_mutation_baseline.py   # recorded mutation scores still describe the tree
 python -m mkdocs build --strict
 python -m build
 python -m twine check dist/*

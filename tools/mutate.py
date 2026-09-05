@@ -22,7 +22,9 @@ of writing that argument down.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
+import json
 import multiprocessing
 import os
 import re
@@ -32,6 +34,7 @@ import sys
 import tempfile
 import tokenize
 from concurrent.futures import ProcessPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 
 #: Each swap is (pattern, replacement). The lookarounds keep `+=` and `->`
@@ -215,6 +218,16 @@ def main(argv: list[str]) -> int:
             "it: see below."
         ),
     )
+    parser.add_argument(
+        "--record",
+        action="store_true",
+        help=(
+            "Append this run's score to the mutation baseline, with the "
+            "hashes of the module and every test path it was measured "
+            "against. `tools/check_mutation_baseline.py` reports an entry as "
+            "stale once any of those files changes."
+        ),
+    )
     arguments = parser.parse_args(argv[1:])
 
     root = Path(__file__).resolve().parent.parent
@@ -303,7 +316,65 @@ def _measure(
     )
     for line, was, now in sorted(survivors):
         print(f"  survivor line {line}: {was!r} -> {now!r}")
+
+    if arguments.record:
+        _record(root, arguments, killed, total, survivors)
     return 0
+
+
+BASELINE = "mutation-baseline.json"
+
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _record(
+    root: Path,
+    arguments: argparse.Namespace,
+    killed: int,
+    total: int,
+    survivors: list,
+) -> None:
+    """Write this run into the baseline, with what it was measured against.
+
+    The score alone is not reproducible: it is a function of the module *and*
+    the test paths the mutants were run against, and this driver takes that
+    list on the command line. A baseline recording only the number would let a
+    later reader re-run with a different reach and get a different answer with
+    no indication that anything had changed. So the reach is stored, and every
+    file in it is hashed.
+    """
+    baseline_path = root / BASELINE
+    entries = {}
+    if baseline_path.exists():
+        entries = {
+            entry["module"]: entry
+            for entry in json.loads(baseline_path.read_text(encoding="utf-8"))
+        }
+
+    entries[arguments.target] = {
+        "module": arguments.target,
+        "killed": killed,
+        "mutants": total,
+        "survivors": [
+            {"line": line, "from": was, "to": now}
+            for line, was, now in sorted(survivors)
+        ],
+        "reach": sorted(arguments.tests),
+        "hashes": {
+            path: _digest(root / path)
+            for path in [arguments.target, *sorted(arguments.tests)]
+        },
+        "measured_at": datetime.now(timezone.utc).date().isoformat(),
+    }
+
+    baseline_path.write_text(
+        json.dumps([entries[key] for key in sorted(entries)], indent=2, sort_keys=True)
+        + "\n",
+        encoding="utf-8",
+    )
+    print(f"recorded {arguments.target} in {BASELINE}")
 
 
 if __name__ == "__main__":
