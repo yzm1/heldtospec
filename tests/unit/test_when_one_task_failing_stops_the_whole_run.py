@@ -183,6 +183,52 @@ class TestTheAbortSignalStillWorks:
         assert calls["n"] == 4
 
 
+class TestATaskIsNeverRecordedTwice:
+    """The case where the two clauses of `is_abort` disagree.
+
+    `results.append(result)` runs *before* `_record_task_result`, so by the
+    time the generic handler sees an exception the failing task already has an
+    entry. Under a strict policy `record_result` re-raises the task's own
+    error -- a ValueError, not the "Aborting" RuntimeError -- so the left
+    clause is false and `already_recorded` is what stops the run.
+
+    Break either one and the handler falls through to appending a *second*
+    entry for the same task: one FAILURE from `_run_single_task` and one ERROR
+    from the handler. Every count derived from the results then double-counts
+    that task, and the run reports more tasks than the config declared.
+
+    The first task is used deliberately. With any other, `already_recorded` is
+    true under both spellings of the comparison and the mutation is invisible.
+    """
+
+    def test_a_strict_run_stops_on_the_first_failure_without_duplicating_it(self):
+        cfg = config(task_count=3)
+        cfg.degradation = DegradationPolicy(continue_on_error=False)
+
+        result = run(
+            cfg,
+            lambda *a, **k: (_ for _ in ()).throw(ValueError("boom")),
+            mode=DegradationMode.STRICT,
+        )
+
+        names = [task.task_name for task in result.tasks]
+        assert names == ["t0"], names
+        assert len(names) == len(set(names)), f"a task was recorded twice: {names}"
+
+    def test_the_recorded_failure_keeps_its_error(self):
+        """Stopping must not cost the reason."""
+        cfg = config(task_count=3)
+        cfg.degradation = DegradationPolicy(continue_on_error=False)
+
+        result = run(
+            cfg,
+            lambda *a, **k: (_ for _ in ()).throw(ValueError("boom")),
+            mode=DegradationMode.STRICT,
+        )
+
+        assert "boom" in (result.tasks[0].error or "")
+
+
 class TestWhoseMetricErrorWasIt:
     """A pipeline-level METRIC_ERROR still has to be attributed to a task."""
 
