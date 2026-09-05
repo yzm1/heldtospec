@@ -135,3 +135,75 @@ class TestCapabilitiesReachTheRegistryAsASet:
         register(description="d", capabilities={ScopeCapability(1)})(already)
 
         assert _REGISTRY["already"].capabilities == {ScopeCapability(1)}
+
+
+class TestRestoringAModulesOwnRegistrations:
+    """`_restore_module_registrations` puts a reloaded module's metrics back.
+
+    Reloading a module changes the identity of everything it defines, so the
+    registry is repaired from the metadata each `@register` left on its
+    target. The scan keeps what the module *defines* and skips what it merely
+    re-exports, because a re-export's `__module__` points at the defining
+    module, which will restore it when discovery reaches it.
+
+    Inverting that comparison restores only the re-exports -- so a reloaded
+    module loses its own metrics, and gains duplicates of other modules'.
+    """
+
+    def _module_with(self, *members):
+        import types
+
+        module = types.ModuleType("fake_metrics_module")
+        for member in members:
+            setattr(module, member.__name__, member)
+        return module
+
+    def _registered(self, name: str, module_name: str):
+        def defined(df: pl.LazyFrame) -> MetricResult:
+            return MetricResult(value=1.0)
+
+        defined.__name__ = name
+        defined.__module__ = module_name
+        register(description="d")(defined)
+        return defined
+
+    def test_a_metric_the_module_defines_is_restored(self, registry_cleanup):
+        from heldtospec.registry import _restore_module_registrations
+
+        mine = self._registered("defined_here", "fake_metrics_module")
+        module = self._module_with(mine)
+        del _REGISTRY["defined_here"]
+
+        restored = _restore_module_registrations(module)
+
+        assert restored == 1
+        assert "defined_here" in _REGISTRY
+
+    def test_a_re_export_is_left_to_its_own_module(self, registry_cleanup):
+        """The other half, and the reason the comparison exists."""
+        from heldtospec.registry import _restore_module_registrations
+
+        borrowed = self._registered("defined_elsewhere", "some.other.module")
+        module = self._module_with(borrowed)
+        del _REGISTRY["defined_elsewhere"]
+
+        restored = _restore_module_registrations(module)
+
+        assert restored == 0
+        assert "defined_elsewhere" not in _REGISTRY
+
+    def test_a_module_holding_both_restores_only_its_own(self, registry_cleanup):
+        """The case a single comparison decides, with both kinds present."""
+        from heldtospec.registry import _restore_module_registrations
+
+        mine = self._registered("defined_here", "fake_metrics_module")
+        borrowed = self._registered("defined_elsewhere", "some.other.module")
+        module = self._module_with(mine, borrowed)
+        del _REGISTRY["defined_here"]
+        del _REGISTRY["defined_elsewhere"]
+
+        restored = _restore_module_registrations(module)
+
+        assert restored == 1
+        assert "defined_here" in _REGISTRY
+        assert "defined_elsewhere" not in _REGISTRY
