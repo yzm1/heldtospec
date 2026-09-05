@@ -166,8 +166,15 @@ jobs:
       # Keep the whole-corpus measurements visible for prioritization. They are
       # deliberately heuristic, so the line-level Vale review is the gate.
       - name: Publish the prose quality report
+        # Redirected rather than piped through `tee`. A step's exit status is
+        # its pipeline's last command, and GitHub's default shell is `bash -e`
+        # without `pipefail`, so `tool | tee` reports tee's success whatever
+        # the tool did. That costs nothing today because this report never
+        # fails by design -- and it is exactly the trap that pays out on the
+        # day somebody gives it a threshold.
         run: |
-          python tools/check_prose.py | tee prose-quality.md
+          python tools/check_prose.py > prose-quality.md
+          cat prose-quality.md
           cat prose-quality.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Review changed prose with Vale

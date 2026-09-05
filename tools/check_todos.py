@@ -49,21 +49,50 @@ def main(argv: list[str]) -> int:
         if not targets:
             return 1
 
+    explicit = bool(argv[1:])
     failures: list[str] = []
+    absent: list[str] = []
+    undecodable: list[str] = []
     for raw in targets:
         path = Path(raw)
-        if not path.exists() or path.is_dir():
+        if path.is_dir():
+            continue
+        if not path.exists():
+            # Named and missing. `git ls-files` cannot produce this, so it
+            # means a caller asked for something that is not there -- a stale
+            # pre-commit path, or a typo. Reporting clean would answer a
+            # question nobody asked.
+            absent.append(raw)
             continue
 
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
-            # Skip non-UTF8 files.
+            # Not source text, so skipping is right -- but silently skipping
+            # is not. The `git ls-files` branch above already says so when it
+            # cannot look; these two paths did not, and a checker that cannot
+            # tell "found nothing" from "could not look" reports a clean tree
+            # when it failed to read one.
+            undecodable.append(raw)
             continue
 
         for idx, line in enumerate(text.splitlines(), start=1):
             if _PATTERN.search(line):
                 failures.append(f"{path}:{idx}: {line.strip()}")
+
+    if undecodable:
+        print(
+            f"check_todos: {len(undecodable)} file(s) are not UTF-8 and were "
+            f"not examined: {', '.join(sorted(undecodable))}",
+            file=sys.stderr,
+        )
+
+    if absent:
+        print(
+            f"check_todos: {len(absent)} named file(s) do not exist and were "
+            f"not examined: {', '.join(sorted(absent))}",
+            file=sys.stderr,
+        )
 
     if failures:
         print(
@@ -73,7 +102,11 @@ def main(argv: list[str]) -> int:
         print("\n".join(failures), file=sys.stderr)
         return 1
 
-    return 0
+    # A caller who named a file that is not there gets a nonzero status: they
+    # asked for it to be checked and it was not. A tree scan that skipped some
+    # bytes it could not decode is reported and does not fail, because those
+    # are not source files and the scan did its job on the ones that are.
+    return 1 if (absent and explicit) else 0
 
 
 if __name__ == "__main__":

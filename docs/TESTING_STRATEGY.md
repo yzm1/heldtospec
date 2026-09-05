@@ -1030,6 +1030,61 @@ A third option is to document the dialect and validate patterns against it.
 `test_which_regex_dialect_a_column_gets.py` pins both engines' answers so the
 difference is visible rather than latent.
 
+## The checkers, audited against themselves
+
+`docs/OBLIGATION_SURVEY.md` records this repository's **V2** as *Unassessed*:
+eight tools sit in `tools/`, they gate the build, and whether each one can
+actually fail had never been checked. Teeth-checking at authoring time is a
+habit here; seeding a violation against the checkers that already ship is the
+retrospective audit, and it had happened nowhere.
+
+It has now. Each tool was handed something it claims to catch, and something
+it cannot read, and watched.
+
+| Tool | Fails on a seeded violation | Enumerates | Says when it could not look |
+|---|---|---|---|
+| `check_maintainability.py` | yes -- a 201-line function | `file:line`, per offender | yes -- `cannot inspect file: invalid syntax` |
+| `check_todos.py` | yes -- a seeded `# TODO` | `file:line`, per offender | **no, until this pass** |
+| `check_coverage.py` | yes -- against a real report and an impossible minimum | overall, core-line, core-branch | yes -- exit 2 and `coverage report error:`, distinct from a verdict |
+| `verify_release_readiness.py` | yes -- a dirty checkout | collects into a list; twelve conditions | not separately tested; fail-closed by construction |
+| `check_mutation_baseline.py` | yes -- teeth-checked in its own test | per entry, with `--list` | yes -- `unreadable` is its own state |
+| `check_prose.py` | **no, and correctly so** | ranked table | n/a |
+
+Two findings, and the second is the one worth the audit.
+
+**`check_prose.py` cannot fail, and is not claimed to.** The workflow comment
+says the measurements are "deliberately heuristic, so the line-level Vale
+review is the gate", and the command sits in CONTRIBUTING's documentation
+section rather than in the required pre-PR block. It is a report, presented as
+one. That is a *correctly absent* checker rather than a missing one -- and the
+distinction only exists because the survey asks for it. What would change the
+answer: giving it a threshold.
+
+**`check_todos.py` failed the clause the survey says hides.** Handed a file it
+could not decode, it exited 0 in silence -- indistinguishable from a clean
+tree. Handed a filename that does not exist, the same. The instructive part is
+that the tool already applied the right principle in a third place: its `git
+ls-files` branch prints to stderr and returns nonzero, with a comment reading
+"say so rather than reporting a clean tree we never looked at". One author, one
+eighty-line file, three skip paths, and the principle applied to one of them.
+**The sibling rule holds within a file as well as across a codebase.**
+
+The two are now distinguished rather than merged. Undecodable bytes are not
+source, so the skip is right and is reported without failing; a *named* file
+that is absent means a caller asked for a check that did not happen, and that
+fails. Three outcomes, asserted to read differently, because a finding, an
+unreadable file and a missing one need three different responses.
+
+A third finding came from the same question applied to where the checkers run.
+`python tools/check_prose.py | tee prose-quality.md` in `ci.yml` reports
+`tee`'s exit status, not the tool's, because GitHub's default `run:` shell is
+`bash -e` without `pipefail`. It cost nothing -- that tool never fails -- which
+is exactly why it was worth closing: a trap that is harmless today is one
+nobody looks at on the day it stops being. It is now a redirect, held by a
+test that forbids piping any `tools/` script into anything. The four other
+pipes in these workflows are safe and the test does not flag them: their
+failing-capable command is the last one, so its status is the step's.
+
 ## Deliberately absent
 
 Cells left empty on purpose, so a later reader does not mistake a decision for

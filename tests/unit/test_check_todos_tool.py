@@ -98,3 +98,85 @@ def test_the_pattern_matches_what_it_claims(tmp_path, line, flagged):
     probe = tmp_path / "probe.py"
     probe.write_text(line + "\n", encoding="utf-8")
     assert (_run(str(probe)).returncode == 1) is flagged
+
+
+class TestItSaysWhenItCouldNotLook:
+    """A checker that cannot tell "found nothing" from "could not look"
+    reports a clean tree when it failed to read one.
+
+    This tool already applied that principle in one place: the `git ls-files`
+    branch prints to stderr and returns nonzero, with a comment saying "say so
+    rather than reporting a clean tree we never looked at". Two other skip
+    paths did not -- a file that cannot be decoded, and a named file that does
+    not exist -- and both exited 0 in silence.
+
+    Found by the audit `docs/OBLIGATION_SURVEY.md` asks for under **V2**:
+    call each shipping checker on an input it cannot parse and see whether the
+    result is distinguishable from a clean tree. It was not.
+
+    The two are treated differently on purpose. Undecodable bytes are not
+    source text, so skipping them is right and the scan still did its job --
+    it is reported and does not fail. A *named* file that is not there is a
+    caller asking for something to be checked that was not, so that fails.
+    """
+
+    def test_an_undecodable_file_is_reported_rather_than_skipped(self, tmp_path):
+        target = tmp_path / "not_text.py"
+        target.write_bytes(b"\xff\xfe invalid \xc3\x28")
+
+        result = _run(str(target))
+
+        assert "not UTF-8" in result.stderr
+        assert str(target) in result.stderr
+
+    def test_but_it_does_not_fail_the_run(self, tmp_path):
+        """It is not source, so the scan's verdict over real source stands."""
+        target = tmp_path / "not_text.py"
+        target.write_bytes(b"\xff\xfe invalid \xc3\x28")
+
+        assert _run(str(target)).returncode == 0
+
+    def test_a_named_file_that_is_absent_fails(self, tmp_path):
+        """The caller asked for it and it was not checked. Answering 0 would
+        report success about a file nobody read."""
+        result = _run(str(tmp_path / "gone.py"))
+
+        assert result.returncode == 1
+        assert "do not exist" in result.stderr
+
+    def test_a_clean_named_file_still_passes(self, tmp_path):
+        """Non-vacuity: the two reports above must not have made everything
+        fail."""
+        target = tmp_path / "clean.py"
+        target.write_text("x = 1\n", encoding="utf-8")
+
+        result = _run(str(target))
+
+        assert result.returncode == 0
+        assert result.stderr.strip() == ""
+
+    def test_a_real_todo_is_still_the_thing_that_fails(self, tmp_path):
+        """The tool's actual job, unchanged by any of the above."""
+        target = tmp_path / "has_todo.py"
+        target.write_text("# TODO: later\n", encoding="utf-8")
+
+        result = _run(str(target))
+
+        assert result.returncode == 1
+        assert "TODO" in result.stderr
+
+    def test_the_three_outcomes_read_differently(self, tmp_path):
+        """A reader has to know which happened: a finding, an unreadable
+        file, and a missing one need three different responses."""
+        todo = tmp_path / "a.py"
+        todo.write_text("# TODO: x\n", encoding="utf-8")
+        binary = tmp_path / "b.py"
+        binary.write_bytes(b"\xff\xfe\x00")
+
+        messages = {
+            _run(str(todo)).stderr.strip(),
+            _run(str(binary)).stderr.strip(),
+            _run(str(tmp_path / "c.py")).stderr.strip(),
+        }
+
+        assert len(messages) == 3, messages
