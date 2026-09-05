@@ -332,6 +332,7 @@ of what that looks like.
 | `ingest/json_streaming.py` | 22/32 (68.8%) | **30/32 (93.8%)** | 2, both the same batch-flush bound, measured equivalent |
 | `memory/utils.py` | 12/21 (57.1%) | **21/21 (100%)** | none |
 | `ingest/utils.py` | 28/38 (73.7%) | **37/38 (97.4%)** | 1, a defensive check, measured equivalent |
+| `pipeline_executor.py` | 52/85 (61.2%) | **63/85 (74.1%)** | 22, in progress |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -380,6 +381,20 @@ branch at all: botocore renders the error *code* into the message, so
 never saw it. The added lesson is about where the strings come from. A hint
 matched only by text the test made up is a hint that never fires in the
 field, and it passes just as green.
+
+`pipeline_executor.py` had the lowest baseline measured here, 61.2%, in the
+module that decides the `ValidationResult` handed to hooks and to every
+configured output. Thirteen of its thirty-three survivors sat in one function,
+`_canonical_hook_result` -- the exit code a direct executor run reports, and
+one of the three separate computations of "what did this run decide" that
+ROADMAP wants collapsed into one. Every comparison in it was alive. The
+precedence rules were the valuable part: a global error becomes DATA_ERROR
+*unless* the run is already PARTIAL, and violations become
+THRESHOLD_VIOLATION *unless* any record is an error. Both are `and`/`or`
+swaps away from silently reporting the wrong kind of problem, and neither
+changes anything a test looking only at "did it fail" would see. This module
+is not finished: 22 survivors remain, in the task-result region and the
+argument-checking helpers.
 
 ## Open decisions this work surfaced
 
