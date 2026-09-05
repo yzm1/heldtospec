@@ -37,7 +37,7 @@ matched, so approximate -- the ranking is the signal, not the number.
 | Test passed anyway | 41 | A test asserting the bug it was written against; a boundary held only by a migration fixture | **Mutation testing. Nothing else detects this class** |
 | Partial coverage of a set | 30 | `doctor` reporting 6 of 12 core dependencies; the HTML guard covering 12 of 25 extensions | Sweeps derived from the authoritative registry |
 | Docs promise vs behaviour | 29 | A documented flag that does nothing; an example that cannot run | Executable documentation |
-| Declared but unreachable | 29 | 26 of 37 exported exceptions never raised; two report fields never populated | Reachability sweeps |
+| Declared but unreachable | 29 | 22 of 37 exported exceptions never raised; a config `metadata:` block nothing reads; two report fields never populated | Reachability sweeps |
 | Boundary semantics | 18 | Whether a value equal to `max` violates | Mutation on the comparison operators |
 | Caching staleness | 16 | Five formats re-read a changed file and five do not | Differential across formats |
 | Path resolution | 8 | The same config runnable from one directory and not another | Differential across entry points |
