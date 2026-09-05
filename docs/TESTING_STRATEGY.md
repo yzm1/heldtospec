@@ -255,7 +255,7 @@ technique for it.
       `src/` for unrelated reasons and would return a confident false negative
       on exactly the fields that turned out to be unreachable. See the open
       decision below. Still to do: capabilities no scope provides.
-- [~] **5. Remaining hand-written lists.** Targets *partial coverage of a set*
+- [x] **5. Remaining hand-written lists.** Targets *partial coverage of a set*
       (30), a mode this project has repeated at least four times. Find lists
       that mirror something derivable and derive them. `doctor` and the remote
       HTML guard were two; the audit found the rest by parsing every
@@ -282,7 +282,17 @@ technique for it.
         columns, which cut that run from 40-odd records to 8.
         `test_a_column_rule_replaces_the_checks_for_that_column.py` now holds
         the rule `docs/CONFIG_REFERENCE.md` states in one clause.
-      Still open: the output-type lists (`FILE_OUTPUTS` covers 4 of 11).
+      - `test_output_delivery_failure_policy.py` tested the `required`
+        policy over four outputs, described in its own comment as "every
+        bundled output that writes a file by `path`". It was not:
+        `prometheus` and `stdout` write files too, and `prometheus` was the
+        one bundled output for which `required: true` did nothing -- it logged
+        the write failure and returned normally, so a monitoring file that was
+        never written left the run at exit 0. Derived; **done**.
+      Item 5 is complete. Three of the four lists it found were hiding a
+      defect, which is the argument for the technique: a list that mirrors a
+      derivable set is not a stylistic problem, it is where the untested cases
+      accumulate.
 - [ ] **6. State machines for the other stateful surfaces.** The history DB
       (`--store-results`, `--compare-to-baseline`) and the schema cache. Same
       argument as item 1, applied where corruption handling already exists --
