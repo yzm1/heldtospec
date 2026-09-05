@@ -57,6 +57,7 @@ from heldtospec.metrics.cross_table.integrity import (
     lookup_coverage,
     orphan_count,
     referential_integrity,
+    referential_integrity_legacy,
     referential_integrity_percentage,
 )
 from heldtospec.metrics.cross_table.keys import join_key_uniqueness
@@ -147,6 +148,44 @@ class TestAnEmptyTableIsNotAnError:
         )
 
         assert result.value == 25.0
+
+    def test_the_legacy_variant_counts_distinct_values_and_guards_its_own_division(
+        self,
+    ):
+        """`referential_integrity_legacy` is the third signature in this
+        module and the only metric that counts distinct FK *values* rather
+        than rows. Its denominator is a Python `len`, so widening its guard
+        gives a plain `ZeroDivisionError` rather than a polars one.
+        """
+        result = referential_integrity_legacy(
+            EMPTY_CHILD, fk_column="cid", parent_values=[1, 2, 3]
+        )
+
+        assert result.error is None
+        assert result.value == 0
+        assert result.details["total_unique_fk_values"] == 0
+
+    def test_and_an_all_null_column_reaches_it_too(self):
+        all_null = pl.LazyFrame({"cid": [None, None]}, schema={"cid": pl.Int64})
+
+        result = referential_integrity_legacy(
+            all_null, fk_column="cid", parent_values=[1, 2, 3]
+        )
+
+        assert result.error is None
+        assert result.details["total_unique_fk_values"] == 0
+
+    def test_the_legacy_variant_really_does_count_values_not_rows(self):
+        """Non-vacuity, and the distinction its docstring is about: two rows
+        carrying the same orphan key are one orphan value."""
+        child = pl.LazyFrame({"cid": [1, 1, 2, 99, 99]})
+
+        result = referential_integrity_legacy(
+            child, fk_column="cid", parent_values=[1, 2, 3]
+        )
+
+        assert result.value == 1, "two rows, one distinct orphan value"
+        assert result.details["orphan_basis"] == "distinct_fk_values"
 
     def test_an_empty_parent_side_has_no_ratio_either(self):
         """The right-hand side has its own division, its own guard, and its
