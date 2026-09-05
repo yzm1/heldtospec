@@ -215,8 +215,16 @@ def test_query_plan_output_reports_success_and_explain_failures(capsys, caplog):
 
     executor._print_query_plans("source", frame)
 
-    assert "logical-plan" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "logical-plan" in printed
     assert "Could not generate optimized explain plan" in caplog.text
+
+    # The rule separating one plan from the next. Asserted because it is
+    # inside the same `try` as the plan itself: `"=" * 40` becoming `"=" / 40`
+    # raises, the handler catches it, and a successful explain is reported as
+    # "Could not generate ... explain plan" -- the failure message for the
+    # branch that worked.
+    assert "=" * 40 in printed, printed
 
 
 def test_unknown_source_reference_is_a_failure_not_a_skip():
