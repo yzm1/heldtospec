@@ -169,6 +169,80 @@ class TestWhatTheUrlCheckWillNotEvenLookAt:
         assert _check_url_status(url) is None
 
 
+class TestWhyTheNamedClausesAreStillThere:
+    """Most of them are redundant today, and that is a monitored state.
+
+    Adding `not is_global` to close the `100.64.0.0/10` gap also made five of
+    the six named properties unreachable as deciders: for every address in
+    this file's table except one, `is_global` is already false by the time the
+    named clause would have fired. Mutation says so -- three of those clauses
+    survive every test here, and they survive correctly.
+
+    They are kept rather than deleted because `is_global` is not a superset:
+    `224.0.0.1` is multicast and globally scoped at once, so at least one
+    named clause is load-bearing right now, and the classification underneath
+    all of them belongs to the standard library and has moved between
+    releases. A release that narrows `is_global` makes the rest load-bearing
+    again, silently.
+
+    So the redundancy is asserted as an invariant rather than left as a
+    remark. If the implication below ever stops holding, this fails and says
+    which property has started deciding on its own -- which is the moment the
+    surviving mutants stop being equivalent.
+    """
+
+    NAMED = (
+        "is_private",
+        "is_loopback",
+        "is_link_local",
+        "is_reserved",
+        "is_multicast",
+        "is_unspecified",
+    )
+
+    #: The one named property that decides an address `is_global` admits.
+    KNOWN_INDEPENDENT = {"is_multicast"}
+
+    def test_only_the_expected_clause_decides_on_its_own(self):
+        independent: dict[str, list[str]] = {}
+
+        for address_text in (
+            list(INTERNAL.values())
+            + PUBLIC
+            + [
+                "100.64.0.1",
+                "fec0::1",
+            ]
+        ):
+            address = ipaddress.ip_address(address_text)
+            if address.is_global:
+                for name in self.NAMED:
+                    if getattr(address, name):
+                        independent.setdefault(name, []).append(address_text)
+
+        assert set(independent) == self.KNOWN_INDEPENDENT, (
+            f"the set of named properties that decide without `is_global` has "
+            f"changed: {independent}. The clauses this file records as "
+            f"redundant are load-bearing again, and the mutants that survive "
+            f"on them are no longer equivalent."
+        )
+
+    def test_and_it_really_does_decide_something(self):
+        """Non-vacuity: an empty `KNOWN_INDEPENDENT` would satisfy the test
+        above while meaning the opposite."""
+        assert self.KNOWN_INDEPENDENT
+        for name in self.KNOWN_INDEPENDENT:
+            assert getattr(ipaddress.ip_address("224.0.0.1"), name) is True
+
+    def test_the_global_clause_alone_would_not_be_enough(self):
+        """Stated as a consequence rather than as a property, since this is
+        the reason the named clauses are not simply deleted."""
+        multicast = ipaddress.ip_address("224.0.0.1")
+
+        assert multicast.is_global, "is_global admits it"
+        assert _is_private_host("224.0.0.1") is True, "the guard does not"
+
+
 class TestTheClassificationThisGuardRestsOn:
     """`ipaddress` decides these, and its answers have moved between releases.
 
