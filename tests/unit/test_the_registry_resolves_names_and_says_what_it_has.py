@@ -11,6 +11,20 @@ debug an installation that is fine, having actually made a typo. The same
 expression appears twice, in `metric()` and in `get_metric_metadata()`, so
 both are exercised.
 
+Mutation score for `registry.py`: 59 of 61, with this file,
+`test_a_metric_registered_twice_is_reported.py` and the five beside them. Both
+survivors are the same line, and both are equivalent:
+
+    if not metric_name and not is_class and hasattr(target, "name"):
+        metric_name = target.name
+
+For a function the decorated object *is* the target, so the line above already
+read that same attribute; for a class the guard is skipped, and an instance
+inherits the class attribute anyway. The only reachable case is a target whose
+`name` is falsy, where the assignment copies a falsy value that the next line
+overrides. Measured as well as argued: each mutant was run against the whole
+package and the registered names came back identical.
+
 The others decide identity. A function carrying a `name` attribute registers
 under that name rather than `__name__`, which is how a factory-built metric
 gets a stable name; an explicitly declared `category` must survive the

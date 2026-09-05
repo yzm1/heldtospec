@@ -336,6 +336,7 @@ of what that looks like.
 | `validator.py` | 45/53 (84.9%) | **52/53 (98.1%)** | 1, measured equivalent over all 86 metrics |
 | `scopes/strategies/base.py` | 24/27 (88.9%) | **27/27 (100%)** | none |
 | `output/plugins.py` | 23/42 (54.8%) | **42/42 (100%)** | none |
+| `registry.py` | 48/61 (78.7%) | **59/61 (96.7%)** | 2, one line, equivalent by construction |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -451,6 +452,16 @@ that is not the word "false" as **FAIL**: a green run shown red, in the only
 place anyone is looking. The `.gz` suffix rule accounted for most of the rest,
 written three times -- at the open, and in each of two success messages -- and
 alive in all three copies.
+
+`registry.py` was measured for the risk this document already named for it:
+"a plugin silently shadowing a built-in; duplicate names resolved by import
+order". The guard against that compares two registrations field by field and
+treats a full match as a module reload. Six comparisons, every one alive --
+flip a single `==` and a registration differing *only* in that field is filed
+as a reload, so the warning never prints and a user's data is validated by
+code they did not choose. One case per field is the only way a single flipped
+comparison is visible, since a two-field difference is still caught by the
+other five.
 
 ## Open decisions this work surfaced
 
