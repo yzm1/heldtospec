@@ -283,6 +283,40 @@ class TestTheComparisonInAViolationLine:
         )
 
 
+class TestWhenTheViolationsSectionAppears:
+    """Through the whole card, not the helper.
+
+    The conjunction joining "did it fail" to "are violations enabled" lives in
+    the caller, so the helper cannot reach it. Its Slack counterpart is
+    asserted the same way -- and this class was missing from the first version
+    of this file, in the commit whose message was about not stopping at the
+    sibling. The measurement said so; nothing else would have.
+    """
+
+    def test_a_passing_run_carries_no_violation_content(self):
+        message = PLUGIN._build_message(
+            _Result(passed=True, violations=[]), {"include_violations": True}
+        )
+
+        assert "threshold" not in str(message).lower()
+
+    def test_a_failing_run_does(self):
+        message = PLUGIN._build_message(
+            _Result(passed=False, violations=_violations(3)),
+            {"include_violations": True},
+        )
+
+        assert "metric_0" in str(message)
+
+    def test_violations_can_be_turned_off_for_a_failing_run(self):
+        message = PLUGIN._build_message(
+            _Result(passed=False, violations=_violations(3)),
+            {"include_violations": False},
+        )
+
+        assert "metric_0" not in str(message)
+
+
 class TestWhoIsMentionedAndWhen:
     def test_a_failing_run_mentions(self):
         message = PLUGIN._build_message(
