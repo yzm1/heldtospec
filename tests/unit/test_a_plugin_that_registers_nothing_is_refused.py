@@ -146,3 +146,76 @@ class TestAPluginThatRegistersNothing:
         assert len(_REGISTRY) > 50, (
             "the registry was empty, so this proves nothing about ownership"
         )
+
+
+class TestAMalformedMetricPackagesEntry:
+    """`metric_packages: [""]` is a config mistake, not a package to import.
+
+    The guard is `if pkg_name and isinstance(pkg_name, str)`. Only the first
+    half can decide anything: `RootConfig` types the field as `list[str]` and
+    rejects a non-string before this runs, so `isinstance` is always true
+    here. An empty string, though, validates fine and arrives.
+
+    `and` becoming `or` sends it to `importlib.import_module("")`, which fails
+    for reasons that have nothing to do with the user's mistake -- and under
+    `strict=True` that failure is raised rather than described. The warning
+    names the entry instead.
+    """
+
+    def test_an_empty_entry_is_warned_about_and_not_imported(
+        self, monkeypatch, registry_cleanup, caplog
+    ):
+        import logging
+
+        from heldtospec.config.models import RootConfig
+
+        monkeypatch.setattr(
+            "heldtospec.metric_loader.discover_entry_points",
+            lambda *args, **kwargs: (),
+        )
+        config = RootConfig.model_validate(
+            {"sources": [], "validate": [], "metric_packages": [""]}
+        )
+
+        with caplog.at_level(logging.WARNING, logger="heldtospec"):
+            discover_and_load_all_metrics(current_config=config)
+
+        assert "Invalid package name" in caplog.text, caplog.text
+
+    def test_a_real_package_name_is_loaded(
+        self, tmp_path, monkeypatch, registry_cleanup
+    ):
+        """The other half, so "warned about" is about the empty entry."""
+        from heldtospec.config.models import RootConfig
+        from heldtospec.registry import _REGISTRY
+
+        write_module(
+            tmp_path,
+            "probe_from_config",
+            """
+            import polars as pl
+
+            from heldtospec.metric_result import MetricResult
+            from heldtospec.registry import register
+
+
+            @register(description="configured probe")
+            def configured_probe(df: pl.LazyFrame) -> MetricResult:
+                return MetricResult(value=1.0)
+            """,
+        )
+        monkeypatch.setattr(
+            "heldtospec.metric_loader.discover_entry_points",
+            lambda *args, **kwargs: (),
+        )
+        config = RootConfig.model_validate(
+            {
+                "sources": [],
+                "validate": [],
+                "metric_packages": ["probe_from_config"],
+            }
+        )
+
+        discover_and_load_all_metrics(current_config=config)
+
+        assert "configured_probe" in _REGISTRY
