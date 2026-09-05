@@ -178,12 +178,23 @@ class TestTheSubtractionItself:
     )
     def test_two_kinds_that_do_not_subtract_are_refused(self, end, start):
         """Each conjunction has to hold for *both* operands. Loosening any of
-        them lets a mismatched pair into a branch that cannot take it."""
+        them lets a mismatched pair into a branch that cannot take it.
+
+        The whole message is asserted, not the two type names within it. A
+        loosened branch also raises `TypeError`, and Python's own text for
+        `float(a_datetime)` names both types as well -- so a test that looked
+        for the names alone passed for the mutant it was written to catch.
+        Only this exact sentence means the pair reached the branch that
+        *recognises* it as unsupported rather than one that merely choked.
+        """
+        expected = (
+            f"unsupported value types {type(end).__name__}/{type(start).__name__}"
+        )
+
         with pytest.raises(TypeError) as raised:
             _distance(end, start, absolute=False)
 
-        assert type(end).__name__ in str(raised.value)
-        assert type(start).__name__ in str(raised.value)
+        assert str(raised.value) == expected
 
     def test_a_matching_pair_of_each_kind_is_accepted(self):
         """Non-vacuity: the refusals above must be about the mismatch."""
