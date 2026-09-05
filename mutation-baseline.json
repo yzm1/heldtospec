@@ -82,29 +82,20 @@
   {
     "hashes": {
       "src/heldtospec/output/prometheus.py": "ec9b314859a1652ba5c94d49d460282d598a8f3e9a7995559fa132f91a0bcb56",
+      "tests/unit/test_a_metric_prometheus_cannot_read_is_not_exported_as_zero.py": "c833900d9dde2d26a85ac6026bd6322644955d6f7bdd231274291dd1627770f4",
       "tests/unit/test_output_prometheus.py": "1112bba647b2b500a068654dcaade373c2ece325eaba036da4dd8e3768b99b45",
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff"
     },
-    "killed": 16,
+    "killed": 18,
     "measured_at": "2026-09-05",
     "module": "src/heldtospec/output/prometheus.py",
     "mutants": 18,
     "reach": [
+      "tests/unit/test_a_metric_prometheus_cannot_read_is_not_exported_as_zero.py",
       "tests/unit/test_output_prometheus.py",
       "tests/unit/test_output_registration_is_complete.py"
     ],
-    "survivors": [
-      {
-        "from": "!=",
-        "line": 73,
-        "to": "=="
-      },
-      {
-        "from": "and",
-        "line": 159,
-        "to": "or"
-      }
-    ]
+    "survivors": []
   },
   {
     "hashes": {
@@ -185,5 +176,53 @@
       "tests/unit/test_what_the_teams_card_says_and_when.py"
     ],
     "survivors": []
+  },
+  {
+    "hashes": {
+      "src/heldtospec/validation/thresholds.py": "88abcb474a730cb3c786d89cfebbfd335000eb420dd3c51915c19802948b2927",
+      "tests/unit/cli/test_dbt_export_reads_column_thresholds.py": "e49014a945089b2bc9f5c5881da4c1c5f840bb3298191c3704cd2bd30117eece",
+      "tests/unit/test_config_validators_are_enforced.py": "51ff98702393a28e62b73dfecff5e1dabbbd996d0d2dd9f1b2daadf87445b89f",
+      "tests/unit/test_core_runtime_edge_contracts.py": "cd175073efcc2c0659475f3c0978705fce3bb4ee919f56e6bf38700e2905e861",
+      "tests/unit/test_document_nan_bounds.py": "c43f06c1d483b7f51424cfa2404c1f3bb82e824f120e57a82b8cc8cb1a3d9ec7",
+      "tests/unit/test_threshold_nan_is_not_gateable.py": "4229284774ddaa5e7d459711e2cf788bcc28add5fbb26b9eb2541e098b75f4b3",
+      "tests/unit/test_threshold_precedence.py": "cc2fa31b0678ab872edeb3307ca182f9c0485fb1510d139a92bcb8abc4756868",
+      "tests/unit/test_validator_failures_are_not_dropped.py": "eb85a51c2e4bb3b1d1eb51308fda745fd32f2348cf26171137bbc4853cf9f996",
+      "tests/unit/test_violation_log_omits_an_absent_column.py": "4227953c98d70696a65aa0d00eb270eba58e3ae3eaa5db59390a8c61ebd844cb",
+      "tests/unit/test_violation_reason_reaches_every_renderer.py": "c2bad6026c89c6163867408d388b3b249864e3e2a75689de3e4889d3ba594015",
+      "tests/unit/validation/test_a_bound_includes_the_value_it_names.py": "1efb3027cd1c1aec1ce5134a48618435ce4c9c279bcb4ae93f0493ece01910ca",
+      "tests/unit/validation/test_a_threshold_bound_is_inclusive.py": "f0d4788deed60a87daec8eab2f9c024add48b4a320664a1cda83008c71799626",
+      "tests/unit/validation/test_a_violation_names_the_bound_it_broke.py": "8de5d86a63ce9bf9b7dc81ae20139a49d6d98b512f833b67135116e4276e1500",
+      "tests/unit/validation/test_report_reads_the_real_columns.py": "7bb3925afaf34c11b7c80a85197a6ecc37edeb8384b72ceb3260072d34cdd4c6",
+      "tests/unit/validation/test_timestamp_awareness.py": "6cb20a6421cc3890cb1628ade99d1069590215bc9948506a00b266ec6ecacd8f",
+      "tests/unit/validation/test_what_the_validator_layer_skips_and_says.py": "abe77427d20083dbe20da69e0d3eeeae1314db7f972591755e84f124fd3a86af"
+    },
+    "killed": 50,
+    "measured_at": "2026-09-05",
+    "module": "src/heldtospec/validation/thresholds.py",
+    "mutants": 51,
+    "reach": [
+      "tests/unit/cli/test_dbt_export_reads_column_thresholds.py",
+      "tests/unit/test_config_validators_are_enforced.py",
+      "tests/unit/test_core_runtime_edge_contracts.py",
+      "tests/unit/test_document_nan_bounds.py",
+      "tests/unit/test_threshold_nan_is_not_gateable.py",
+      "tests/unit/test_threshold_precedence.py",
+      "tests/unit/test_validator_failures_are_not_dropped.py",
+      "tests/unit/test_violation_log_omits_an_absent_column.py",
+      "tests/unit/test_violation_reason_reaches_every_renderer.py",
+      "tests/unit/validation/test_a_bound_includes_the_value_it_names.py",
+      "tests/unit/validation/test_a_threshold_bound_is_inclusive.py",
+      "tests/unit/validation/test_a_violation_names_the_bound_it_broke.py",
+      "tests/unit/validation/test_report_reads_the_real_columns.py",
+      "tests/unit/validation/test_timestamp_awareness.py",
+      "tests/unit/validation/test_what_the_validator_layer_skips_and_says.py"
+    ],
+    "survivors": [
+      {
+        "from": "or",
+        "line": 354,
+        "to": "and"
+      }
+    ]
   }
 ]

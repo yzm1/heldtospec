@@ -367,7 +367,7 @@ of what that looks like.
 | `output/slack.py`, `teams.py`, `email.py` | 69/107 (64.5%) | **107/107 (100%)** | measured together; siblings |
 | `output/junit.py` | 21/21 (100%) | 21/21 (100%) | none, already held |
 | `output/processing.py` | 10/15 (66.7%) | **15/15 (100%)** | none |
-| `output/prometheus.py` | 16/18 (88.9%) | 16/18 (88.9%) | 2, not yet read |
+| `output/prometheus.py` | 16/18 (88.9%) | **18/18 (100%)** | none |
 | `output/registry.py` | 11/15 (73.3%) | **15/15 (100%)** | none |
 | `output/base.py` | 4/6 (66.7%) | **6/6 (100%)** | none |
 | `output/s3.py` | 6/8 (75.0%) | **8/8 (100%)** | none |
@@ -1035,6 +1035,40 @@ deliberately -- `details['dtype']` exists to record what was matched against.
 A third option is to document the dialect and validate patterns against it.
 `test_which_regex_dialect_a_column_gets.py` pins both engines' answers so the
 difference is visible rather than latent.
+
+## A score without its reach is not reproducible
+
+The ratchet's design records the *reach* alongside the score, and that choice
+was justified by argument rather than evidence when it was made. It has since
+been tested, and the test is worth writing down because the answer was not the
+expected one.
+
+`validation/thresholds.py` was scored **50/51** by an earlier pass, with one
+survivor recorded as "a log-only default string". Re-measuring it -- the first
+attempt at the decay this document warns about -- returned **49/51**, with a
+second survivor at a `not isinstance(column_name, str)` guard.
+
+That reads as decay: a mutant that was killed now surviving, which is exactly
+what a photograph left on a page for a hundred commits is expected to do.
+
+It was not decay. The original reach was never written down, so the
+re-measurement used a reconstructed one, and it was three files short. Adding
+`test_threshold_precedence.py`, `test_violation_log_omits_an_absent_column.py`
+and `test_dbt_export_reads_column_thresholds.py` returned exactly **50/51**,
+with exactly the recorded survivor.
+
+The finding is not that the score held. It is that **a moved score with no
+recorded reach is uninterpretable** -- decay and a narrower reach produce the
+same number, and nothing distinguishes them. A photograph with no note of
+where the camera stood cannot be retaken.
+
+This is the fifth time in this work that a surprising mutation score turned
+out to be the reach list rather than the tests; the others were
+`validity/constraints.py` at an apparent 35% that was really 100%,
+`output/s3.py` at 12.5% that was 75%, `metrics/processing.py`, and
+`errors.py`, where checking the reach first confirmed the low number was real.
+Checking reach before believing a score is now the first step, and the
+baseline records it so the check is possible at all.
 
 ## The checkers, audited against themselves
 
