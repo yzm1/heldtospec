@@ -30,16 +30,74 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-BATCHABLE_CHECKS = [
-    "column_max",
-    "column_min",
-    "column_mean",
-    "column_sum",
-    "column_median",
-    "column_stddev",
-    "column_null_percentage",
-    "column_uniqueness_percentage",
-]
+#: Batchable metrics needing a parameter, and a value to give it. They cannot
+#: sit in a bare `checks:` list, so they are configured under
+#: `column_metrics`; excluding them instead would leave the fused expression
+#: for a parameterised metric unexercised.
+PARAMETERISED = {"column_percentile": {"p": 50}}
+
+
+def _batchable() -> list[str]:
+    """The metrics batching actually fuses, asked of the registry.
+
+    This was a literal list of eight. `can_batch` declares ten, and the
+    docstring above says ten -- so `column_percentile` and `row_count` were
+    fused in production and compared by nothing. Deriving it means a metric
+    that becomes batchable is covered the day the flag is set, which is the
+    only moment anyone would think to update a list by hand.
+    """
+    from heldtospec.metric_loader import discover_and_load_all_metrics
+    from heldtospec.registry import get_all_metadata
+
+    discover_and_load_all_metrics()
+    found = []
+    for name, metadata in get_all_metadata().items():
+        module = (
+            getattr(metadata.callable, "__module__", None)
+            or type(metadata.callable).__module__
+        )
+        # Core only: an installed extension would make this depend on the
+        # machine, for the reasons test_scaling_a_column_moves_the_right_
+        # metrics.py records.
+        if module.split(".", 1)[0] != "heldtospec":
+            continue
+        if getattr(metadata, "can_batch", False):
+            found.append(name)
+    return sorted(found)
+
+
+BATCHABLE = _batchable()
+
+#: Those that go straight into `checks:`.
+BATCHABLE_CHECKS = [name for name in BATCHABLE if name not in PARAMETERISED]
+
+
+def test_every_batchable_metric_is_exercised():
+    """The guard that makes the derivation worth having."""
+    exercised = set(BATCHABLE_CHECKS) | set(PARAMETERISED)
+
+    assert exercised == set(BATCHABLE), sorted(set(BATCHABLE) - exercised)
+    assert len(BATCHABLE) >= 10, BATCHABLE
+
+
+def test_the_parameterised_entries_are_still_batchable_and_still_need_parameters():
+    """If one stops needing a parameter it belongs in `checks:` with the rest,
+    and if it stops being batchable it does not belong here at all."""
+    from heldtospec.registry import get_all_metadata
+
+    metadata = get_all_metadata()
+    for name in PARAMETERISED:
+        assert name in BATCHABLE, f"{name} is no longer batchable"
+        required = {
+            parameter
+            for parameter, spec in (metadata[name].parameters or {}).items()
+            if spec.get("required")
+        }
+        assert required, f"{name} no longer requires a parameter"
+        assert required <= set(PARAMETERISED[name]), (
+            f"{name} requires {sorted(required)} and PARAMETERISED supplies "
+            f"{sorted(PARAMETERISED[name])}"
+        )
 
 
 @pytest.fixture
@@ -96,6 +154,21 @@ def mixed_dtypes(tmp_path):
     return path
 
 
+def _parameterised_yaml() -> str:
+    """`column_metrics` entries for the batchable metrics that take arguments.
+
+    They go in a task of their own. Adding `column_metrics` to the task that
+    carries `checks:` collapses that task's per-column expansion -- the run
+    went from 40-odd records to 8 -- so sharing one task would have quietly
+    thrown away most of what this file compares.
+    """
+    lines = []
+    for name, parameters in sorted(PARAMETERISED.items()):
+        lines.append(f"          - name: {name}")
+        lines.append(f"            parameters: {json.dumps(parameters)}")
+    return "\n".join(lines)
+
+
 def _run(tmp_path, data, label, *flags):
     output = tmp_path / f"{label}.json"
     config = tmp_path / f"{label}.yaml"
@@ -108,6 +181,13 @@ validate:
     dataset: s
     scope: each_column
     checks: [{", ".join(BATCHABLE_CHECKS)}]
+  - name: parameterised
+    dataset: s
+    scope: each_column
+    column_metrics:
+      - cols: [".*"]
+        metrics:
+{_parameterised_yaml()}
 outputs:
   - {{type: json, path: {output}}}
 """,
