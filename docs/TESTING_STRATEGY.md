@@ -338,6 +338,9 @@ of what that looks like.
 | `output/plugins.py` | 23/42 (54.8%) | **42/42 (100%)** | none |
 | `registry.py` | 48/61 (78.7%) | **59/61 (96.7%)** | 2, one line, equivalent by construction |
 | `ingest/core.py` | 35/46 (76.1%) | **43/46 (93.5%)** | 3, all equivalent in effect |
+| `timeout/context.py` | 18/19 (94.7%) | **19/19 (100%)** | none |
+| `cancellation/token.py` | 8/8 (100%) | **8/8 (100%)** | none, already held |
+| `ratelimit/bucket.py` | 18/24 (75.0%) | **24/24 (100%)** | none |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -482,6 +485,24 @@ Chasing its last two survivors found a guard that cannot fire at all -- the
 empty-schema warning needs `not final_schema` and `cols != "None"` to hold
 together, and only `cols: "None"` empties a schema. That is now written at the
 site rather than left for the next reader to re-derive.
+
+The reliability primitives were measured next, because this document calls
+them "the thing that is supposed to work when everything else is failing" and
+lists them at a reach of one to five test files. Reach turned out not to
+predict much: `cancellation/token.py` was already 8 of 8 and
+`timeout/context.py` 18 of 19, both at a reach of two. **Reach counts files,
+not rigour**, and this table is the better instrument.
+
+`ratelimit/bucket.py` is the entry worth reading twice, because it corrects
+earlier work in this document. Its wall-clock assertions were replaced with
+stats-based ones to stop them failing under `-n auto`; that fixed the
+flakiness and left the module at 75%, with every survivor *arithmetic* -- the
+refill, the delay, the running mean. Counting throttles holds the control flow
+and says nothing about amounts, which the old timing assertions had been
+covering by accident and badly. The answer was not to restore the clock but to
+*supply* one: patching `time.monotonic` and letting `asyncio.sleep` advance it
+makes the arithmetic exactly assertable, deterministically. Deleting a flaky
+assertion is not the same as replacing what it was holding.
 
 ## Open decisions this work surfaced
 
