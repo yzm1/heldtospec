@@ -34,8 +34,12 @@ from heldtospec.timeout.context import TimeoutContext
 def clock(monkeypatch):
     """A monotonic clock this test moves by hand.
 
-    Patched on the module rather than on `time`, so nothing else in the
-    process is affected while it runs.
+    `context_module.time` *is* the stdlib `time` module -- there is no
+    module-local name to patch, since the source calls `time.monotonic()` --
+    so this replaces it process-wide for the duration. That is acceptable
+    rather than ideal: pytest runs a worker's tests one at a time, and
+    monkeypatch restores the original when the test ends. It would not be safe
+    for anything reading the clock on a background thread.
     """
     now = {"t": 1000.0}
     monkeypatch.setattr(context_module.time, "monotonic", lambda: now["t"])

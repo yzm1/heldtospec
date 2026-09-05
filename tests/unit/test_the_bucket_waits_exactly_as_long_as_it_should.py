@@ -39,6 +39,12 @@ def clock(monkeypatch):
 
     Without the sleep patch the refill loop would spin: it sleeps for the
     shortfall and then re-reads a clock that never moved.
+
+    Both names resolve to the stdlib modules -- the source calls
+    `time.monotonic()` and `asyncio.sleep()`, so there is nothing
+    module-local to patch -- which makes these process-wide for the duration.
+    Acceptable because a worker runs its tests one at a time and monkeypatch
+    restores them; not safe for anything sleeping on another thread.
     """
     now = {"t": 500.0}
 

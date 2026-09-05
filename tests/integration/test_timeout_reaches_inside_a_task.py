@@ -84,17 +84,27 @@ def budget(tmp_path_factory, data):
         "validate: [{name: t, dataset: s, scope: table, checks: [row_count]}]\n",
         encoding="utf-8",
     )
-    # Measured three times, keeping the largest difference.
+    # Measured three times each, taking the minimum of *each* series.
     #
     # A single pair of wall-clock samples is not a measurement when other
     # tests are running: under `-n auto` this saw an 18.41s "baseline" for a
     # one-metric config and a *negative* 2.63s of work, because the trivial
-    # run happened to be the one that got descheduled. The minimum of several
-    # runs is the least-interfered sample, so the largest `full - baseline`
-    # across attempts is the closest to the true cost.
-    work = max(
-        _run(_config(tmp_path, data, tasks=1))[1] - _run(trivial)[1] for _ in range(3)
-    )
+    # run happened to be the one that got descheduled.
+    #
+    # Keeping the largest *difference* was the first answer and it fails the
+    # other way. `max(full - trivial)` is largest when the *full* run is the
+    # descheduled one, which overstates the work, which makes the budget too
+    # generous -- and a run that finishes inside its budget never times out.
+    # Seen once under `-n auto`: "expected TIMEOUT_ERROR, got 0".
+    #
+    # The minimum of a series is its least-interfered sample, so the honest
+    # estimate is min(full) - min(trivial): the cheapest full run against the
+    # cheapest baseline. Both ends are then the closest each has come to
+    # running alone, and the result cannot be inflated by either.
+    attempts = range(3)
+    full = min(_run(_config(tmp_path, data, tasks=1))[1] for _ in attempts)
+    baseline = min(_run(trivial)[1] for _ in attempts)
+    work = full - baseline
     assert work > 0.3, (
         f"only {work:.2f}s of work across three attempts; this dataset is too "
         "small for a timeout test to mean anything, or the machine is too "
