@@ -115,19 +115,60 @@ def test_the_metadata_key_holds_run_facts_not_config_facts(run):
     assert not ({"name", "author", "environment", "tags"} & set(metadata))
 
 
+def _leaves(node) -> list:
+    """Every scalar the envelope actually carries, keys included.
+
+    Compared as values rather than searched for as substrings. The first
+    version of this test did `declared not in envelope_text`, and the
+    envelope carries an ISO timestamp: `2026-09-05T05:47:02.123456+00:00`
+    contains "2.1" whenever the seconds end in 2 and the microseconds begin
+    with 1, so the `version: "2.1"` case failed roughly one run in a hundred
+    and reported that the config metadata was now being published. A duration
+    of 12.145 seconds does it too. Short probes and free text do not mix.
+    """
+    if isinstance(node, dict):
+        found = []
+        for key, value in node.items():
+            found.append(key)
+            found.extend(_leaves(value))
+        return found
+    if isinstance(node, list):
+        return [leaf for item in node for leaf in _leaves(item)]
+    return [node]
+
+
+#: Long enough, and distinctive enough, that finding one in rendered output
+#: cannot be a coincidence. `2.1` and `prod` are excluded from the stdout
+#: check for the reason `_leaves` explains -- stdout has no structure to
+#: compare against, so only unambiguous probes can be searched for there.
+UNAMBIGUOUS = [value for value in DECLARED if len(value) >= 8 and " " not in value]
+
+
 @pytest.mark.parametrize("declared", DECLARED)
 def test_nothing_the_config_declares_about_itself_is_published(run, declared):
-    """Characterization, and the tests here to delete when this changes.
+    """Characterization, and the test here to delete when this changes.
 
     A consumer wanting "which config version produced this result" has no
     answer today. If that becomes available, this fails and should be
     replaced by a test asserting where the value appears.
     """
-    completed, tmp_path = run
-    envelope = (tmp_path / "envelope.json").read_text()
+    _, tmp_path = run
+    envelope = json.loads((tmp_path / "envelope.json").read_text())
 
-    assert declared not in envelope, (
+    assert declared not in _leaves(envelope), (
         f"{declared!r} now reaches the envelope -- good. Replace this test "
         "with one asserting where it appears and under which key."
     )
+
+
+@pytest.mark.parametrize("declared", UNAMBIGUOUS)
+def test_nothing_the_config_declares_reaches_the_rendered_output(run, declared):
+    """The same question of stdout, which has no structure to compare."""
+    completed, _ = run
+
     assert declared not in completed.stdout
+
+
+def test_the_unambiguous_set_is_not_empty():
+    """A filter that excluded everything would make the check above vacuous."""
+    assert len(UNAMBIGUOUS) >= 3, UNAMBIGUOUS
