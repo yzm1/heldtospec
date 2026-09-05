@@ -1,5 +1,6 @@
 # --- src/metrics/stability_checks.py ---
 import datetime
+import decimal
 import math
 from typing import Any
 
@@ -50,11 +51,41 @@ def _as_datetime(value: datetime.date | datetime.datetime) -> datetime.datetime:
     return datetime.datetime.combine(value, datetime.time.min)
 
 
+def _from_midnight(value: datetime.time) -> datetime.datetime:
+    """A clock time on an arbitrary fixed day, so two of them can be subtracted.
+
+    The day chosen does not matter and never leaves this function: both
+    operands get the same one, so it cancels in the difference.
+    """
+    return datetime.datetime.combine(datetime.date.min, value)
+
+
+#: What the first branch of `_distance` can subtract. `decimal.Decimal` is
+#: here because polars reports a `Decimal` column as numeric and hands back
+#: `decimal.Decimal` objects, which are not `int` or `float` -- so a money
+#: column, the most natural thing to run a stability check on, fell all the way
+#: through to the unsupported-types branch.
+_NUMBERS = (int, float, decimal.Decimal)
+
+
 def _distance(end: Any, start: Any, *, absolute: bool) -> float:
-    if isinstance(end, int | float) and isinstance(start, int | float):
-        value = float(end - start)
+    if isinstance(end, _NUMBERS) and isinstance(start, _NUMBERS):
+        # Converted before subtracting, not after: `float - Decimal` is not a
+        # supported operation in Python, and nothing in the signature stops
+        # the two arguments being of different kinds. The result is a float
+        # either way, so nothing is lost by widening first.
+        value = float(end) - float(start)
     elif isinstance(end, datetime.timedelta) and isinstance(start, datetime.timedelta):
         value = (end - start).total_seconds()
+    elif isinstance(end, datetime.time) and isinstance(start, datetime.time):
+        # A polars `Time` column reaches here, and it satisfies the metric's
+        # own `is_temporal()` guard, so refusing it would be the guard letting
+        # through what the arithmetic cannot take. It used to: the pair fell to
+        # the `else` below, `_safe_distance` logged and returned None, and the
+        # metric reported `value=None` with no `error` -- against a docstring
+        # promising that every unmeasurable case carries one. Seconds, like the
+        # other three temporal branches.
+        value = (_from_midnight(end) - _from_midnight(start)).total_seconds()
     elif isinstance(end, datetime.date | datetime.datetime) and isinstance(
         start, datetime.date | datetime.datetime
     ):
@@ -152,6 +183,16 @@ class CrossRunOutputStability:
                     absolute=True,
                     label="drift",
                     column=column,
+                )
+            if value_range is None:
+                # The docstring promises that every case returning no value
+                # says why. A type the arithmetic cannot take used to be the
+                # exception: a log line went to the operator's terminal and the
+                # result carried `value=None` with `error=None`, which reads
+                # downstream as "measured, nothing to report".
+                return _empty_stability(
+                    f"Column '{column}' ({dtype}) holds values that cannot be "
+                    f"subtracted, so its spread cannot be measured."
                 )
             return MetricResult(
                 value=value_range,
