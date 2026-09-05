@@ -337,6 +337,7 @@ of what that looks like.
 | `scopes/strategies/base.py` | 24/27 (88.9%) | **27/27 (100%)** | none |
 | `output/plugins.py` | 23/42 (54.8%) | **42/42 (100%)** | none |
 | `registry.py` | 48/61 (78.7%) | **59/61 (96.7%)** | 2, one line, equivalent by construction |
+| `ingest/core.py` | 35/46 (76.1%) | **43/46 (93.5%)** | 3, all equivalent in effect |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -462,6 +463,25 @@ as a reload, so the warning never prints and a user's data is validated by
 code they did not choose. One case per field is the only way a single flipped
 comparison is visible, since a two-field difference is still caught by the
 other five.
+
+`ingest/core.py` is the path every run takes to turn bytes into a frame, and
+its survivors were mostly about what the tool *says*. Both lines of the
+file-not-found guidance were undefended -- including the one explaining that a
+relative path resolves against the working directory rather than the config
+file, which is why every orchestration example under `examples/` runs only
+from its own directory. Losing its `not` prints that explanation for absolute
+paths and withholds it from relative ones, which are the only case it exists
+for.
+
+The exception was sampling precedence: `source.sampling or sampling_config`
+becoming `and` applies the global config to a source that declared its own, so
+a source configured to read 2 rows reads 50 and every metric afterwards is
+computed over a subset nobody chose.
+
+Chasing its last two survivors found a guard that cannot fire at all -- the
+empty-schema warning needs `not final_schema` and `cols != "None"` to hold
+together, and only `cols: "None"` empties a schema. That is now written at the
+site rather than left for the next reader to re-derive.
 
 ## Open decisions this work surfaced
 
