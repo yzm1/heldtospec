@@ -30,8 +30,43 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-#: Every bundled output that writes a file by `path`.
-FILE_OUTPUTS = ["json", "csv", "parquet", "junit"]
+#: Outputs that deliver somewhere other than the local filesystem, so an
+#: unwritable path is not the way to make them fail. The same set the two
+#: sibling sweeps in `tests/unit/` exclude, for the same reason.
+NOT_FILE_BACKED = {"email", "s3", "slack", "teams", "webhook"}
+
+
+def _file_outputs() -> list[str]:
+    """Every bundled output that writes a file, asked of the registry.
+
+    This was the literal list `["json", "csv", "parquet", "junit"]`, described
+    in a comment as "every bundled output that writes a file by `path`". It
+    was not: `prometheus` and `stdout` write files too. `prometheus` turned
+    out to be the one bundled output for which `required: true` did nothing --
+    it logged the failure and returned normally, so a monitoring file that
+    could not be written left the run reporting success.
+
+    Derived, so the next output added is covered by the policy tests below on
+    the day it registers rather than when somebody remembers this list.
+    """
+    from heldtospec.output.registry import output_registry
+
+    output_registry.load_plugins()
+    return sorted(set(output_registry.list_available()) - NOT_FILE_BACKED)
+
+
+FILE_OUTPUTS = _file_outputs()
+
+
+def test_the_exclusions_still_name_real_outputs():
+    """A stale exclusion silently shrinks every sweep below it."""
+    from heldtospec.output.registry import output_registry
+
+    output_registry.load_plugins()
+    available = set(output_registry.list_available())
+
+    assert available >= NOT_FILE_BACKED, sorted(NOT_FILE_BACKED - available)
+    assert len(FILE_OUTPUTS) >= 6, FILE_OUTPUTS
 
 
 @pytest.fixture

@@ -81,6 +81,14 @@ gate and a TestPyPI rehearsal pass; no release date is committed.
 
 ### Fixed
 
+- A `required: true` Prometheus output that could not be written left the run
+  reporting success. Every other bundled file output raises when its
+  destination is unwritable, which the `required` policy turns into exit 7;
+  this one logged the failure and returned normally, so a monitoring file that
+  was never written exited 0. Both export paths now report the failure, and a
+  configuration naming a file *and* a push gateway still attempts both before
+  failing. The push-gateway message keeps its credential masking and is raised
+  without an unmasked cause attached.
 - `--plan` reported success for configs the run rejects. It skipped
   config-level checks on the reasoning that a loaded `RootConfig` is
   structurally valid — true of the shape, not of whether the names inside it

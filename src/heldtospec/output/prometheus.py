@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 from ..api import ValidationResult
-from ..errors import _mask_credentials
+from ..errors import OutputWriteError, _mask_credentials
 from .base import OutputTarget, create_with_mode, resolve_file_mode
 from .registry import register_output
 
@@ -182,6 +182,15 @@ class PrometheusOutput(OutputTarget):
             metric_passed.labels(**labels).set(status_val)
 
         # Export
+        #
+        # Both branches used to log their failure and return normally, so a
+        # `required: true` prometheus output that could not be written left
+        # the run reporting success -- the one bundled output for which
+        # `required` did nothing. Failures are collected rather than raised on
+        # the spot so that configuring a file *and* a gateway still attempts
+        # both, and the error names everything that failed.
+        failures: list[str] = []
+
         if file_path:
             try:
                 # `write_to_textfile` writes through a temporary file and
@@ -192,6 +201,7 @@ class PrometheusOutput(OutputTarget):
                 logger.info(f"Prometheus metrics written to {file_path}")
             except Exception as e:
                 logger.error(f"Failed to write Prometheus metrics to file: {e}")
+                failures.append(f"could not write {file_path}: {e}")
 
         if push_gateway:
             try:
@@ -206,7 +216,14 @@ class PrometheusOutput(OutputTarget):
             except Exception as e:
                 # A PushGateway URL may carry basic-auth credentials, and the
                 # exception text routinely repeats the URL it failed on.
-                logger.error(
-                    "Failed to push Prometheus metrics to gateway: %s",
-                    _mask_credentials(str(e)),
-                )
+                masked = _mask_credentials(str(e))
+                logger.error("Failed to push Prometheus metrics to gateway: %s", masked)
+                failures.append(f"could not push to gateway: {masked}")
+
+        if failures:
+            # `from None`: a PushGateway URL may carry basic-auth credentials
+            # and the original exception text repeats the URL it failed on, so
+            # the masked message must not be chained to an unmasked cause.
+            raise OutputWriteError(
+                "Prometheus output failed -- " + "; ".join(failures)
+            ) from None
