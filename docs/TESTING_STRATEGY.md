@@ -335,6 +335,7 @@ of what that looks like.
 | `pipeline_executor.py` | 52/85 (61.2%) | **84/85 (98.8%)** | 1, equivalent by the shape of the code |
 | `validator.py` | 45/53 (84.9%) | **52/53 (98.1%)** | 1, measured equivalent over all 86 metrics |
 | `scopes/strategies/base.py` | 24/27 (88.9%) | **27/27 (100%)** | none |
+| `output/plugins.py` | 23/42 (54.8%) | **42/42 (100%)** | none |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -434,6 +435,22 @@ path, where the lookup cannot find the empty column name -- that message says
 "column_range" too. Matching the guard's own sentence killed it. Mutation
 grades the assertions, not only the code, and an over-broad `match=` is
 exactly the "test passed anyway" shape aimed back at the test.
+
+`output/plugins.py` was chosen by a convergence rather than by size. Sweeping
+for short-probe substring assertions -- prompted by a test of mine that failed
+on a coincidental "2.1" inside a timestamp -- put most of the weak ones in
+output tests. Measuring the module they cover returned 54.8%, the lowest
+baseline here after `pipeline_executor`. The weak assertions and the unheld
+code were the same finding seen from two directions.
+
+Its largest cluster was the `passed` column of the terminal table -- the
+verdict a person reads when they run the tool by hand, while the exit code,
+the envelope and the written artifacts stay correct because they are produced
+elsewhere. `str(val).lower() == "false"` becoming `!=` renders every value
+that is not the word "false" as **FAIL**: a green run shown red, in the only
+place anyone is looking. The `.gz` suffix rule accounted for most of the rest,
+written three times -- at the open, and in each of two success messages -- and
+alive in all three copies.
 
 ## Open decisions this work surfaced
 
