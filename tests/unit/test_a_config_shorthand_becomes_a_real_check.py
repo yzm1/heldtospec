@@ -430,3 +430,18 @@ class TestMergingMetricPackages:
         )
 
         assert "" in config.metric_packages
+
+
+# Two survivors are left alive in `RootConfig.merge`, both `cfg_idx + 1` inside
+# a `logger.debug` line that names which config in a chain overrode a data
+# source or a task. The index is one-based for a human reading the log, and
+# the mutation makes the first config report as "source 0" -- wrong, and
+# visible only to somebody already running at debug level and already reading
+# that line.
+#
+# Pinning it would mean asserting the text of a debug message, which is the
+# same trade `validation/thresholds.py` records for its own log-only survivor.
+# `docs/TESTING_STRATEGY.md` states the rule this follows: a score is
+# evidence, and forcing one by killing survivors that hold nothing is the same
+# error one level up. What the merge *does* -- last config wins, per data
+# source and per task -- is asserted by `test_config_inheritance.py`.

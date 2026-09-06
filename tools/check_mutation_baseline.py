@@ -35,6 +35,11 @@ rather than answering yes or no.
 Re-measure an entry with:
 
     python tools/mutate.py <module> <its reach...> --record
+
+Record **last**. An entry goes stale the moment any file in its reach changes,
+including the test file you are about to add an argued-survivor note to -- so
+recording before the last edit lands means re-running. That has happened twice
+while building this, which is the check working and the habit not yet formed.
 """
 
 from __future__ import annotations

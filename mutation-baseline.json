@@ -46,6 +46,53 @@
   },
   {
     "hashes": {
+      "src/heldtospec/config/models.py": "af82df8c71ead5fa0f0829e4b06745f6c23315a0a8be70743149455b51af5477",
+      "tests/unit/test_a_config_shorthand_becomes_a_real_check.py": "cfe0943b4a82918ea5ff2233c7c3c945e43d3e99ca033bca76fe9130d635db0f",
+      "tests/unit/test_config.py": "fe5e6ea3adb1704389528a9ef349750ab885e6a9de01c4fc78da1efc8a119997",
+      "tests/unit/test_config_contract.py": "61775a84eaa2a6b69e7a0d668211e393c3c2ead2c7bc6ab6079812c5630a14f2",
+      "tests/unit/test_config_inheritance.py": "2a9ef4d816d1fad32fd5c5f95cd0f08ce43f526331fd603507ac75d767384888",
+      "tests/unit/test_config_metric_parameters.py": "39bd046bcdbb059f2124aec8e536df9ab71b6f2422c3ff962f2c6d7b707f61a9",
+      "tests/unit/test_config_models_reject_unknown_keys.py": "2ade8aaa669dafdc367bda0232108070df8fc5725ae8adf680a577d82a0dbfa3",
+      "tests/unit/test_config_table_shorthand.py": "88eea04cd685f8dd2c0f1e8d26eb3b138fc535a91f0700f1e7a1b339f4995fc4",
+      "tests/unit/test_config_validators_are_enforced.py": "51ff98702393a28e62b73dfecff5e1dabbbd996d0d2dd9f1b2daadf87445b89f",
+      "tests/unit/test_config_vocabulary.py": "ab8ca1d1d5833b803e2daaaefcb76a87c1ce5a6b94c57402f1518a4975ff0ed1",
+      "tests/unit/test_document_validation.py": "ddea8685baf125b0869195972052efe09a256fada117eab3a00c409e7097a529",
+      "tests/unit/test_scope_column_range_format_is_validated.py": "d98fb4a4b4abf0a1f3045efb1fac81f2a27b88992baa86c92cd0350507e74cfb",
+      "tests/unit/test_threshold_nan_is_not_gateable.py": "4229284774ddaa5e7d459711e2cf788bcc28add5fbb26b9eb2541e098b75f4b3"
+    },
+    "killed": 63,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/config/models.py",
+    "mutants": 65,
+    "reach": [
+      "tests/unit/test_a_config_shorthand_becomes_a_real_check.py",
+      "tests/unit/test_config.py",
+      "tests/unit/test_config_contract.py",
+      "tests/unit/test_config_inheritance.py",
+      "tests/unit/test_config_metric_parameters.py",
+      "tests/unit/test_config_models_reject_unknown_keys.py",
+      "tests/unit/test_config_table_shorthand.py",
+      "tests/unit/test_config_validators_are_enforced.py",
+      "tests/unit/test_config_vocabulary.py",
+      "tests/unit/test_document_validation.py",
+      "tests/unit/test_scope_column_range_format_is_validated.py",
+      "tests/unit/test_threshold_nan_is_not_gateable.py"
+    ],
+    "survivors": [
+      {
+        "from": "+",
+        "line": 829,
+        "to": "-"
+      },
+      {
+        "from": "+",
+        "line": 837,
+        "to": "-"
+      }
+    ]
+  },
+  {
+    "hashes": {
       "src/heldtospec/output/base.py": "b7fd475f529902abfd37c160d606440fec7689d7f993b54870bb648b8c130470",
       "tests/unit/test_output_file_permissions.py": "527a4871667ed90384a5c0d1bc1de40357e9f9dad296d9c37f9c8b7e2e7f3241",
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff"
