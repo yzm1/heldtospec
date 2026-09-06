@@ -340,6 +340,7 @@ of what that looks like.
 | `testing/assertions.py` | reach 0 | **19/20 (95.0%)** | 1, a short-circuit, argued equivalent |
 | `testing/generators.py` | reach 0 | **34/37 (91.9%)** | 3, all argued equivalent in the test file |
 | `testing/fixtures.py` | reach 0 | **37/38 (97.4%)** | 1, argued equivalent in the test file |
+| `evaluation_results.py` | reach 0 | **10/10 (100%)** | none |
 | `scopes/strategies/grouped.py` | 6/6 (100%) | **6/6 (100%)** | none, already held |
 | `scopes/strategies/sampled.py` | 9/12 (75.0%) | **12/12 (100%)** | none |
 | `scopes/strategies/correlation.py` | 8/9 (88.9%) | **9/9 (100%)** | none |
@@ -1321,6 +1322,54 @@ complete source in the shorthand form and the identical dict inside `files:`
 is refused with a raw five-error Pydantic dump; and a task naming its dataset
 twice is correctly refused, but by an extra-field error that does not mention
 the conflict.
+
+
+## Where a fact is rendered twice, the renderings must check each other
+
+`evaluation_results.py` had no test naming it, and it holds one half of a
+contract whose other half `planning_bindings.py` holds. Both answer "which
+metrics does this column get". Planning answers it before any data is read,
+to bind metrics to columns; evaluation answers it while the data is being
+read, to decide what to compute. The strategy table already named their
+agreement as the property that matters -- *preflight/run agreement* -- and
+nothing checked it.
+
+They disagreed. Planning tried literal equality and then the regex.
+Evaluation chose between the two by searching the pattern for a
+metacharacter, so a column whose *name* contained one was only ever matched
+as a regex, against itself:
+
+    pattern 'price(usd)', column 'price(usd)'
+      planning   -> the metric is bound to the column
+      evaluation -> no match; the column gets default_metrics instead
+
+`--validate-config` accepted the rule, the plan bound the metric, the run
+computed something else, and the exit code was 0. Column names like
+`price(usd)`, `a+b`, `rate%` and `col.1` are what spreadsheet exports
+produce.
+
+The general point is about the *shape of the test*, not the bug. Each
+implementation was internally consistent: a test written against either one
+alone passes, because each does exactly what its own author intended. What
+neither can show is that they intended the same thing. So the test is a
+differential one -- a single table of (pattern, column, reached) driven
+through both functions, with a third case asserting the two answers are equal
+regardless of what the table says. That last assertion is the one that keeps
+holding if someone later extends the table for one implementation and not the
+other.
+
+This is the sixth instance of the same finding in this effort, and by now the
+rule is worth stating flatly: **wherever a codebase computes one fact in two
+places, the test that matters compares the two places, not either place
+against a hand-written expectation.** Reaching one copy of a contract does
+not reach its siblings.
+
+A note on the fixture table, because it corrected me rather than the code:
+`price(usd)` is *also* a valid regular expression -- a group around `usd` --
+so it matches `priceusd` as well as its own literal text. I had written
+`False` for that row. Literal-first is a union of the two readings, not a
+choice between them, and the honest way to record that was to fix the
+expectation rather than the rule.
 
 
 ## Deliberately absent
