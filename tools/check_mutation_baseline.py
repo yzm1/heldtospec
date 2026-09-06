@@ -98,8 +98,23 @@ def _modules_the_strategy_claims() -> set[str]:
     return claimed
 
 
+DRIVER = REPO_ROOT / "tools" / "mutate.py"
+
+
 def _state(entry: dict) -> tuple[str, list[str]]:
-    """One entry's state, and the paths that put it there."""
+    """One entry's state, and the paths that put it there.
+
+    The driver counts as an input. A score taken by a version that counted
+    expired mutants as killed is wrong while the module and its reach are
+    untouched, so hashing those two cannot see it. An entry recorded before
+    the instrument changed is therefore stale, which is the honest answer even
+    though most such entries will re-measure to the same number.
+    """
+    recorded_driver = entry.get("driver")
+    if recorded_driver is not None and recorded_driver != _digest(DRIVER):
+        return "stale", ["tools/mutate.py"]
+    if recorded_driver is None:
+        return "stale", ["tools/mutate.py (recorded before the driver was hashed)"]
     missing = [
         path for path in entry.get("hashes", {}) if not (REPO_ROOT / path).exists()
     ]

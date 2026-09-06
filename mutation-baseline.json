@@ -1,5 +1,6 @@
 [
   {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/api.py": "7c158c30b92fb136fb5a08d9222308cd8b1e3d4904a058275abb7f49a9136400",
       "tests/unit/test_api.py": "37051e6bc7c5e035d38d750336577faa5514b344f527ff408c2bf53abe727dfe",
@@ -15,7 +16,7 @@
       "tests/unit/test_what_a_validation_result_reports_about_itself.py": "9737b7a21f3df76d66c7470d387cbf4ae75d49cbe7a279c7c83b6fc49f3d947f"
     },
     "killed": 46,
-    "measured_at": "2026-09-05",
+    "measured_at": "2026-09-06",
     "module": "src/heldtospec/api.py",
     "mutants": 48,
     "reach": [
@@ -45,6 +46,7 @@
     ]
   },
   {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/config/models.py": "af82df8c71ead5fa0f0829e4b06745f6c23315a0a8be70743149455b51af5477",
       "tests/unit/test_a_config_shorthand_becomes_a_real_check.py": "cfe0943b4a82918ea5ff2233c7c3c945e43d3e99ca033bca76fe9130d635db0f",
@@ -92,13 +94,14 @@
     ]
   },
   {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/output/base.py": "b7fd475f529902abfd37c160d606440fec7689d7f993b54870bb648b8c130470",
       "tests/unit/test_output_file_permissions.py": "527a4871667ed90384a5c0d1bc1de40357e9f9dad296d9c37f9c8b7e2e7f3241",
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff"
     },
     "killed": 6,
-    "measured_at": "2026-09-05",
+    "measured_at": "2026-09-06",
     "module": "src/heldtospec/output/base.py",
     "mutants": 6,
     "reach": [
@@ -108,6 +111,7 @@
     "survivors": []
   },
   {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/output/email.py": "8611b282b3e645f177aaba3e20f019988dc1bf26c5b4261722f9a411ded47fd9",
       "tests/unit/test_credential_masking.py": "c94245ca114ba91fb88dc6a157d3cb30954a25c6ec3d2d89dba71a0fab852bec",
@@ -117,7 +121,7 @@
       "tests/unit/test_the_email_says_the_same_thing_in_both_bodies.py": "202d5a5f34b24d31641382aacaad27d358ffabdb9874885648c82665a736e194"
     },
     "killed": 39,
-    "measured_at": "2026-09-05",
+    "measured_at": "2026-09-06",
     "module": "src/heldtospec/output/email.py",
     "mutants": 39,
     "reach": [
@@ -130,6 +134,7 @@
     "survivors": []
   },
   {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/output/junit.py": "46cbccf539ab187ac00d47fde0c162242a6d8f7e270f1a55ece70bfb168cbda1",
       "tests/integration/test_junit_ci_integration.py": "bffe2eb1e32c227f67c6230fab81b9edb295275c3d4823c70e7b8f7ef19437e1",
@@ -137,7 +142,7 @@
       "tests/unit/test_output_junit.py": "a95f2a05cc5333cf11fd14cea4824e77990c57ccaf0637682973a1bf8aede821"
     },
     "killed": 21,
-    "measured_at": "2026-09-05",
+    "measured_at": "2026-09-06",
     "module": "src/heldtospec/output/junit.py",
     "mutants": 21,
     "reach": [
@@ -148,6 +153,7 @@
     "survivors": []
   },
   {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/output/processing.py": "52c45fdfcd9faa661a0ec62ebe0cba3c8083053af2cc1fda00f62fc3c0bc7b0c",
       "tests/unit/test_metric_records_carry_the_verdict.py": "a7d9dacc6bdd804daa642309dcbb477cdf76127b054c3078ac54be683be4a070",
@@ -158,7 +164,7 @@
       "tests/unit/validation/test_report_reads_the_real_columns.py": "7bb3925afaf34c11b7c80a85197a6ecc37edeb8384b72ceb3260072d34cdd4c6"
     },
     "killed": 15,
-    "measured_at": "2026-09-05",
+    "measured_at": "2026-09-06",
     "module": "src/heldtospec/output/processing.py",
     "mutants": 15,
     "reach": [
@@ -172,6 +178,7 @@
     "survivors": []
   },
   {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/output/prometheus.py": "ec9b314859a1652ba5c94d49d460282d598a8f3e9a7995559fa132f91a0bcb56",
       "tests/unit/test_a_metric_prometheus_cannot_read_is_not_exported_as_zero.py": "c833900d9dde2d26a85ac6026bd6322644955d6f7bdd231274291dd1627770f4",
@@ -179,7 +186,7 @@
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff"
     },
     "killed": 18,
-    "measured_at": "2026-09-05",
+    "measured_at": "2026-09-06",
     "module": "src/heldtospec/output/prometheus.py",
     "mutants": 18,
     "reach": [
@@ -190,6 +197,7 @@
     "survivors": []
   },
   {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/output/registry.py": "3cd215f66ce601e836be988f8595777acee30704e5f8f75ff976f1efd8b614d1",
       "tests/unit/test_an_output_plugin_must_be_a_class_that_writes.py": "7b3c0b6dc6caa348ef3f695308afa02e6124522e5748114ee9881c8010ff8735",
@@ -198,7 +206,7 @@
       "tests/unit/test_output_serialization.py": "3b6c592eefdcc62a7c5ea501427e883c66ec13eebd153a4a22d888e692c05032"
     },
     "killed": 15,
-    "measured_at": "2026-09-05",
+    "measured_at": "2026-09-06",
     "module": "src/heldtospec/output/registry.py",
     "mutants": 15,
     "reach": [
@@ -210,13 +218,14 @@
     "survivors": []
   },
   {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/output/s3.py": "a54d5fa3500934c259c057406c8f0245b7992a41ebc340e3d72d4ccfded880b3",
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff",
       "tests/unit/test_s3_output.py": "92d938fe23bae9c0308e1ef61927073e848317287d0926980a6eaa8578879461"
     },
     "killed": 8,
-    "measured_at": "2026-09-05",
+    "measured_at": "2026-09-06",
     "module": "src/heldtospec/output/s3.py",
     "mutants": 8,
     "reach": [
@@ -226,6 +235,7 @@
     "survivors": []
   },
   {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/output/slack.py": "c86dd4dd1ff52e1bee2eab8a16e02285c9b095fa0b0166aacd9da58894148dd0",
       "tests/unit/test_credential_masking.py": "c94245ca114ba91fb88dc6a157d3cb30954a25c6ec3d2d89dba71a0fab852bec",
@@ -235,7 +245,7 @@
       "tests/unit/test_what_the_slack_message_says_about_how_many.py": "35584fc2a4b94fb62017b687506c5903caa785b09814514a05cf837e29209a94"
     },
     "killed": 32,
-    "measured_at": "2026-09-05",
+    "measured_at": "2026-09-06",
     "module": "src/heldtospec/output/slack.py",
     "mutants": 32,
     "reach": [
@@ -248,6 +258,7 @@
     "survivors": []
   },
   {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/output/teams.py": "fb191c5a32ea43a8fcc1edc1bd800dad314ff40cee67db39c2a1bc3d98182f47",
       "tests/unit/test_credential_masking.py": "c94245ca114ba91fb88dc6a157d3cb30954a25c6ec3d2d89dba71a0fab852bec",
@@ -257,7 +268,7 @@
       "tests/unit/test_what_the_teams_card_says_and_when.py": "06e5117658686fcd3b6f923cbe275400e76d801cb1746b69382ceebe37aa293c"
     },
     "killed": 36,
-    "measured_at": "2026-09-05",
+    "measured_at": "2026-09-06",
     "module": "src/heldtospec/output/teams.py",
     "mutants": 36,
     "reach": [
@@ -270,6 +281,49 @@
     "survivors": []
   },
   {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/resources.py": "79b8bfc9c9548a290c1825b086d28ef985ca99e565bad451e89ae2e41aae8aa8",
+      "tests/integration/test_cleanup_integration.py": "48d3f2af9ec258e12f81fbcf3a5c7b7c60be2b90452077047c2f94a5a13239ee",
+      "tests/unit/test_a_memory_reading_is_bytes_by_either_route.py": "94a0e719fe86dc0562e0d278cbcc3ee1a9f0fbe4bcc1f0b89476c2153f24376e",
+      "tests/unit/test_cleanup_scope_threading.py": "00449a428ff2d2ce7920929f0b09e0cd90654905cac496186345b4926521c7ac",
+      "tests/unit/test_resources.py": "531c5507e3f85cd7c827fc5dd98b3a8d285f041806f71d5359bd99b51d74d801",
+      "tests/unit/test_resources_dataframe.py": "ecb1b0e9dc577cfd7f4b1431ad5acde0f6111653c694a5ac90f28489b2f6efa4",
+      "tests/unit/test_resources_files.py": "0580dab992eeaec39356c7dca38cba8f88b73dd3013d3066027c2b3bd7f22b4f",
+      "tests/unit/test_resources_fsspec.py": "3b1c3c91f866d34fb825ba36c6ab954beaf31890b409aa244be482599db127b1",
+      "tests/unit/test_resources_helpers.py": "38c7e972f8ebe2e7e22995409c5be23f279736ce801a5a8ec1dc5ede0fddf21f",
+      "tests/unit/test_two_memory_functions_two_units.py": "7eb01d723b0ee0ee2658553e2df6fa9bbf3108ec0fef02460e5e91a09e75c5a0"
+    },
+    "killed": 88,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/resources.py",
+    "mutants": 90,
+    "reach": [
+      "tests/integration/test_cleanup_integration.py",
+      "tests/unit/test_a_memory_reading_is_bytes_by_either_route.py",
+      "tests/unit/test_cleanup_scope_threading.py",
+      "tests/unit/test_resources.py",
+      "tests/unit/test_resources_dataframe.py",
+      "tests/unit/test_resources_files.py",
+      "tests/unit/test_resources_fsspec.py",
+      "tests/unit/test_resources_helpers.py",
+      "tests/unit/test_two_memory_functions_two_units.py"
+    ],
+    "survivors": [
+      {
+        "from": ">",
+        "line": 175,
+        "to": ">="
+      },
+      {
+        "from": ">",
+        "line": 256,
+        "to": ">="
+      }
+    ]
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/validation/thresholds.py": "88abcb474a730cb3c786d89cfebbfd335000eb420dd3c51915c19802948b2927",
       "tests/unit/cli/test_dbt_export_reads_column_thresholds.py": "e49014a945089b2bc9f5c5881da4c1c5f840bb3298191c3704cd2bd30117eece",
@@ -289,7 +343,7 @@
       "tests/unit/validation/test_what_the_validator_layer_skips_and_says.py": "abe77427d20083dbe20da69e0d3eeeae1314db7f972591755e84f124fd3a86af"
     },
     "killed": 50,
-    "measured_at": "2026-09-05",
+    "measured_at": "2026-09-06",
     "module": "src/heldtospec/validation/thresholds.py",
     "mutants": 51,
     "reach": [

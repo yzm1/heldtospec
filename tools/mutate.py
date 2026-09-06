@@ -437,6 +437,13 @@ def _record(
         "module": arguments.target,
         "killed": killed,
         "mutants": total,
+        # The driver is part of the measurement. A score taken by a version of
+        # this file that counted expired mutants as killed is stale in a way
+        # hashing the module and its reach cannot see -- the inputs are
+        # unchanged and the number is wrong. Recording it means a fix to the
+        # instrument invalidates every entry taken before it, which is the
+        # honest consequence.
+        "driver": _digest(Path(__file__).resolve()),
         "survivors": [
             {"line": line, "from": was, "to": now}
             for line, was, now in sorted(survivors)
