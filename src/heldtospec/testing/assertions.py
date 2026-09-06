@@ -257,8 +257,23 @@ def assert_dataframe_equals(
                 f"Dtype mismatch for column '{col}': {actual[col].dtype} vs {expected[col].dtype}"
             )
 
-    # Check values
+    # Check values.
+    #
+    # `check_column_order` has to be forwarded, not merely used above. Polars
+    # enforces column order by default, so a caller who passed
+    # `check_column_order=False` -- having reordered a `select()` -- got the
+    # set comparison they asked for and then this, which they cannot switch
+    # off and which contradicts the argument they passed:
+    #
+    #     assert_dataframe_equals(a, b, check_column_order=False)
+    #     AssertionError: DataFrame values differ: DataFrames are different
+    #                     (columns are not in the same order)
     try:
-        assert_frame_equal(actual, expected, check_dtypes=check_dtype)
+        assert_frame_equal(
+            actual,
+            expected,
+            check_dtypes=check_dtype,
+            check_column_order=check_column_order,
+        )
     except AssertionError as e:
         raise AssertionError(f"DataFrame values differ: {e}") from e
