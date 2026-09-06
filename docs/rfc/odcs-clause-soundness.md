@@ -67,13 +67,15 @@ classify:
 | `undefended` | — | — | No rule was compiled for the clause. |
 | `misattributed` | pass | fail | A rule fired, but not this clause's. |
 
-And three states that are explicitly **not** verdicts, counted separately
+And four states that are explicitly **not** verdicts, counted separately
 everywhere: `accepted` (declared deliberately undefended, with a reason),
 `ungradeable` (no counterexample operator exists — `type: sql`, `text` and
-`custom` rules fall here), and `errored` (the rule raised, so nothing was
-observed). Collapsing any of these into `sound` is the failure mode the proposal
-exists to prevent: a report that cannot distinguish "this promise is kept" from
-"nobody looked" is the report everyone already has.
+`custom` rules fall here), `errored` (the rule raised, so nothing was
+observed), and `unassessed` (the witness itself failed, so any verdict here
+would describe the baseline rather than the clause). Collapsing any of these
+into `sound` is the failure mode the proposal exists to prevent: a report that
+cannot distinguish "this promise is kept" from "nobody looked" is the report
+everyone already has.
 
 ### The record
 

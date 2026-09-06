@@ -113,6 +113,29 @@ Two properties make a mutation a grade rather than a smoke test:
 - **It moves one cell.** Rebuilding the frame would change every aggregate at
   once and make attribution guesswork.
 
+### Operators
+
+One per mechanical clause kind. Anything outside this table grades
+`ungradeable` rather than sound — a contract full of hand-written SQL must not
+look covered by virtue of the tool being unable to look at it.
+
+| Clause | Counterexample |
+|---|---|
+| `not_null` | one cell set null |
+| `unique` | one cell copied from its neighbour; row count unchanged |
+| `allowed_values` | one cell set outside the set |
+| `range_min` / `range_max` | one cell one step past the bound |
+| `regex` | one cell the pattern rejects, probed least-disturbing first |
+| `type` | the column re-typed to a lossless neighbour, values intact |
+| `references` | one key absent from the parent |
+| `min_rows` | one row dropped |
+| `max_null_percentage` | nulls to exactly one row over the share |
+| `freshness` | every row aged one unit past the limit |
+
+The last three are table-scoped by nature: their violation *is* a property of
+the whole frame, so they are excluded from the column-scoping judgment rather
+than reported misattributed.
+
 ### Verdicts
 
 | Verdict | W | C | Meaning |
