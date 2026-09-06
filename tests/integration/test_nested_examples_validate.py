@@ -65,6 +65,12 @@ NOT_STANDALONE = {
         "documented as a partial config, merged by production.yaml"
     ),
     "examples/data/sample.yaml": "sample data, not a config",
+    "examples/contracts/orders.yaml": (
+        "a data contract, not a validation config: it declares what a dataset "
+        "must look like, and `heldtospec contract prove` grades it. "
+        "tests/contracts/test_the_shipped_contract_stays_defended.py holds it "
+        "against the register committed beside it"
+    ),
 }
 
 
