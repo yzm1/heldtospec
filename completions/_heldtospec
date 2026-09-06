@@ -42,7 +42,7 @@ _heldtospec() {
         args)
             case $words[1] in
                 contract)
-                    _values 'contract command' docs init lint verify
+                    _values 'contract command' docs init lint prove verify
                     ;;
                 lineage)
                     _values 'lineage command' deps impact show validate

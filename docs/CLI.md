@@ -585,6 +585,16 @@ This section is generated from the argparse tree. Run
 | `-h, --help` | show this help message and exit |
 | `path` | Path to the contract YAML file |
 
+### `heldtospec contract prove`
+
+| Argument or option | Description |
+|---|---|
+| `-h, --help` | show this help message and exit |
+| `contract_path` | Path to the contract YAML file |
+| `--register REGISTER` | Where the soundness register is written or read (default: soundness.json) |
+| `--check` | Compare against the committed register instead of rewriting it. Exits 3 on a lost defence, 4 if the register is stale. |
+| `--reference ALIAS=PATH` | Parent table for a foreign-key clause. Repeatable. |
+
 ### `heldtospec contract verify`
 
 | Argument or option | Description |
@@ -592,6 +602,8 @@ This section is generated from the argparse tree. Run
 | `-h, --help` | show this help message and exit |
 | `contract_path` | Path to the contract YAML file |
 | `data_path` | Path to the data file (CSV, Parquet, JSON) |
+| `--reference ALIAS=PATH` | Parent table for a foreign-key clause, e.g. --reference customers=customers.parquet. Repeatable. |
+| `--strict` | Fail if the contract declares a promise that compiles to no check. |
 
 ### `heldtospec lineage deps`
 

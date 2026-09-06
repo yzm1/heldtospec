@@ -8,13 +8,35 @@ from rich.panel import Panel
 from heldtospec.api import ValidationResult
 from heldtospec.cli.contract_init import handle_contract_init
 from heldtospec.contracts.docs_generator import generate_markdown
-from heldtospec.contracts.mapper import checks_to_v1_config, contract_to_checks
+from heldtospec.contracts.mapper import (
+    ClauseFinding,
+    checks_to_v1_config,
+    compile_contract,
+)
 from heldtospec.contracts.models import unresolvable_column_types
 from heldtospec.contracts.parser import load_contract
 from heldtospec.errors import ConfigError, ExitCode
+from heldtospec.metric_loader import discover_and_load_all_metrics
 
 logger = logging.getLogger(__name__)
 console = Console()
+
+
+def _render_findings(findings: list[ClauseFinding], contract_name: str) -> None:
+    """Print undefended promises as an enumerated list, not a count.
+
+    A checker that reports "3 clauses are undefended" tells the reader that
+    work exists and nothing about what it is. Every finding here names the
+    clause and what to do about it, so the output is the work list rather than
+    a prompt to go and find one.
+    """
+    console.print(
+        Panel(
+            "\n".join(f"  • {finding.message}" for finding in findings),
+            title=f"Undefended promises in '{contract_name}' ({len(findings)})",
+            border_style="yellow",
+        )
+    )
 
 
 def lint_contract(contract_path: Path) -> int:
@@ -47,6 +69,32 @@ def lint_contract(contract_path: Path) -> int:
                 )
             )
             return ExitCode.CONFIG_ERROR
+
+        # Lint's subject is the contract, and a promise that compiles to
+        # nothing is a defect in the contract rather than in the data -- so it
+        # belongs here, where it can be seen without a dataset to hand.
+        #
+        # Guarded, because lint's own verdict must not depend on the check
+        # compiler surviving. A compiler fault is "could not look", and
+        # reporting it as "this contract is invalid" would fail a well-formed
+        # contract and send the author to edit a file that is not broken.
+        # Saying so out loud is the third state: not clean, not failed,
+        # unassessed.
+        try:
+            compiled = compile_contract(contract_file.contract, dataset_name="lint")
+        except Exception as e:  # noqa: BLE001 - the fault is reported, not raised
+            console.print(
+                Panel(
+                    f"[yellow]Could not assess which promises are enforced: "
+                    f"{e}[/yellow]\nThe contract itself parsed and validated; "
+                    f"only the undefended-promise check was skipped.",
+                    title="Contract Lint Warning",
+                    border_style="yellow",
+                )
+            )
+        else:
+            if compiled.findings:
+                _render_findings(compiled.findings, contract_file.contract.name)
 
         # If we get here, basic validation passed
         console.print(
@@ -167,9 +215,18 @@ def _error_records(pipeline_result: object) -> list[str]:
     return described
 
 
-def verify_contract(contract_path: Path, data_path: Path) -> int:
-    """
-    Verify a dataset against a contract.
+def verify_contract(
+    contract_path: Path,
+    data_path: Path,
+    reference_paths: dict[str, str] | None = None,
+    strict: bool = False,
+) -> int:
+    """Verify a dataset against a contract.
+
+    `strict` turns an undefended promise into a failure. Without it the
+    findings are still printed -- a promise nothing enforces is worth saying
+    out loud on every run -- but the exit code continues to describe the data,
+    which is what existing callers gate on.
     """
     logger.info(f"Verifying contract {contract_path} against data {data_path}")
 
@@ -198,7 +255,21 @@ def verify_contract(contract_path: Path, data_path: Path) -> int:
     # Generate checks
     # Use a generic dataset name since we are verifying a single file
     dataset_name = "verified_dataset"
-    checks = contract_to_checks(contract_file.contract, dataset_name=dataset_name)
+    compiled = compile_contract(
+        contract_file.contract,
+        dataset_name=dataset_name,
+        reference_paths=reference_paths,
+    )
+    checks = compiled.checks
+
+    if compiled.findings:
+        _render_findings(compiled.findings, contract_file.contract.name)
+        if strict:
+            console.print(
+                "[red]✗ --strict: refusing to report a verdict on a contract "
+                "with promises nothing enforces.[/red]"
+            )
+            return ExitCode.CONFIG_ERROR
 
     if not checks:
         # Not success. "Verified" has to mean something was verified, and a
@@ -350,6 +421,169 @@ def generate_contract_docs(contract_path: Path, output_path: Path | None = None)
         return ExitCode.UNEXPECTED_ERROR
 
 
+def _parse_references(pairs: list[str]) -> dict[str, str]:
+    """Turn `--reference alias=path` into the mapping the compiler wants.
+
+    A malformed pair is rejected rather than skipped. Dropping it would leave
+    the foreign key uncompiled and reported as undefended, which reads as a
+    contract defect and sends the user to edit the wrong file.
+    """
+    references: dict[str, str] = {}
+    for pair in pairs:
+        alias, sep, path = pair.partition("=")
+        if not sep or not alias.strip() or not path.strip():
+            raise ValueError(
+                f"--reference expects ALIAS=PATH, got {pair!r}. "
+                "For example: --reference customers=data/customers.parquet"
+            )
+        references[alias.strip()] = path.strip()
+    return references
+
+
+def prove_contract_cli(
+    contract_path: Path,
+    register_path: Path,
+    *,
+    reference_paths: dict[str, str] | None = None,
+    check: bool = False,
+) -> int:
+    """Grade every promise the contract makes, and write or gate the register.
+
+    Three exit codes, because there are three outcomes and a caller that cannot
+    tell them apart has no more information than a boolean. SUCCESS means every
+    promise is defended or accounted for. THRESHOLD_VIOLATION means a promise
+    is not defended -- a finding about the contract, the same class of answer
+    `verify` gives about data. METRIC_ERROR means the register could not be
+    trusted: it is stale, or a clause could not be graded. That last one is
+    deliberately not folded into the second. "Something is wrong" and "I could
+    not look" call for different people.
+    """
+    import tempfile
+
+    from heldtospec.contracts.prove import (
+        build_register,
+        compare,
+        load_register,
+        prove_contract,
+        write_register,
+    )
+
+    try:
+        contract_file = load_contract(contract_path)
+    except (ConfigError, FileNotFoundError) as e:
+        console.print(
+            Panel(f"[red]✗ {e}[/red]", title="Contract Prove Error", border_style="red")
+        )
+        return ExitCode.CONFIG_ERROR
+
+    discover_and_load_all_metrics()
+
+    with tempfile.TemporaryDirectory(prefix="heldtospec-prove-") as workdir:
+        result = prove_contract(
+            contract_file.contract,
+            Path(workdir),
+            reference_paths=reference_paths,
+        )
+
+    _render_verdicts(result)
+
+    if not check:
+        register = build_register(result, engine=_engine_identity())
+        write_register(register_path, register)
+        console.print(f"Register written to [bold]{register_path}[/bold]")
+        if result.baseline_failed:
+            return ExitCode.METRIC_ERROR
+        return ExitCode.THRESHOLD_VIOLATION if result.actionable else ExitCode.SUCCESS
+
+    if not register_path.exists():
+        console.print(
+            Panel(
+                f"[red]✗ No register at {register_path}. Run `heldtospec contract "
+                f"prove` without --check to create one.[/red]",
+                title="Contract Prove Gate",
+                border_style="red",
+            )
+        )
+        return ExitCode.METRIC_ERROR
+
+    gate = compare(load_register(register_path), result)
+    lines: list[str] = []
+    lines += [f"[red]regression[/red]  {d.message}" for d in gate.regressions]
+    lines += [f"[yellow]stale[/yellow]       {d.message}" for d in gate.stale]
+    lines += [f"[green]improved[/green]    {d.message}" for d in gate.improvements]
+    if lines:
+        console.print(
+            Panel("\n".join(lines), title="Contract Prove Gate", border_style="yellow")
+        )
+
+    if gate.stale:
+        return ExitCode.METRIC_ERROR
+    if gate.regressions:
+        return ExitCode.THRESHOLD_VIOLATION
+    console.print("[green]✓ Register matches: no promise lost its defence.[/green]")
+    return ExitCode.SUCCESS
+
+
+def _engine_identity() -> str:
+    from heldtospec import __version__
+
+    return f"heldtospec {__version__}"
+
+
+#: Colour by what the reader has to do about it, not by severity in the
+#: abstract: green needs nothing, red is a defect, yellow means nobody looked.
+_VERDICT_STYLE = {
+    "sound": "green",
+    "accepted": "cyan",
+    "vacuous": "red",
+    "over_constrained": "red",
+    "inverted": "red",
+    "undefended": "red",
+    "misattributed": "red",
+    "ungradeable": "yellow",
+    "errored": "yellow",
+    "unassessed": "yellow",
+}
+
+
+def _render_verdicts(result: Any) -> None:
+    from rich.table import Table
+
+    table = Table(title=f"{result.contract} v{result.version}", show_lines=False)
+    table.add_column("verdict")
+    table.add_column("answered by")
+    table.add_column("clause")
+    table.add_column("what happened", overflow="fold")
+    for verdict in result.verdicts:
+        style = _VERDICT_STYLE.get(verdict.verdict, "white")
+        table.add_row(
+            f"[{style}]{verdict.verdict}[/{style}]",
+            verdict.answered_by,
+            verdict.clause,
+            verdict.detail,
+        )
+    console.print(table)
+
+    actionable = len(result.actionable)
+    ungraded = sum(
+        1
+        for v in result.verdicts
+        if v.verdict in {"ungradeable", "errored", "unassessed"}
+    )
+    console.print(
+        f"{len(result.verdicts)} promises · "
+        f"[green]{sum(1 for v in result.verdicts if v.verdict == 'sound')} defended[/green] · "
+        f"[red]{actionable} actionable[/red] · "
+        f"[yellow]{ungraded} not graded[/yellow]"
+    )
+    if result.baseline_failed:
+        console.print(
+            "[yellow]The witness did not pass its own contract, so no clause "
+            "verdict below it was produced. Fix the over-constrained checks "
+            "first.[/yellow]"
+        )
+
+
 def register_contract_commands(subparsers: Any) -> None:
     """
     Register contract-related subcommands.
@@ -387,6 +621,46 @@ def register_contract_commands(subparsers: Any) -> None:
     verify_parser.add_argument(
         "data_path", type=Path, help="Path to the data file (CSV, Parquet, JSON)"
     )
+    verify_parser.add_argument(
+        "--reference",
+        action="append",
+        default=[],
+        metavar="ALIAS=PATH",
+        help="Parent table for a foreign-key clause, e.g. --reference customers=customers.parquet. Repeatable.",
+    )
+    verify_parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail if the contract declares a promise that compiles to no check.",
+    )
+
+    # prove command
+    prove_parser = contract_subparsers.add_parser(
+        "prove",
+        help="Grade the contract's promises by seeded violation",
+        description="For each promise the contract makes, generate data that satisfies it and data that breaks exactly it, run the compiled checks over both, and report whether the check would actually have caught the violation.",
+    )
+    prove_parser.add_argument(
+        "contract_path", type=Path, help="Path to the contract YAML file"
+    )
+    prove_parser.add_argument(
+        "--register",
+        type=Path,
+        default=Path("soundness.json"),
+        help="Where the soundness register is written or read (default: soundness.json)",
+    )
+    prove_parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Compare against the committed register instead of rewriting it. Exits 3 on a lost defence, 4 if the register is stale.",
+    )
+    prove_parser.add_argument(
+        "--reference",
+        action="append",
+        default=[],
+        metavar="ALIAS=PATH",
+        help="Parent table for a foreign-key clause. Repeatable.",
+    )
 
     # docs command
     docs_parser = contract_subparsers.add_parser(
@@ -414,7 +688,33 @@ def handle_contract_command(args: Any) -> int:
     if args.contract_command == "lint":
         return lint_contract(args.path)
     elif args.contract_command == "verify":
-        return verify_contract(args.contract_path, args.data_path)
+        # Loaded here rather than at import: the registry is empty until
+        # something populates it, and `verify` is the only contract subcommand
+        # that runs metrics. `lint` and `docs` must keep working without it.
+        discover_and_load_all_metrics()
+        try:
+            references = _parse_references(getattr(args, "reference", []) or [])
+        except ValueError as e:
+            console.print(f"[red]✗ {e}[/red]")
+            return ExitCode.CONFIG_ERROR
+        return verify_contract(
+            args.contract_path,
+            args.data_path,
+            reference_paths=references,
+            strict=getattr(args, "strict", False),
+        )
+    elif args.contract_command == "prove":
+        try:
+            references = _parse_references(getattr(args, "reference", []) or [])
+        except ValueError as e:
+            console.print(f"[red]✗ {e}[/red]")
+            return ExitCode.CONFIG_ERROR
+        return prove_contract_cli(
+            args.contract_path,
+            args.register,
+            reference_paths=references,
+            check=args.check,
+        )
     elif args.contract_command == "init":
         return handle_contract_init(args)
     elif args.contract_command == "docs":

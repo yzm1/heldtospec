@@ -12,7 +12,7 @@ _heldtospec_completion() {
     # Complete second-level commands such as `contract verify`.
     if [[ ${COMP_CWORD} -eq 2 ]]; then
         case "${COMP_WORDS[1]}" in
-            contract) mapfile -t COMPREPLY < <(compgen -W "docs init lint verify" -- "$cur"); return 0 ;;
+            contract) mapfile -t COMPREPLY < <(compgen -W "docs init lint prove verify" -- "$cur"); return 0 ;;
             lineage) mapfile -t COMPREPLY < <(compgen -W "deps impact show validate" -- "$cur"); return 0 ;;
             migrate) mapfile -t COMPREPLY < <(compgen -W "config gx" -- "$cur"); return 0 ;;
             plugins) mapfile -t COMPREPLY < <(compgen -W "entrypoints list" -- "$cur"); return 0 ;;
