@@ -179,7 +179,7 @@ a diff on every regeneration cannot be used as a baseline.
 
 ## Revisions the build forced
 
-Eight things in the original design turned out to be wrong. They are recorded
+Nine things in the original design turned out to be wrong. They are recorded
 because a design that quietly absorbs its own corrections teaches nothing.
 
 **1. `misattributed` is unreachable from a contract.** The design called it the
@@ -239,6 +239,16 @@ was there to prevent a division by zero, which turned out to prevent the crash
 and cause the conflation. It returns `None` now: a survey that cannot
 distinguish "nothing is undefended" from "nothing was assessed" has no standing
 to report that distinction about anyone else.
+
+**9. A type counterexample accused a working check.** Pointing the tool at its
+own worked contract produced `vacuous` on `placed_at/type`. The check was
+right: `_TYPE_SWAPS` re-typed `Datetime(us)` to `Datetime(ms)`, and a contract
+declaring `type: Datetime` deliberately accepts every parameterisation of it —
+so the counterexample violated nothing and the check was correct to stay quiet.
+Lossless was necessary and not sufficient; a candidate must also be a type the
+*declared string* rejects. The operator now walks candidates until one is
+genuinely refused, and gives up with the reasons rather than blaming a check.
+Found by proving a realistic contract, which is what a worked example is for.
 
 ## Adapters
 

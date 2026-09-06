@@ -1,0 +1,306 @@
+{
+  "schema_version": "1.0",
+  "engine": "heldtospec 0.3.0",
+  "contract": {
+    "name": "orders",
+    "version": "1.0.0"
+  },
+  "summary": {
+    "clauses": 22,
+    "actionable": 0,
+    "by_verdict": {
+      "accepted": 1,
+      "sound": 19,
+      "ungradeable": 2
+    }
+  },
+  "clauses": [
+    {
+      "clause": "<table>/freshness",
+      "kind": "freshness",
+      "column": null,
+      "answered_by": "runtime",
+      "verdict": "ungradeable",
+      "clause_digest": "sha256:f0daa9fa45f4c934",
+      "detail": "placed_at: every row aged past the 24h limit -- but it also stopped 8 unrelated check(s) from running, so this counterexample does not isolate the promise",
+      "fired": [
+        "<table>/row_count",
+        "order_id/column_null_percentage",
+        "customer_id/column_null_percentage",
+        "status/column_null_percentage",
+        "amount/column_null_percentage",
+        "currency/column_null_percentage",
+        "placed_at/column_null_percentage",
+        "note/column_null_percentage"
+      ]
+    },
+    {
+      "clause": "<table>/max_null_percentage",
+      "kind": "max_null_percentage",
+      "column": null,
+      "answered_by": "runtime",
+      "verdict": "sound",
+      "clause_digest": "sha256:bc32d4384ea9afba",
+      "detail": "note: 11 of 104 rows nulled, one past the 0.1 share -- caught",
+      "fired": [
+        "note/column_null_percentage"
+      ]
+    },
+    {
+      "clause": "<table>/min_rows",
+      "kind": "min_rows",
+      "column": null,
+      "answered_by": "runtime",
+      "verdict": "sound",
+      "clause_digest": "sha256:86102ac4962566e7",
+      "detail": "table: truncated to 99 rows, one short of the floor -- caught",
+      "fired": [
+        "<table>/row_count"
+      ]
+    },
+    {
+      "clause": "amount/not_null",
+      "kind": "not_null",
+      "column": "amount",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:0295d9bdf274ddad",
+      "detail": "amount: one cell set null -- caught",
+      "fired": [
+        "amount/column_null_percentage"
+      ]
+    },
+    {
+      "clause": "amount/range_max",
+      "kind": "range_max",
+      "column": "amount",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:507a1100ba626fb0",
+      "detail": "amount: one cell at 1000001.0, above the ceiling -- caught",
+      "fired": [
+        "amount/value_range"
+      ]
+    },
+    {
+      "clause": "amount/range_min",
+      "kind": "range_min",
+      "column": "amount",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:7d8a4fdb163ccfc1",
+      "detail": "amount: one cell at -1e-06, below the floor -- caught",
+      "fired": [
+        "amount/value_range"
+      ]
+    },
+    {
+      "clause": "amount/type",
+      "kind": "type",
+      "column": "amount",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:f1625f451826e7bb",
+      "detail": "amount: column re-typed to Float32, values intact -- caught",
+      "fired": [
+        "<table>/schema_match"
+      ]
+    },
+    {
+      "clause": "currency/not_null",
+      "kind": "not_null",
+      "column": "currency",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:fd5b67c4da30f605",
+      "detail": "currency: one cell set null -- caught",
+      "fired": [
+        "currency/column_null_percentage"
+      ]
+    },
+    {
+      "clause": "currency/regex",
+      "kind": "regex",
+      "column": "currency",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:340860b9bfa63fa0",
+      "detail": "currency: one cell set to a value the pattern rejects -- caught",
+      "fired": [
+        "currency/regex_match"
+      ]
+    },
+    {
+      "clause": "currency/type",
+      "kind": "type",
+      "column": "currency",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:ea623449006ac5e1",
+      "detail": "currency: column re-typed to Categorical, values intact -- caught",
+      "fired": [
+        "<table>/schema_match"
+      ]
+    },
+    {
+      "clause": "customer_id/not_null",
+      "kind": "not_null",
+      "column": "customer_id",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:5cb50126590b05e9",
+      "detail": "customer_id: one cell set null -- caught",
+      "fired": [
+        "customer_id/column_null_percentage"
+      ]
+    },
+    {
+      "clause": "customer_id/references",
+      "kind": "references",
+      "column": "customer_id",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:baf45f5394485d94",
+      "detail": "customer_id: one key set to 1000000000, absent from customers -- caught",
+      "fired": [
+        "<table>/referential_integrity"
+      ]
+    },
+    {
+      "clause": "customer_id/type",
+      "kind": "type",
+      "column": "customer_id",
+      "answered_by": "checker",
+      "verdict": "ungradeable",
+      "clause_digest": "sha256:f980f95efb905380",
+      "detail": "customer_id: column re-typed to Float64, values intact -- but it also stopped 17 unrelated check(s) from running, so this counterexample does not isolate the promise",
+      "fired": [
+        "<table>/referential_integrity",
+        "status/column_null_percentage",
+        "status/allowed_values",
+        "amount/column_null_percentage",
+        "amount/value_range",
+        "currency/column_null_percentage",
+        "currency/regex_match",
+        "placed_at/column_null_percentage",
+        "<table>/freshness_check",
+        "<table>/row_count",
+        "order_id/column_null_percentage",
+        "customer_id/column_null_percentage",
+        "status/column_null_percentage",
+        "amount/column_null_percentage",
+        "currency/column_null_percentage",
+        "placed_at/column_null_percentage",
+        "note/column_null_percentage"
+      ]
+    },
+    {
+      "clause": "note/type",
+      "kind": "type",
+      "column": "note",
+      "answered_by": "accepted",
+      "verdict": "accepted",
+      "clause_digest": "sha256:0d2859aa5f9bdc13",
+      "detail": "free text, no shape to enforce",
+      "fired": [
+        "<table>/schema_match"
+      ]
+    },
+    {
+      "clause": "order_id/not_null",
+      "kind": "not_null",
+      "column": "order_id",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:0f50fa35ddba920d",
+      "detail": "order_id: one cell set null -- caught",
+      "fired": [
+        "order_id/column_null_percentage"
+      ]
+    },
+    {
+      "clause": "order_id/type",
+      "kind": "type",
+      "column": "order_id",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:ead0dcfe5098a2a6",
+      "detail": "order_id: column re-typed to Float64, values intact -- caught",
+      "fired": [
+        "<table>/schema_match"
+      ]
+    },
+    {
+      "clause": "order_id/unique",
+      "kind": "unique",
+      "column": "order_id",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:6f4c7de32e172d94",
+      "detail": "order_id: one cell duplicated from its neighbour -- caught",
+      "fired": [
+        "order_id/column_uniqueness_percentage"
+      ]
+    },
+    {
+      "clause": "placed_at/not_null",
+      "kind": "not_null",
+      "column": "placed_at",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:8d38b4c58d3f28b6",
+      "detail": "placed_at: one cell set null -- caught",
+      "fired": [
+        "placed_at/column_null_percentage"
+      ]
+    },
+    {
+      "clause": "placed_at/type",
+      "kind": "type",
+      "column": "placed_at",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:88af140f93e62f40",
+      "detail": "placed_at: column re-typed to Int64, values intact -- caught",
+      "fired": [
+        "<table>/schema_match"
+      ]
+    },
+    {
+      "clause": "status/allowed_values",
+      "kind": "allowed_values",
+      "column": "status",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:0959319bfaec0a0f",
+      "detail": "status: one cell set to '__not_allowed__', outside the set -- caught",
+      "fired": [
+        "status/allowed_values"
+      ]
+    },
+    {
+      "clause": "status/not_null",
+      "kind": "not_null",
+      "column": "status",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:9c87e3370aea3d52",
+      "detail": "status: one cell set null -- caught",
+      "fired": [
+        "status/column_null_percentage"
+      ]
+    },
+    {
+      "clause": "status/type",
+      "kind": "type",
+      "column": "status",
+      "answered_by": "checker",
+      "verdict": "sound",
+      "clause_digest": "sha256:9d8c5bcb71ac7758",
+      "detail": "status: column re-typed to Categorical, values intact -- caught",
+      "fired": [
+        "<table>/schema_match"
+      ]
+    }
+  ]
+}

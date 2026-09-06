@@ -1,0 +1,79 @@
+# A worked contract, and the subject of the soundness ratchet.
+#
+# Every mechanical clause kind appears once, so the register beside this file
+# records a verdict for each of them. That makes the register a regression test
+# on the compiler: if `contract_to_checks` ever stops emitting a check for one
+# of these promises, the recorded `sound` becomes `undefended` and
+# `contract prove --check` fails.
+#
+#   heldtospec contract prove examples/contracts/orders.yaml \
+#     --register examples/contracts/orders.soundness.json \
+#     --reference customers=examples/contracts/customers.csv
+contract:
+  name: orders
+  version: "1.0.0"
+  description: Customer orders, as published to the analytics warehouse.
+  owner:
+    team: data-platform
+  consumers:
+    - team: finance
+      use_case: daily revenue reporting
+
+  schema:
+    columns:
+      - name: order_id
+        type: Int64
+        nullable: false
+        unique: true
+        description: Primary key.
+
+      - name: customer_id
+        type: Int64
+        nullable: false
+        references: customers.id
+        description: Foreign key into the customers table.
+
+      - name: status
+        type: String
+        nullable: false
+        allowed_values: [open, closed, cancelled]
+
+      - name: amount
+        type: Float64
+        nullable: false
+        constraints:
+          min: 0
+          max: 1000000
+
+      - name: currency
+        type: String
+        nullable: false
+        constraints:
+          regex: "^[A-Z]{3}$"
+
+      - name: placed_at
+        type: Datetime
+        nullable: false
+
+      - name: note
+        type: String
+        nullable: true
+        description: Free text from the customer.
+        # Nothing can check the shape of free text, and saying so is the point:
+        # an undefended promise with a reason is a decision, without one it is
+        # an oversight. `contract prove` reports this `accepted` rather than
+        # counting it against the contract.
+        accepted:
+          type: free text, no shape to enforce
+
+  sla:
+    freshness:
+      max_age: 24h
+      timestamp_column: placed_at
+    completeness:
+      min_rows: 100
+      # A fraction, not a percentage: 0.1 is ten per cent. Written as `10` it
+      # would become a limit of 1000 against a metric reporting 0-100, and the
+      # SLA could never be violated -- which `contract prove` would report as
+      # `vacuous` rather than letting it pass as protection.
+      max_null_percentage: 0.1

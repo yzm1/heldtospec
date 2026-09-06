@@ -132,36 +132,43 @@ def _break_regex(pattern: str, sample: str) -> str:
     )
 
 
-#: A different storage type that still holds the same values. Casting to an
-#: unrelated type is not a type counterexample, it is a data counterexample:
-#: `String -> Int64` turns every value into null, which breaks the column's
-#: `not_null` and `allowed_values` promises at the same time and leaves the
-#: grader unable to say which clause a firing check was answering. Every pair
-#: here round-trips the values intact, so the only thing that changed is the
-#: thing the clause promises.
-_TYPE_SWAPS: tuple[tuple[pl.DataType, pl.DataType], ...] = (
-    (pl.String(), pl.Categorical()),
-    (pl.Boolean(), pl.Int8()),
-    (pl.Int8(), pl.Int16()),
-    (pl.Int16(), pl.Int32()),
-    (pl.Int32(), pl.Int64()),
-    (pl.Int64(), pl.Float64()),
-    (pl.UInt8(), pl.UInt16()),
-    (pl.UInt16(), pl.UInt32()),
-    (pl.UInt32(), pl.UInt64()),
-    (pl.UInt64(), pl.Float64()),
-    (pl.Float32(), pl.Float64()),
-    (pl.Float64(), pl.Float32()),
-    (pl.Date(), pl.Datetime(time_unit="us")),
-    (pl.Datetime(time_unit="us"), pl.Datetime(time_unit="ms")),
+#: Candidate storage types that still hold the same values, in order of
+#: preference. Casting to an unrelated type is not a type counterexample, it is
+#: a data counterexample: `String -> Int64` turns every value into null, which
+#: breaks the column's `not_null` and `allowed_values` promises at the same time
+#: and leaves the grader unable to say which clause a firing check was
+#: answering. Every candidate round-trips the values intact.
+#:
+#: Several per source, because being lossless is not sufficient. The target
+#: must also be a type the *declared* string rejects, and a contract saying
+#: `type: Datetime` deliberately accepts any parameterisation of it -- so
+#: `Datetime(us) -> Datetime(ms)` preserves the values, changes the dtype, and
+#: violates nothing. It produced a `vacuous` verdict against a check that was
+#: behaving correctly, which is the one error this tool cannot afford. The
+#: operator now walks the candidates until one is genuinely refused.
+_TYPE_SWAPS: tuple[tuple[pl.DataType, tuple[pl.DataType, ...]], ...] = (
+    (pl.String(), (pl.Categorical(),)),
+    (pl.Boolean(), (pl.Int8(), pl.Int64())),
+    (pl.Int8(), (pl.Int16(), pl.Int64())),
+    (pl.Int16(), (pl.Int32(), pl.Int64())),
+    (pl.Int32(), (pl.Int64(),)),
+    (pl.Int64(), (pl.Float64(),)),
+    (pl.UInt8(), (pl.UInt16(), pl.Int64())),
+    (pl.UInt16(), (pl.UInt32(), pl.Int64())),
+    (pl.UInt32(), (pl.UInt64(), pl.Int64())),
+    (pl.UInt64(), (pl.Float64(),)),
+    (pl.Float32(), (pl.Float64(),)),
+    (pl.Float64(), (pl.Float32(), pl.Int64())),
+    (pl.Date(), (pl.Datetime(time_unit="us"), pl.Int32())),
+    (pl.Datetime(time_unit="us"), (pl.Datetime(time_unit="ms"), pl.Int64())),
 )
 
 
-def _other_dtype(dtype: pl.DataType) -> pl.DataType:
-    for source, target in _TYPE_SWAPS:
+def _candidate_dtypes(dtype: pl.DataType) -> tuple[pl.DataType, ...]:
+    for source, targets in _TYPE_SWAPS:
         if dtype == source:
-            return target
-    return pl.String()
+            return targets
+    return (pl.String(),)
 
 
 def mutate(
@@ -290,37 +297,46 @@ def _mutate_type(
     plans: dict[str, ColumnPlan],
     parents: dict[str, pl.DataFrame],
 ) -> Mutation:
-    declared = dtype_for(str(clause.value))
-    target_dtype = _other_dtype(declared)
-    try:
-        mutated = witness.with_columns(pl.col(column).cast(target_dtype, strict=True))
-    except Exception as e:  # noqa: BLE001 - reported, not raised
-        raise Ungradeable(
-            f"{column} cannot be re-typed to {target_dtype} without losing its "
-            f"values ({e}), so no counterexample isolates the type promise"
-        ) from e
-    # A cast that silently produced nulls is not a type counterexample; it
-    # would break this column's other promises too and make the verdict
-    # unreadable.
-    #
-    # This cannot fire while the cast above is strict: polars raises rather
-    # than nulling, so the `except` catches every lossy pair. Deleting these
-    # two lines changes no test, which a seeded-violation run confirmed -- so
-    # they are kept only as a second line if the cast is ever relaxed, and the
-    # invariant they half-guard is tested where it actually lives.
-    # `test_every_type_swap_is_lossless` holds every pair in `_TYPE_SWAPS` to
-    # round-tripping its values, which is reachable and protects the next
-    # person who adds one.
-    if mutated[column].null_count() != witness[column].null_count():
-        raise Ungradeable(
-            f"re-typing {column} to {target_dtype} changes its null count, so "
-            "the mutation would break more than the type promise"
+    from heldtospec.metrics.schema_checks import _types_match
+
+    declared = str(clause.value)
+    attempts: list[str] = []
+
+    for target_dtype in _candidate_dtypes(dtype_for(declared)):
+        # The declared string is what the check compares against, and a bare
+        # `type: Datetime` accepts every parameterisation of it. A target the
+        # declaration still matches is not a counterexample -- running it would
+        # blame a correct check for staying quiet about data that does in fact
+        # conform.
+        if _types_match(declared, str(target_dtype)):
+            attempts.append(f"{target_dtype} still satisfies {declared!r}")
+            continue
+
+        try:
+            mutated = witness.with_columns(
+                pl.col(column).cast(target_dtype, strict=True)
+            )
+        except Exception as e:  # noqa: BLE001 - reported, not raised
+            attempts.append(f"{target_dtype} loses values ({type(e).__name__})")
+            continue
+
+        # A cast that silently produced nulls is not a type counterexample; it
+        # would break this column's other promises too and make the verdict
+        # unreadable.
+        if mutated[column].null_count() != witness[column].null_count():
+            attempts.append(f"{target_dtype} changes the null count")
+            continue
+
+        return Mutation(
+            mutated,
+            frozenset({column}),
+            table_scoped=True,
+            description=f"{column}: column re-typed to {target_dtype}, values intact",
         )
-    return Mutation(
-        mutated,
-        frozenset({column}),
-        table_scoped=True,
-        description=f"{column}: column re-typed to {target_dtype}, values intact",
+
+    raise Ungradeable(
+        f"no re-typing of {column} both preserves its values and violates "
+        f"{declared!r}: " + "; ".join(attempts)
     )
 
 

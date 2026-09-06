@@ -669,16 +669,35 @@ class TestTheTypeSwapTableHoldsOnlyLosslessPairs:
             "Date": [None],
             "Datetime": [None],
         }
-        for source, target in _TYPE_SWAPS:
+        for source, targets in _TYPE_SWAPS:
             name = str(source).split("(")[0]
             values = probes.get(name, [1, None, 7])
             series = pl.Series("c", values, dtype=source, strict=False)
 
-            cast = series.cast(target, strict=True)
+            for target in targets:
+                cast = series.cast(target, strict=True)
 
-            assert cast.null_count() == series.null_count(), (source, target)
-            assert cast.len() == series.len(), (source, target)
-            assert cast.dtype != series.dtype, (source, target)
+                assert cast.null_count() == series.null_count(), (source, target)
+                assert cast.len() == series.len(), (source, target)
+                assert cast.dtype != series.dtype, (source, target)
+
+    def test_every_source_offers_a_target_its_own_declaration_refuses(self):
+        """Lossless is not enough. A contract writing `type: Datetime` accepts
+        every parameterisation of it, so re-typing to another Datetime changes
+        the dtype and violates nothing -- and reporting the check `vacuous` for
+        staying quiet accuses correct code. Every source needs at least one
+        candidate the bare declaration genuinely rejects."""
+        from heldtospec.contracts.prove.operators import _TYPE_SWAPS
+        from heldtospec.metrics.schema_checks import _types_match
+
+        for source, targets in _TYPE_SWAPS:
+            declared = str(source).split("(")[0]
+            refused = [t for t in targets if not _types_match(declared, str(t))]
+
+            assert refused, (
+                f"every candidate for {declared} still satisfies it: "
+                f"{[str(t) for t in targets]}"
+            )
 
     def test_the_swap_table_covers_the_types_a_witness_can_build(self):
         """A dtype missing from the table falls back to `String`, which for a
