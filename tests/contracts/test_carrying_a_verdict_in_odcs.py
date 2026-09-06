@@ -274,3 +274,151 @@ class TestWritingTheVerdictBack:
         )
 
         assert "upper bound" in summary["description"]
+
+
+class TestReadingAnOdcsRulePreciselyEnough:
+    """Mutants that survived the tests above, each a real reading of a contract.
+
+    Six of them were boolean connectives in the ODCS reader -- the kind of
+    change that does not crash and does not look wrong, and quietly parses
+    somebody's contract into different promises than it states.
+    """
+
+    def test_a_property_declaring_only_a_logical_type_keeps_it(self):
+        """`logicalType or physicalType` picks whichever is present. With
+        `and`, a property carrying only one of them yields None, and the type
+        promise is recorded as a clause about nothing."""
+        contract = odcs(
+            schema=[
+                {
+                    "name": "orders",
+                    "properties": [{"name": "id", "logicalType": "integer"}],
+                }
+            ]
+        )
+
+        clause = next(
+            c for c in clauses_from_odcs(contract) if c.kind is ClauseKind.TYPE
+        )
+
+        assert clause.value == "integer"
+
+    def test_a_physical_type_is_used_when_there_is_no_logical_one(self):
+        contract = odcs(
+            schema=[
+                {
+                    "name": "orders",
+                    "properties": [{"name": "id", "physicalType": "bigint"}],
+                }
+            ]
+        )
+
+        clause = next(
+            c for c in clauses_from_odcs(contract) if c.kind is ClauseKind.TYPE
+        )
+
+        assert clause.value == "bigint"
+
+    def test_only_a_property_named_accepted_supplies_reasons(self):
+        """The reader matches on the property name *and* a dict value. Matching
+        on either would let any custom property whose value happens to be an
+        object silence a clause -- an owner block, a lineage record, anything."""
+        contract = odcs(
+            schema=[
+                {
+                    "name": "orders",
+                    "properties": [
+                        {
+                            "name": "id",
+                            "logicalType": "integer",
+                            "required": True,
+                            "customProperties": [
+                                {
+                                    "property": "owner",
+                                    "value": {"not_null": "not a reason"},
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ]
+        )
+
+        clause = next(
+            c for c in clauses_from_odcs(contract) if c.kind is ClauseKind.NOT_NULL
+        )
+
+        assert clause.accepted is None, (
+            "a custom property that is not `accepted` silenced a clause"
+        )
+
+    def test_the_deprecated_rule_key_is_still_read(self):
+        """v3.1.0 deprecates `rule` in favour of `metric`, and contracts
+        written against 3.0 are still in circulation. Reading only one of them
+        drops every promise the other spells."""
+        contract = odcs(
+            schema=[
+                {
+                    "name": "orders",
+                    "properties": [
+                        {
+                            "name": "status",
+                            "logicalType": "string",
+                            "quality": [{"type": "library", "rule": "nullValues"}],
+                        }
+                    ],
+                }
+            ]
+        )
+
+        paths = {c.path for c in clauses_from_odcs(contract)}
+
+        assert "status/not_null" in paths
+
+    def test_a_library_rule_naming_an_unknown_metric_stays_in_the_denominator(self):
+        """`kind is None or type != library` catches both ways a rule can be
+        ungradeable. With `and`, a library rule naming a metric we do not
+        implement matches neither branch and vanishes -- so a contract full of
+        them would report as fully covered."""
+        contract = odcs(
+            schema=[
+                {
+                    "name": "orders",
+                    "properties": [
+                        {
+                            "name": "status",
+                            "logicalType": "string",
+                            "quality": [{"type": "library", "metric": "somethingNew"}],
+                        }
+                    ],
+                }
+            ]
+        )
+
+        clauses = clauses_from_odcs(contract)
+
+        assert any(c.kind is ClauseKind.EXPR for c in clauses), (
+            "an unrecognised library metric disappeared instead of being "
+            "recorded as ungradeable"
+        )
+
+    def test_an_unnamed_rule_falls_back_to_its_metric_name(self):
+        contract = odcs(
+            schema=[
+                {
+                    "name": "orders",
+                    "properties": [
+                        {
+                            "name": "notes",
+                            "logicalType": "string",
+                            "quality": [{"type": "sql", "query": "select 1"}],
+                        }
+                    ],
+                }
+            ]
+        )
+
+        expr = next(c for c in clauses_from_odcs(contract) if c.kind is ClauseKind.EXPR)
+
+        assert expr.value["type"] == "sql"
+        assert expr.value["name"] is not None

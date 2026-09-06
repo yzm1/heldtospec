@@ -97,11 +97,11 @@
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/contracts/clauses.py": "095721241202dedcdaabb1967336d8dc19c83858e09496fde229721059b38dd4",
-      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "a49cde838726812bf5104358656b344180c2bb4c588bfb52cfe08555189046af",
-      "tests/contracts/test_what_a_check_is_worth.py": "cafac3a74f254c782d942487d936479e66d133089b3c171fd13e10ad9e1a31c0",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "f30a833a0d22532dccf1d3cf4e1716c019deb6494e35f3888754470d2ecb4e3b"
+      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
+      "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
+      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
     },
-    "killed": 24,
+    "killed": 26,
     "measured_at": "2026-09-06",
     "module": "src/heldtospec/contracts/clauses.py",
     "mutants": 26,
@@ -110,28 +110,17 @@
       "tests/contracts/test_what_a_check_is_worth.py",
       "tests/contracts/test_which_promises_reach_the_runner.py"
     ],
-    "survivors": [
-      {
-        "from": "or",
-        "line": 117,
-        "to": "and"
-      },
-      {
-        "from": "or",
-        "line": 146,
-        "to": "and"
-      }
-    ]
+    "survivors": []
   },
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
-      "src/heldtospec/contracts/prove/odcs.py": "5706d15b205a90a1117a99b28f624533cfc212cd58071940071970112df598cb",
-      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "a49cde838726812bf5104358656b344180c2bb4c588bfb52cfe08555189046af",
-      "tests/contracts/test_what_a_check_is_worth.py": "cafac3a74f254c782d942487d936479e66d133089b3c171fd13e10ad9e1a31c0",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "f30a833a0d22532dccf1d3cf4e1716c019deb6494e35f3888754470d2ecb4e3b"
+      "src/heldtospec/contracts/prove/odcs.py": "76bd17df20d3a7e52674e70ffbbe9db30faa8c43638364f5294259e495b0fe3f",
+      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
+      "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
+      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
     },
-    "killed": 27,
+    "killed": 32,
     "measured_at": "2026-09-06",
     "module": "src/heldtospec/contracts/prove/odcs.py",
     "mutants": 33,
@@ -143,33 +132,8 @@
     "survivors": [
       {
         "from": "<=",
-        "line": 107,
+        "line": 112,
         "to": "<"
-      },
-      {
-        "from": "or",
-        "line": 139,
-        "to": "and"
-      },
-      {
-        "from": "and",
-        "line": 159,
-        "to": "or"
-      },
-      {
-        "from": "or",
-        "line": 169,
-        "to": "and"
-      },
-      {
-        "from": "or",
-        "line": 172,
-        "to": "and"
-      },
-      {
-        "from": "or",
-        "line": 180,
-        "to": "and"
       }
     ]
   },
@@ -177,9 +141,9 @@
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/contracts/prove/operators.py": "7e27454b92981d0b91c8cc07ed0f0e2412ff866badf87fa0c1688ffaa3a885aa",
-      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "a49cde838726812bf5104358656b344180c2bb4c588bfb52cfe08555189046af",
-      "tests/contracts/test_what_a_check_is_worth.py": "cafac3a74f254c782d942487d936479e66d133089b3c171fd13e10ad9e1a31c0",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "f30a833a0d22532dccf1d3cf4e1716c019deb6494e35f3888754470d2ecb4e3b"
+      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
+      "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
+      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
     },
     "killed": 41,
     "measured_at": "2026-09-06",
@@ -256,12 +220,12 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
-      "src/heldtospec/contracts/prove/register.py": "1acef41e70d0ade2d46cf0f1c0e5bb58d7b1903f82bbabdce5e043eca2b16057",
-      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "a49cde838726812bf5104358656b344180c2bb4c588bfb52cfe08555189046af",
-      "tests/contracts/test_what_a_check_is_worth.py": "cafac3a74f254c782d942487d936479e66d133089b3c171fd13e10ad9e1a31c0",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "f30a833a0d22532dccf1d3cf4e1716c019deb6494e35f3888754470d2ecb4e3b"
+      "src/heldtospec/contracts/prove/register.py": "556dc836c22f199b9fa367e9178ebb7f745c4c8ad1a19a1deae1a817e1bddeb0",
+      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
+      "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
+      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
     },
-    "killed": 20,
+    "killed": 21,
     "measured_at": "2026-09-06",
     "module": "src/heldtospec/contracts/prove/register.py",
     "mutants": 22,
@@ -272,13 +236,8 @@
     ],
     "survivors": [
       {
-        "from": "+",
-        "line": 41,
-        "to": "-"
-      },
-      {
         "from": "and",
-        "line": 161,
+        "line": 166,
         "to": "or"
       }
     ]
@@ -287,9 +246,9 @@
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/contracts/prove/witness.py": "43268380cbf4f4dcac36459ba8e0a0c077f9a72b644d1242164b8dca5316ee09",
-      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "a49cde838726812bf5104358656b344180c2bb4c588bfb52cfe08555189046af",
-      "tests/contracts/test_what_a_check_is_worth.py": "cafac3a74f254c782d942487d936479e66d133089b3c171fd13e10ad9e1a31c0",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "f30a833a0d22532dccf1d3cf4e1716c019deb6494e35f3888754470d2ecb4e3b"
+      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
+      "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
+      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
     },
     "killed": 30,
     "measured_at": "2026-09-06",

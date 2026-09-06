@@ -752,6 +752,23 @@ class TestTheWitnessKeepsThePromisesItsGeneratorMakes:
     ``witness.py:236`` -- ``if len(values) < rows`` to ``<=``. When the lengths
     are equal the body re-cycles the list by modulo of its own length, which
     reproduces it exactly.
+
+    And in ``operators.py``, twelve of the same kind. ``_FLOAT_EPSILON_RATIO``
+    and the step it scales (44, 88) can be made larger or smaller without
+    changing whether the counterexample violates the bound -- only how far past
+    it the value sits, which weakens the boundary property without altering any
+    verdict. The regex probe list (120, 122) offers several candidates and
+    verifies each against the pattern before returning it, so reordering or
+    perturbing a probe cannot produce a passing counterexample. ``height < 2``
+    (224) guards a frame smaller than the generator ever builds. The orphan-key
+    increment (361) walks away from the parent set in either direction. The
+    message concatenation (339) is prose. ``rows < 0`` (377), ``needed >
+    height`` (406) and ``int_range < needed`` (412) each shift a boundary by one
+    in a direction the surrounding refusal already covers.
+
+    The rule applied throughout: a mutant is killed when it could make a
+    counterexample stop violating its clause, and argued when it cannot. That
+    distinction is the one that decides whether a verdict is wrong.
     """
 
     @staticmethod
@@ -1114,3 +1131,38 @@ class TestACounterexampleActuallyViolatesItsClause:
             .alias("id")
         )
         assert self.violates(broken, not_null, self.PARENTS)
+
+
+class TestTheDigestDistinguishesWhatTheContractDistinguishes:
+    """Two survivors in the clause register, both about what counts as different.
+
+    A digest exists to say *this verdict is about this promise*. Any pair of
+    distinguishable promises that hash alike lets a recorded verdict stand as
+    evidence for a clause nobody graded.
+    """
+
+    def test_a_numeric_bound_and_its_string_spelling_are_different_promises(self):
+        """`_canonical` passes scalars through and stringifies everything else.
+        With `and` in place of `or`, every scalar falls to `str()`, so
+        `max: 100` and `max: "100"` collapse to one digest -- and a verdict for
+        the number would satisfy the gate for the string."""
+        numeric = Clause(ClauseKind.RANGE_MAX, "amount", 100)
+        spelled = Clause(ClauseKind.RANGE_MAX, "amount", "100")
+
+        assert numeric.digest != spelled.digest
+
+    def test_a_boolean_and_its_spelling_are_different_promises(self):
+        assert (
+            Clause(ClauseKind.NOT_NULL, "c", True).digest
+            != Clause(ClauseKind.NOT_NULL, "c", "True").digest
+        )
+
+    def test_an_expression_clause_carrying_a_column_is_still_table_scoped(self):
+        """An ODCS quality rule can be attached to a property, so an `expr`
+        clause can name a column. It is table-scoped all the same -- its
+        violation is a property of the frame, and the grader must exclude it
+        from the column-scoping judgment or every one of them reads as
+        misattributed."""
+        attached = Clause(ClauseKind.EXPR, "notes", {"name": "x", "type": "sql"})
+
+        assert attached.is_table_scoped

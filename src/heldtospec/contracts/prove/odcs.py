@@ -104,6 +104,11 @@ def answered_by(clause: Clause, servers: set[str]) -> str:
     """
     if clause.accepted:
         return "accepted"
+    # `<=` rather than `<`: a deployment whose server set happens to equal the
+    # full enumeration is still all-database. Mutating it to a proper subset
+    # survives because no real contract lists all twenty-four types, which is
+    # the argument for leaving that mutant rather than contriving a fixture
+    # with every server in the standard.
     if servers and servers <= DATABASE_SERVERS and clause.kind in STORE_ENFORCEABLE:
         return "type"
     if clause.kind in {

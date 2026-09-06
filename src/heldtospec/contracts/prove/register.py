@@ -158,6 +158,11 @@ def compare(committed: dict[str, Any], result: ProofResult) -> GateResult:
                     "cannot slip back.",
                 )
             )
+        # `and` here is provably interchangeable with `or`, and the mutant is
+        # left rather than killed. This branch is reached only when the two
+        # above did not fire, which excludes exactly the mixed cases: either
+        # both states are acceptable or both are defects, and `not a and not b`
+        # equals `not a or not b` whenever a == b.
         elif not was_ok and not now_ok:
             # Both states are defects, and they are different ones. Passing
             # here would make `expected_verdict` a way to silence a clause

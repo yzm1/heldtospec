@@ -837,3 +837,30 @@ class TestAWitnessThatCannotBeBuiltIsSaidSoNotFaked:
         witness = build_witness(enumerate_clauses(contract(roomy)))
 
         assert witness["code"].n_unique() == witness.height
+
+
+class TestTheRegisterSummaryCounts:
+    def test_each_verdict_is_counted_once_per_clause(self, tmp_path):
+        """The summary is the only part of the register most people read. A
+        count that drifts from the clause list makes the whole file suspect,
+        and nothing else in the file would contradict it."""
+        from collections import Counter
+
+        from heldtospec.contracts.prove import build_register
+
+        subject = contract(
+            [
+                ColumnDefinition(name="a", type="Int64", nullable=False, unique=True),
+                ColumnDefinition(name="b", type="Int64", references="p.id"),
+            ]
+        )
+        result = prove_contract(subject, tmp_path)
+
+        register = build_register(result, engine="t")
+
+        recounted = Counter(c["verdict"] for c in register["clauses"])
+        assert register["summary"]["by_verdict"] == dict(sorted(recounted.items()))
+        assert register["summary"]["clauses"] == len(register["clauses"])
+        assert sum(register["summary"]["by_verdict"].values()) == len(
+            register["clauses"]
+        )

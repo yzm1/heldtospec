@@ -350,11 +350,11 @@ of what that looks like.
 | `scopes/strategies/slice.py` | 15/17 (88.2%) | **16/17 (94.1%)** | 1, argued equivalent in the test file |
 | `scopes/strategies/windowed.py` | 10/11 (90.9%) | **10/11 (90.9%)** | 1, argued equivalent in the test file |
 | `output/plugins.py` | 23/42 (54.8%) | **42/42 (100%)** | none |
-| `contracts/clauses.py` | new module | **24/26 (92.3%)** | 2, not yet argued |
-| `contracts/prove/register.py` | new module | **20/22 (90.9%)** | 2, not yet argued |
-| `contracts/prove/odcs.py` | new module | **27/33 (81.8%)** | 6, not yet argued |
+| `contracts/clauses.py` | new module | **26/26 (100%)** | none |
+| `contracts/prove/register.py` | new module | **21/22 (95.5%)** | 1, argued in the source: the branch is reached only when both states agree |
+| `contracts/prove/odcs.py` | new module | **32/33 (97.0%)** | 1, argued in the source: no contract lists all 24 server types |
 | `contracts/prove/witness.py` | 19/41 (46.3%) | **30/38 (78.9%)** | 8, all argued in the test file |
-| `contracts/prove/operators.py` | 36/53 (67.9%) | **41/53 (77.4%)** | 12, not yet argued |
+| `contracts/prove/operators.py` | 36/53 (67.9%) | **41/53 (77.4%)** | 12, all argued in the test file |
 | `registry.py` | 48/61 (78.7%) | **59/61 (96.7%)** | 2, one line, equivalent by construction |
 | `ingest/core.py` | 35/46 (76.1%) | **43/46 (93.5%)** | 3, all equivalent in effect |
 | `timeout/context.py` | 18/19 (94.7%) | **19/19 (100%)** | none |
@@ -413,9 +413,21 @@ right to stay quiet. Both were raised by writing the invariant rather than more
 cases: a counterexample must actually break its clause, verified by an oracle
 written out independently of the operator that produced it.
 
-Twenty-two survivors across four of the five remain unargued. By this
-document's own rule -- a recorded score *and* every survivor killed or argued --
-the package is not done.
+Thirty survivors were left by the first pass. Eight were killed, and several
+were real readings of a contract rather than arithmetic: `logicalType or
+physicalType` becoming `and` records a type promise about nothing; the
+`accepted` reader matching on *either* the property name or a dict value lets
+any custom property silence a clause; `metric or rule` becoming `and` drops
+every promise written in the deprecated spelling; and the canonicaliser's
+scalar passthrough becoming `and` collapses `max: 100` and `max: "100"` to one
+digest, so a verdict for the number would satisfy the gate for the string.
+
+The remaining twenty-two are argued where they live -- twenty in the test
+files, two in the source where the argument is a property of the code. The rule
+applied: **a mutant is killed when it could make a counterexample stop
+violating its clause, and argued when it cannot.** That distinction decides
+whether a verdict is wrong; the rest is arithmetic that moves a number nobody
+reads.
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
