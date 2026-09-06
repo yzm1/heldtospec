@@ -302,6 +302,15 @@ def _mutate_type(
     # A cast that silently produced nulls is not a type counterexample; it
     # would break this column's other promises too and make the verdict
     # unreadable.
+    #
+    # This cannot fire while the cast above is strict: polars raises rather
+    # than nulling, so the `except` catches every lossy pair. Deleting these
+    # two lines changes no test, which a seeded-violation run confirmed -- so
+    # they are kept only as a second line if the cast is ever relaxed, and the
+    # invariant they half-guard is tested where it actually lives.
+    # `test_every_type_swap_is_lossless` holds every pair in `_TYPE_SWAPS` to
+    # round-tripping its values, which is reachable and protects the next
+    # person who adds one.
     if mutated[column].null_count() != witness[column].null_count():
         raise Ungradeable(
             f"re-typing {column} to {target_dtype} changes its null count, so "

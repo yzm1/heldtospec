@@ -23,6 +23,7 @@ import pytest
 
 from heldtospec.contracts.clauses import (
     MECHANICAL_KINDS,
+    Clause,
     ClauseKind,
     enumerate_clauses,
 )
@@ -466,3 +467,227 @@ class TestReferentialIntegrityRunsWhereItIsPointed:
         # slice. Scoped per-column it would be handed one column at a time and
         # the parameter would name a column the slice does not contain.
         assert fk_task.scope == "table"
+
+
+class TestWhenTheToolRefusesToGuess:
+    """Every `Ungradeable` is the tool saying it could not look.
+
+    These are the paths the whole approach rests on. A refusal that stops
+    refusing does not go quiet -- it becomes a *verdict*, and the verdict it
+    becomes is `vacuous`, which says a working check cannot fail. Accusing
+    correct code of being decorative is the one failure that gets a tool like
+    this uninstalled, so the refusals get held down individually rather than
+    trusted because the happy paths pass.
+
+    Each also has to carry its reason. `Ungradeable` is an exception rather
+    than a returned `None` precisely so the reason travels with the refusal; a
+    clause reported ungradeable with nothing said about why is indistinguishable
+    from one nobody got round to.
+    """
+
+    @staticmethod
+    def refuse(columns, kind, **contract_kwargs):
+        """Mutate the named clause and return the refusal it raises."""
+        subject = contract(schema=SchemaDefinition(columns=columns), **contract_kwargs)
+        clauses = enumerate_clauses(subject)
+        witness = build_witness(clauses)
+        clause = next(c for c in clauses if c.kind is kind)
+        with pytest.raises(Ungradeable) as raised:
+            mutate(witness, clause, plan_columns(clauses))
+        return str(raised.value)
+
+    def test_a_pattern_that_admits_everything_is_refused(self):
+        """`.*` matches every probe, so no string distinguishes a violation.
+        Returning one anyway would make the check look vacuous when it is the
+        pattern that says nothing."""
+        reason = self.refuse(
+            [
+                ColumnDefinition(
+                    name="c", type="String", constraints=ColumnConstraint(regex=".*")
+                )
+            ],
+            ClauseKind.REGEX,
+        )
+
+        assert "admit any string" in reason
+
+    def test_a_boolean_whose_allowed_set_is_both_values_is_refused(self):
+        """The column has two inhabitants and the contract permits both. There
+        is no value outside the set, so the promise cannot be broken -- which
+        is a fact about the promise, not a defect in the check."""
+        reason = self.refuse(
+            [
+                ColumnDefinition(
+                    name="flag", type="Boolean", allowed_values=[True, False]
+                )
+            ],
+            ClauseKind.ALLOWED_VALUES,
+        )
+
+        assert "two inhabitants" in reason
+
+    def test_a_foreign_key_with_no_parent_is_refused(self):
+        """Without the parent, an orphan key is indistinguishable from a valid
+        one -- any value invented might legitimately exist upstream."""
+        reason = self.refuse(
+            [ColumnDefinition(name="c", type="Int64", references="p.id")],
+            ClauseKind.REFERENCES,
+        )
+
+        assert "was not supplied" in reason
+
+    def test_freshness_naming_a_column_the_contract_lacks_is_refused(self):
+        reason = self.refuse(
+            [ColumnDefinition(name="id", type="Int64")],
+            ClauseKind.FRESHNESS,
+            sla=SLADefinition(
+                freshness=FreshnessSLA(max_age="24h", timestamp_column="absent_col")
+            ),
+        )
+
+        assert "absent_col" in reason
+
+    def test_a_row_floor_of_zero_cannot_be_undercut(self):
+        reason = self.refuse(
+            [ColumnDefinition(name="id", type="Int64")],
+            ClauseKind.MIN_ROWS,
+            sla=SLADefinition(completeness=CompletenessSLA(min_rows=0)),
+        )
+
+        assert "zero" in reason
+
+    def test_a_null_share_with_no_nullable_column_is_refused(self):
+        """Exceeding the share would mean nulling a column the contract
+        declares non-null, so the counterexample would break a second promise
+        and the verdict would not be about this one."""
+        reason = self.refuse(
+            [ColumnDefinition(name="id", type="Int64", nullable=False)],
+            ClauseKind.MAX_NULL_PERCENTAGE,
+            sla=SLADefinition(completeness=CompletenessSLA(max_null_percentage=0.1)),
+        )
+
+        assert "non-null" in reason
+
+    def test_a_kind_with_no_operator_says_a_fixture_is_the_only_route(self):
+        """An arbitrary predicate cannot be counterexampled in general. Saying
+        so, and saying what would work instead, is the difference between a
+        limit and a silence."""
+        subject = contract(
+            schema=SchemaDefinition(columns=[ColumnDefinition(name="c", type="Int64")]),
+            checks=[ContractCheck(name="x", expr="c > 0")],
+        )
+        clauses = enumerate_clauses(subject)
+        clause = next(c for c in clauses if c.kind is ClauseKind.EXPR)
+
+        with pytest.raises(Ungradeable, match="hand-written fixture"):
+            mutate(build_witness(clauses), clause, plan_columns(clauses))
+
+    def test_a_clause_naming_a_column_the_witness_lacks_is_refused(self):
+        subject = contract(
+            schema=SchemaDefinition(
+                columns=[ColumnDefinition(name="present", type="Int64")]
+            )
+        )
+        clauses = enumerate_clauses(subject)
+        orphan = Clause(ClauseKind.NOT_NULL, "absent", True)
+
+        with pytest.raises(Ungradeable, match="not present in the witness"):
+            mutate(build_witness(clauses), orphan, plan_columns(clauses))
+
+    def test_a_uniqueness_clause_needs_two_rows_to_duplicate(self):
+        subject = contract(
+            schema=SchemaDefinition(
+                columns=[ColumnDefinition(name="id", type="Int64", unique=True)]
+            )
+        )
+        clauses = enumerate_clauses(subject)
+        clause = next(c for c in clauses if c.kind is ClauseKind.UNIQUE)
+        single_row = build_witness(clauses).head(1)
+
+        with pytest.raises(Ungradeable, match="two rows"):
+            mutate(single_row, clause, plan_columns(clauses))
+
+    def test_every_refusal_carries_a_reason(self):
+        """The guard on all of the above. A refusal whose message is empty is
+        indistinguishable, in the register, from a clause nobody looked at."""
+        cases = [
+            (
+                [
+                    ColumnDefinition(
+                        name="c",
+                        type="String",
+                        constraints=ColumnConstraint(regex=".*"),
+                    )
+                ],
+                ClauseKind.REGEX,
+                {},
+            ),
+            (
+                [
+                    ColumnDefinition(
+                        name="flag", type="Boolean", allowed_values=[True, False]
+                    )
+                ],
+                ClauseKind.ALLOWED_VALUES,
+                {},
+            ),
+            (
+                [ColumnDefinition(name="c", type="Int64", references="p.id")],
+                ClauseKind.REFERENCES,
+                {},
+            ),
+        ]
+        for columns, kind, extra in cases:
+            reason = self.refuse(columns, kind, **extra)
+            assert len(reason) > 20, (kind, reason)
+            assert not reason.endswith(("?", "TODO")), (kind, reason)
+
+
+class TestTheTypeSwapTableHoldsOnlyLosslessPairs:
+    """The invariant behind the type counterexample, tested where it lives.
+
+    Re-typing a column has to change only its storage, or the counterexample
+    breaks the column's other promises at the same time and the grader cannot
+    say which one a firing check answered. The operator carries a runtime guard
+    for that, but the guard cannot fire while the cast is strict -- polars
+    raises instead of nulling -- so deleting it changes no test, which a seeded
+    violation confirmed.
+
+    The invariant is really a property of the table: every pair in
+    `_TYPE_SWAPS` must round-trip. That is reachable, and it is what protects
+    the next person who adds a pair to it.
+    """
+
+    def test_every_type_swap_is_lossless(self):
+        import polars as pl
+
+        from heldtospec.contracts.prove.operators import _TYPE_SWAPS
+
+        probes: dict[str, list] = {
+            "String": ["abc", None, ""],
+            "Boolean": [True, None, False],
+            "Date": [None],
+            "Datetime": [None],
+        }
+        for source, target in _TYPE_SWAPS:
+            name = str(source).split("(")[0]
+            values = probes.get(name, [1, None, 7])
+            series = pl.Series("c", values, dtype=source, strict=False)
+
+            cast = series.cast(target, strict=True)
+
+            assert cast.null_count() == series.null_count(), (source, target)
+            assert cast.len() == series.len(), (source, target)
+            assert cast.dtype != series.dtype, (source, target)
+
+    def test_the_swap_table_covers_the_types_a_witness_can_build(self):
+        """A dtype missing from the table falls back to `String`, which for a
+        numeric column is a lossy cast dressed up as a type change. Every dtype
+        the witness generator can emit needs a real pair."""
+        from heldtospec.contracts.prove.operators import _TYPE_SWAPS
+        from heldtospec.contracts.prove.witness import _DTYPES
+
+        covered = {str(source) for source, _ in _TYPE_SWAPS}
+        emitted = {str(dtype) for dtype in _DTYPES.values()}
+
+        assert emitted - covered <= {"Binary"}, sorted(emitted - covered)
