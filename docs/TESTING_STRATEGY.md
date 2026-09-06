@@ -345,6 +345,7 @@ of what that looks like.
 | `profile/insights.py` | 20/25 (80.0%) | **25/25 (100%)** | none |
 | `ingest/remote_guard.py` | 13/29 (44.8%) | **29/29 (100%)** | none |
 | `migrate/gx/mappings.py` | 28/29 (96.6%) | **34/34 (100%)** | none |
+| `metrics/validity/ranges.py` | 21/33 (63.6%) | **33/33 (100%)** | none |
 | `scopes/strategies/grouped.py` | 6/6 (100%) | **6/6 (100%)** | none, already held |
 | `scopes/strategies/sampled.py` | 9/12 (75.0%) | **12/12 (100%)** | none |
 | `scopes/strategies/correlation.py` | 8/9 (88.9%) | **9/9 (100%)** | none |
@@ -1592,6 +1593,63 @@ It is worth killing rather than arguing equivalent, on the same grounds as
 the sampling advice in `scopes/`: `mostly: 1.0` is the commonest value a
 suite spells out, and a warning that fires on well-formed input teaches its
 reader to ignore the warnings that mean something.
+
+
+## A fixture has to tell every answer apart, not just the right one from one wrong one
+
+`metrics/validity/ranges.py` produced one real defect and one lesson about
+fixture design that is sharper than anything else recorded here.
+
+The defect: `numeric_precision` scored a column of pure NaN at **100.0**,
+perfect precision, so a `min: 100` gate passed on data that is entirely
+garbage. Polars evaluates `NaN == NaN` as True and reports `is_not_null()` as
+True for NaN, so a NaN landed in the denominator and then passed the equality
+against its own rounded self. Every reader who knows IEEE arithmetic reads
+that code as already correct, which is why it survived; the test file pins
+the Polars behaviour as its premise rather than assuming it. This is the
+fourth instance of NaN silently passing a gate in this codebase, after
+`stats.py`, `anomaly/detectors.py` and `stability_checks.py`.
+
+Its sibling in the same file had it right, and the tests assert **the
+agreement rather than the numbers**: "numeric_precision returns 66.67" is a
+value a refactor can match by accident; "the two metrics reach the same
+verdict about the same degenerate column" is not.
+
+Then the lesson. `monotonic_check` takes `direction` and `strict`, so there
+are four combinations, and every comparison in its dispatch survived
+mutation. The reason is a fixture, and the table is the whole argument:
+
+    frame          inc/strict  inc/loose  dec/strict  dec/loose
+    [1, 2, 2, 3]        1          0          3           2
+    [2, 2, 2]           2          0          2           0
+    [1, 2, 3]           0          0          2           2
+
+`[2, 2, 2]` separates strict from loose but not increasing from decreasing.
+`[1, 2, 3]` separates direction but not strictness. Both read as perfectly
+sensible monotonicity fixtures. Only `[1, 2, 2, 3]` gives four distinct
+answers, and only a frame with four distinct answers can hold a dispatch with
+four branches.
+
+The rule this document has been circling all along, stated at its sharpest:
+
+> A fixture must distinguish the correct answer from **every** wrong one the
+> code could give, not merely from one of them. A parameter with N settings
+> needs an input on which all N disagree.
+
+A further test asserts the four answers *are* distinct, so a later fixture
+change cannot quietly make the parametrised cases test less while still
+passing. That assertion is the durable part; the four expected counts are
+just data.
+
+Two smaller things worth keeping. `range_check`'s dtype guard is
+`col_name not in schema or not schema[col_name].is_numeric()`, whose left
+clause is dead -- `col_name` is `schema.names()[0]` -- so the numeric test
+carries the whole guard, and nothing reached it. And `value_range` returning
+`0` on an all-null column is **not** a divergence from `range_check`
+refusing the same input: one is a count, where zero violations over zero rows
+is well defined, and the other a percentage, where an empty denominator is
+not. Checked rather than assumed, and pinned so the asymmetry reads as a
+division of labour.
 
 
 ## Deliberately absent

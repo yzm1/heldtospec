@@ -407,6 +407,31 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
+      "src/heldtospec/metrics/validity/ranges.py": "0bd53cf136bb7b6bc0da9ccaf347de0db6b98af2a737650882aa5717368b23da",
+      "tests/integration/test_new_metrics.py": "f053fb3691482bff3dff7b315738d576dc473162df38b94d3a897ccb6a4ee693",
+      "tests/metrics/test_a_range_of_exactly_one_value.py": "6717706e57abdc02f76286ecd369cd3d73734b528240d08a3b9d2efd2e84c78c",
+      "tests/metrics/test_numeric_precision.py": "7d910e482170a4e4b522594eeee6c8c891a0dc45a1b7de2afaf9c104bdf4aa49",
+      "tests/metrics/test_what_a_nan_is_worth_to_a_range_metric.py": "816d3cd457953a1a2f01d5475e89d9b5983a20f7c63c1937388bac6351c00b28",
+      "tests/metrics/test_which_order_a_column_is_checked_for.py": "1cde68ccaf619e06cefa2049c065c8e72a45c95050e8695e6fccc5e965c4a205",
+      "tests/unit/validation/test_a_bound_includes_the_value_it_names.py": "1efb3027cd1c1aec1ce5134a48618435ce4c9c279bcb4ae93f0493ece01910ca"
+    },
+    "killed": 33,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/metrics/validity/ranges.py",
+    "mutants": 33,
+    "reach": [
+      "tests/integration/test_new_metrics.py",
+      "tests/metrics/test_a_range_of_exactly_one_value.py",
+      "tests/metrics/test_numeric_precision.py",
+      "tests/metrics/test_what_a_nan_is_worth_to_a_range_metric.py",
+      "tests/metrics/test_which_order_a_column_is_checked_for.py",
+      "tests/unit/validation/test_a_bound_includes_the_value_it_names.py"
+    ],
+    "survivors": []
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
       "src/heldtospec/migrate/gx/mappings.py": "471739175a542ca43a46d7772d63caee0bf17fb3880a7c84636aaa294330f46b",
       "tests/unit/migrate/gx/test_generator.py": "2257a6242cf383bf299f3d0786ae99b96892994677d7bdb61581d45400a52f7a",
       "tests/unit/migrate/gx/test_mappings.py": "a0bb43c4649fd3520d8f1d14583931dddfd09092b5663f38e3a15bf7b9399b1e",
