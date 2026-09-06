@@ -3,10 +3,7 @@ import json
 import polars as pl
 
 from heldtospec.metric_result import MetricResult
-from heldtospec.metrics.text_columns import (
-    TEXT_DTYPES,
-    resolve_text_column,
-)
+from heldtospec.metrics.text_columns import resolve_text_column
 from heldtospec.registry import register
 
 #: Every metric here matches a pattern against text. Four of the six used to
@@ -22,8 +19,6 @@ from heldtospec.registry import register
 #:
 #: `basic_stats` settled this shape already (Finding 194): the wrong dtype is
 #: None with a warning, not an exception and not a score.
-#: Retained for compatibility; `text_columns.TEXT_DTYPES` is authoritative.
-STRING_DTYPES = TEXT_DTYPES
 
 
 def _text_column(

@@ -175,11 +175,16 @@ class TestTheResolverItself:
         assert resolved.error is None
         assert resolved.value is None
 
-    def test_the_two_modules_share_one_definition(self):
+    def test_neither_module_keeps_a_dtype_list_of_its_own(self):
         """The point of the change. Two tuples that happened to agree would
-        pass every test above and drift again next week."""
+        pass every test above and drift again next week, so neither module
+        may hold one -- not even an alias, which is a name a future edit can
+        reassign."""
         from heldtospec.metrics import string_checks
         from heldtospec.metrics.validity import strings
 
-        assert string_checks.STRING_DTYPES is TEXT_DTYPES
-        assert strings.STRING_DTYPES is TEXT_DTYPES
+        assert TEXT_DTYPES
+        for module in (string_checks, strings):
+            assert not hasattr(module, "STRING_DTYPES"), (
+                f"{module.__name__} still names its own text dtypes"
+            )

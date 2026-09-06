@@ -1,4 +1,3 @@
-import os
 from collections.abc import Callable
 
 import polars as pl
@@ -6,10 +5,6 @@ import polars as pl
 from ..errors import PluginLoadError, PluginRegistrationError
 from ..log import logger
 from ..plugin_contract import DuplicatePolicy, discover_entry_points
-
-# Cache configuration: Use environment variable or default to 32 entries
-# Set to 0 to disable caching entirely
-CACHE_SIZE = int(os.environ.get("HELDTOSPEC_FILE_CACHE_SIZE", "32"))
 
 # Loader extensions all accept a path, but format-specific options differ
 # (`columns`, `xpath`, `table`, `query`, ...). The registry guarantees the

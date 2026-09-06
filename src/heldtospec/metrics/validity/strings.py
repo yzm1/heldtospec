@@ -2,10 +2,7 @@ import polars as pl
 
 from heldtospec.log import logger
 from heldtospec.metric_result import MetricResult
-from heldtospec.metrics.text_columns import (
-    TEXT_DTYPES,
-    resolve_text_column,
-)
+from heldtospec.metrics.text_columns import resolve_text_column
 from heldtospec.registry import register
 
 #: Both metrics here refused a non-string column with an ``error``, and an
@@ -14,8 +11,6 @@ from heldtospec.registry import register
 #: settled the shape for the six metrics in ``string_checks.py``: ``value=None``
 #: with a warning and **no error**, because meeting the wrong dtype there is
 #: ordinary rather than exceptional.
-#: Retained for compatibility; `text_columns.TEXT_DTYPES` is authoritative.
-STRING_DTYPES = TEXT_DTYPES
 
 
 def _text_column(
