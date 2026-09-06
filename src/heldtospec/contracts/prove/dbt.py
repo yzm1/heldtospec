@@ -214,9 +214,18 @@ class DbtSurvey:
     contracts_enforced: int
 
     @property
-    def undefended_share(self) -> float:
+    def undefended_share(self) -> float | None:
+        """The fraction of documented columns nothing tests, or None.
+
+        None when the project documents no columns at all. Returning 0.0 there
+        would read on any dashboard exactly like a project whose every column
+        is tested -- the same number for "nothing is undefended" and "there was
+        nothing to assess". That conflation is the one this whole package
+        exists to refuse, and a survey that commits it about itself has no
+        standing to report it about anyone else.
+        """
         if not self.documented_columns:
-            return 0.0
+            return None
         return len(self.untested_columns) / self.documented_columns
 
 

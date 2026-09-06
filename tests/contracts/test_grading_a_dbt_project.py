@@ -236,3 +236,102 @@ class TestWithoutDbtNothingIsAssumed:
         assert Verdict.SOUND not in graded.values()
         # The structural finding does not need dbt and is still reported.
         assert graded["amount/documented"] == Verdict.UNDEFENDED
+
+
+class TestTheSurveyDoesNotFlatterAnEmptyProject:
+    """A number that means two things means neither.
+
+    `undefended_share` divides untested columns by documented ones. With no
+    documented columns there is nothing to divide, and the obvious answer --
+    zero -- reads on any report exactly like a project whose every column is
+    tested. Green for "fully covered" and green for "nothing was looked at" is
+    the conflation this package exists to refuse; committing it about our own
+    survey would leave no standing to report it about anyone else.
+    """
+
+    @staticmethod
+    def project_with(models):
+        from heldtospec.contracts.prove.dbt import DbtProject
+
+        return DbtProject(name="p", models=models)
+
+    def test_a_project_with_nothing_documented_reports_no_basis(self):
+        from heldtospec.contracts.prove.dbt import survey
+
+        assert survey(self.project_with({})).undefended_share is None
+
+    def test_a_fully_tested_project_reports_zero(self):
+        """The other side of the distinction: zero has to stay available and
+        has to mean something."""
+        from heldtospec.contracts.prove.dbt import DbtModel, DbtTest, survey
+
+        model = DbtModel(unique_id="m.p.o", name="orders", columns={"id": "int"})
+        model.tests.append(
+            DbtTest(
+                unique_id="t.p.x",
+                name="not_null",
+                kind=ClauseKind.NOT_NULL,
+                model="m.p.o",
+                column="id",
+            )
+        )
+
+        assert survey(self.project_with({"m.p.o": model})).undefended_share == 0.0
+
+    def test_a_half_tested_project_reports_the_fraction(self):
+        from heldtospec.contracts.prove.dbt import DbtModel, DbtTest, survey
+
+        model = DbtModel(
+            unique_id="m.p.o", name="orders", columns={"id": "int", "amount": "float"}
+        )
+        model.tests.append(
+            DbtTest(
+                unique_id="t.p.x",
+                name="not_null",
+                kind=ClauseKind.NOT_NULL,
+                model="m.p.o",
+                column="id",
+            )
+        )
+
+        assert survey(self.project_with({"m.p.o": model})).undefended_share == 0.5
+
+
+class TestReadingDbtsOwnResults:
+    """`run_results.json` is dbt's account of what happened; we only read it."""
+
+    def test_each_test_outcome_is_keyed_by_the_node_id_dbt_assigned(self, tmp_path):
+        from heldtospec.contracts.prove.dbt import read_run_results
+
+        path = tmp_path / "run_results.json"
+        path.write_text(
+            '{"results": ['
+            '{"unique_id": "test.p.a", "status": "fail", "failures": 3},'
+            '{"unique_id": "test.p.b", "status": "pass", "failures": 0}]}'
+        )
+
+        results = read_run_results(path)
+
+        assert results["test.p.a"]["status"] == "fail"
+        assert results["test.p.a"]["failures"] == 3
+
+    def test_a_row_with_no_node_id_is_dropped_rather_than_keyed_on_none(self, tmp_path):
+        """Keying it on None would let one malformed row shadow another, and
+        the grader would read a status belonging to nothing."""
+        from heldtospec.contracts.prove.dbt import read_run_results
+
+        path = tmp_path / "run_results.json"
+        path.write_text('{"results": [{"status": "fail"}, {"unique_id": "t.a"}]}')
+
+        assert list(read_run_results(path)) == ["t.a"]
+
+    def test_a_run_with_no_results_reads_as_empty_not_as_an_error(self, tmp_path):
+        """An empty result set is what a run that compiled nothing produces.
+        The grader treats a clause absent from the results as `errored`, which
+        is the correct reading -- so this must not raise on the way there."""
+        from heldtospec.contracts.prove.dbt import read_run_results
+
+        path = tmp_path / "run_results.json"
+        path.write_text('{"metadata": {}}')
+
+        assert read_run_results(path) == {}

@@ -179,7 +179,7 @@ a diff on every regeneration cannot be used as a baseline.
 
 ## Revisions the build forced
 
-Seven things in the original design turned out to be wrong. They are recorded
+Eight things in the original design turned out to be wrong. They are recorded
 because a design that quietly absorbs its own corrections teaches nothing.
 
 **1. `misattributed` is unreachable from a contract.** The design called it the
@@ -231,6 +231,14 @@ clause recorded `undefended` would pass the gate after a later broken check
 turned it `vacuous`. An expectation now names one verdict; two *acceptable*
 states differing still falls through, because neither is a defect and the run's
 own ungraded count already shows it.
+
+**8. `undefended_share` flattered an empty project.** It returned 0.0 when a
+dbt project documented no columns at all — the same number a fully-tested
+project gets, and the same green on any report. Found by probing the guard that
+was there to prevent a division by zero, which turned out to prevent the crash
+and cause the conflation. It returns `None` now: a survey that cannot
+distinguish "nothing is undefended" from "nothing was assessed" has no standing
+to report that distinction about anyone else.
 
 ## Adapters
 
