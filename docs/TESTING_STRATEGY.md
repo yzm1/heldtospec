@@ -338,6 +338,8 @@ of what that looks like.
 | `scopes/helpers.py` | 25/25 (100%) | **25/25 (100%)** | none, already held |
 | `planning_bindings.py` | 18/23 (78.3%) | **23/23 (100%)** | none |
 | `testing/assertions.py` | reach 0 | **19/20 (95.0%)** | 1, a short-circuit, argued equivalent |
+| `testing/generators.py` | reach 0 | **34/37 (91.9%)** | 3, all argued equivalent in the test file |
+| `testing/fixtures.py` | reach 0 | **37/38 (97.4%)** | 1, argued equivalent in the test file |
 | `scopes/strategies/grouped.py` | 6/6 (100%) | **6/6 (100%)** | none, already held |
 | `scopes/strategies/sampled.py` | 9/12 (75.0%) | **12/12 (100%)** | none |
 | `scopes/strategies/correlation.py` | 8/9 (88.9%) | **9/9 (100%)** | none |
@@ -1257,6 +1259,68 @@ normally argue against. It is right here for a specific reason: the module is
 *entirely* private helpers, its callers sit three levels of `planning` away
 from the decision, and a reach of 0 is precisely the argument for naming
 something directly rather than hoping to arrive at it.
+
+
+## The package we ship for other people's tests had no tests
+
+`heldtospec.testing` exports twenty-five names -- data generators, temp-file
+writers, a config builder and five assertion helpers -- for plugin authors to
+test their plugins with. Nothing in this repository imported it, no page in
+`docs/` mentioned it, and it carried a reach of 0.
+
+It is the worst place in the tree to leave untested, and not because our
+suite would go red. It is because *other people's* suites go green. A helper
+named `assert_validation_failed` that accepts a passing result is silently
+load-bearing in every downstream project that trusted it, and nothing in
+those projects can detect that.
+
+Five real defects, four of them the same shape -- the function returns data
+other than what it was asked for, without a word:
+
+- `generate_dataframe_with_nulls` passed one `seed` to every column, so
+  `Random(seed).sample(range(rows), k)` drew *the same indices* whenever the
+  fractions matched. Two columns at 0.5 over ten rows nulled the same five
+  rows, so five rows carried a null instead of the seven or eight
+  independent draws give, and anyone testing "rows with any null" measured
+  something else entirely.
+- A null fraction naming a column the frame lacks returned the frame
+  unchanged and said nothing.
+- `generate_null_column` inferred its dtype from the values, so a
+  fully-nulled Int64 column came back as `Null`.
+- `create_sample_dataframe` did the same, and starker: the caller writes
+  `{"id": "int"}` and at `nulls=1.0` got a `Null` column -- the one place
+  the type was stated outright is the place it was dropped.
+- `assert_dataframe_equals` accepted and documented `check_column_order`,
+  applied it to its own comparison, then handed the frames to Polars'
+  `assert_frame_equal`, which enforces order regardless. A caller who
+  switched the check off got a failure they could not switch off, whose
+  message contradicted the argument they had just passed.
+
+Two rules came out of writing the tests.
+
+**An assertion helper has to be tested in both directions.** A test that
+calls `assert_validation_passed(good_result)` and checks it does not raise is
+satisfied by a function body of `pass`. Every assertion here is checked for
+what it accepts *and* what it refuses. Ruff caught one of mine that had lost
+its `assert` and was evaluating a comparison into the void -- in the file
+whose whole subject is one-sided assertions.
+
+**Validation guards need the edge, not just the error.** The first pass wrote
+every error case and skipped every boundary, so all six `rows < 0` checks
+survived widening to `rows <= 0`: nothing said a generator must be able to
+build an empty frame. Same for `min_val == max_val`, `length: 0`, and a
+category weight of exactly 0.0 -- which is the only way to ask for a value
+that exists in the schema and never in the data. The sharpest of them:
+`[1.5, -0.5]` sums to exactly 1.0, so the sum check cannot catch it, and
+`random.choices` accepts negative weights without complaint and returns a
+distribution nobody asked for.
+
+Two rough edges are recorded rather than changed, both in `create_temp_config`
+and both API shape rather than wrong behaviour: `{"path": "a.csv"}` is a
+complete source in the shorthand form and the identical dict inside `files:`
+is refused with a raw five-error Pydantic dump; and a task naming its dataset
+twice is correctly refused, but by an extra-field error that does not mention
+the conflict.
 
 
 ## Deliberately absent

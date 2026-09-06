@@ -26,6 +26,10 @@ The shorthands, each of which is a place a wrong answer would be quiet:
   pair. The difference is whether there is anything but the name.
 - `checks=` is a second task list, not a root key, and is concatenated with
   `tasks=`.
+
+One mutant of `create_sample_dataframe` is equivalent: `if nulls > 0` guards
+work that does nothing when the fraction is zero, since `int(rows * 0.0)` is
+zero and sampling zero indices changes nothing.
 """
 
 from __future__ import annotations
@@ -316,3 +320,59 @@ class TestTheConfigItWrites:
         written = self._yaml(self._write(tmp_path, sources={"data": {"path": "d.csv"}}))
 
         assert written["outputs"] == []
+
+    def test_a_metric_already_in_canonical_form_is_passed_through(self, tmp_path: Path):
+        """The shorthand converts `{"metric": ...}`; anything else it must
+        leave alone. Tightening that guard reaches `raw["metric"]` on a dict
+        that has no such key, so the canonical form -- the one the config
+        schema actually documents -- raises a KeyError out of the helper."""
+        written = self._yaml(
+            self._write(
+                tmp_path,
+                sources={"data": {"path": "d.csv"}},
+                tasks=[
+                    {
+                        "name": "t",
+                        "source": "data",
+                        "metrics": [
+                            {"name": "null_percentage", "parameters": {"column": "a"}}
+                        ],
+                    }
+                ],
+            )
+        )
+
+        assert written["validate"][0]["checks"] == [
+            {"name": "null_percentage", "parameters": {"column": "a"}}
+        ]
+
+    def test_naming_the_dataset_twice_is_refused_not_resolved(self, tmp_path: Path):
+        """`source` is renamed to `dataset` only when there is no `dataset`
+        already, so a task carrying both is left with an unknown key and
+        refused. Relaxing the guard would let one silently overwrite the
+        other, and the caller would never learn which of the two they wrote
+        actually ran.
+
+        Recorded as-is: refusing is right, but the message is a bare Pydantic
+        extra-field error rather than one naming the conflict."""
+        with pytest.raises(ValidationError):
+            self._write(
+                tmp_path,
+                sources={"data": {"path": "d.csv"}},
+                tasks=[{"name": "t", "source": "data", "dataset": "data"}],
+            )
+
+    def test_naming_the_metric_list_twice_is_refused_too(self, tmp_path: Path):
+        with pytest.raises(ValidationError):
+            self._write(
+                tmp_path,
+                sources={"data": {"path": "d.csv"}},
+                tasks=[
+                    {
+                        "name": "t",
+                        "dataset": "data",
+                        "metrics": ["mean"],
+                        "checks": ["row_count"],
+                    }
+                ],
+            )
