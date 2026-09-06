@@ -40,8 +40,11 @@ from heldtospec.errors import RemoteSourceError
 from heldtospec.ingest import remote_guard
 from heldtospec.ingest.remote_guard import (
     _ALLOW_HTML_ENV,
+    _DEFAULT_TIMEOUT_SECONDS,
     _MAX_BYTES_ENV,
+    _TIMEOUT_ENV,
     _configured_max_bytes,
+    _configured_timeout,
     _human,
     check_remote_source,
 )
@@ -84,6 +87,44 @@ class TestReadingTheByteCeiling:
             _configured_max_bytes()
 
         assert _MAX_BYTES_ENV in caplog.text
+
+
+class TestReadingTheDeadline:
+    """The same two shapes as the byte ceiling, on the other knob.
+
+    They are worth stating separately because the consequence differs. A
+    mis-read ceiling refuses good sources; a mis-read deadline restores the
+    unbounded hang this module was written to end -- `object_store` ignores
+    timeout options, so nothing downstream can impose one.
+    """
+
+    def test_a_configured_deadline_is_used(self, monkeypatch):
+        """Inverting the emptiness check makes every configured value fall
+        back to the default, so the knob silently stops working."""
+        monkeypatch.setenv(_TIMEOUT_ENV, "5")
+
+        assert _configured_timeout() == 5.0
+
+    def test_an_unset_deadline_is_the_default(self):
+        assert _configured_timeout() == _DEFAULT_TIMEOUT_SECONDS
+
+    @pytest.mark.parametrize("raw", ["0", "-1", "not a number", "   "])
+    def test_a_deadline_that_is_not_a_positive_number_is_the_default(
+        self, monkeypatch, raw
+    ):
+        """Zero is the one that matters: it reads as "no deadline", which is
+        the state this exists to end rather than a way to opt out of it."""
+        monkeypatch.setenv(_TIMEOUT_ENV, raw)
+
+        assert _configured_timeout() == _DEFAULT_TIMEOUT_SECONDS
+
+    def test_a_rejected_deadline_says_so(self, monkeypatch, caplog):
+        monkeypatch.setenv(_TIMEOUT_ENV, "0")
+
+        with caplog.at_level("WARNING"):
+            _configured_timeout()
+
+        assert _TIMEOUT_ENV in caplog.text
 
 
 class TestTheSizesInTheMessage:
