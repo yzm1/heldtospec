@@ -84,6 +84,22 @@ class TestWhatEachMostlyMeans:
         assert "mostly" in caplog.text
         assert "50" in caplog.text
 
+    @pytest.mark.parametrize("value", [0.0, 1.0])
+    def test_the_ends_of_the_legal_range_are_silent(self, caplog, value):
+        """Both bounds are inclusive, and both are ordinary. `mostly: 1.0`
+        is the commonest value a suite spells out, and a warning on it would
+        fire on well-formed input -- which teaches the reader to ignore the
+        warnings that mean something.
+
+        The value alone cannot show this: a mutant that excludes 1.0 from the
+        range returns 100.0 for it anyway, by the strict fallback. Only the
+        absence of the warning separates them."""
+        with caplog.at_level("WARNING"):
+            result = _mostly({"mostly": value})
+
+        assert result == pytest.approx(value * PERCENT)
+        assert caplog.text == ""
+
     def test_an_explicit_null_is_not_warned_about(self, caplog):
         """A null is an absent value spelled out, not a malformed one. A
         warning here would fire on well-formed exported suites."""
