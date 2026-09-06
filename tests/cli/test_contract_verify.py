@@ -1,17 +1,11 @@
 from unittest.mock import MagicMock, patch
 
 from heldtospec.cli.contract import verify_contract
-from heldtospec.contracts.mapper import CheckDefinition, CompilationResult
 from heldtospec.errors import ConfigError, ExitCode
-
-#: `verify` compiles through `compile_contract` now, which reports undefended
-#: promises alongside the checks. Only non-emptiness matters here: these tests
-#: are about the exit code the pipeline's verdict produces.
-_ANY_CHECK = CheckDefinition(dataset="d", scope="table", metric="row_count")
 
 
 @patch("heldtospec.cli.contract.load_contract")
-@patch("heldtospec.cli.contract.compile_contract")
+@patch("heldtospec.cli.contract.contract_to_checks")
 @patch("heldtospec.cli.contract.checks_to_v1_config")
 @patch("heldtospec.cli.main.run_pipeline")
 @patch("heldtospec.cli.contract.console")
@@ -25,7 +19,7 @@ def test_verify_contract_success(
     mock_contract.contract.name = "test_contract"
     mock_load.return_value = mock_contract
 
-    mock_checks.return_value = CompilationResult(checks=[_ANY_CHECK])
+    mock_checks.return_value = ["check1"]
     mock_v1.return_value = MagicMock()
 
     mock_run.return_value = (MagicMock(), ExitCode.SUCCESS, [])
@@ -41,7 +35,7 @@ def test_verify_contract_success(
 
 
 @patch("heldtospec.cli.contract.load_contract")
-@patch("heldtospec.cli.contract.compile_contract")
+@patch("heldtospec.cli.contract.contract_to_checks")
 @patch("heldtospec.cli.contract.checks_to_v1_config")
 @patch("heldtospec.cli.main.run_pipeline")
 @patch("heldtospec.cli.contract.console")
@@ -53,7 +47,7 @@ def test_verify_contract_failure(
 
     mock_contract = MagicMock()
     mock_load.return_value = mock_contract
-    mock_checks.return_value = CompilationResult(checks=[_ANY_CHECK])
+    mock_checks.return_value = ["check1"]
     mock_run.return_value = (MagicMock(), ExitCode.THRESHOLD_VIOLATION, [])
 
     exit_code = verify_contract(contract_path, data_path)

@@ -45,48 +45,6 @@ class CheckDefinition(BaseModel):
     #: parameters at all, and the check was applied to every column in the
     #: dataset rather than the one the contract named.
     column: str | None = None
-    #: The clause paths this check discharges, recorded at the point of
-    #: emission rather than recovered afterwards by matching column and metric
-    #: names. Name-matching a check back to the promise it answers over-counts
-    #: -- one `schema_match` looks like it answers every column's type promise
-    #: because it mentions all of them, and a `column_null_percentage` emitted
-    #: for a table-level null SLA looks like the column's own `not_null`. A
-    #: link written where the check is built cannot make either mistake.
-    clauses: list[str] = Field(default_factory=list)
-    #: For a foreign-key check: the alias the parent table is bound to, and the
-    #: file it is read from. Carried on the check rather than resolved later
-    #: because `checks_to_v1_config` has to declare the parent as a data source
-    #: *and* bind it into the task's `references:` block, and both need the same
-    #: pair.
-    reference_alias: str | None = None
-    reference_path: str | None = None
-
-
-class ClauseFinding(BaseModel):
-    """A promise the compiler read and could not turn into an artifact."""
-
-    clause: str
-    kind: str
-    message: str
-
-
-class CompilationResult(BaseModel):
-    """What the contract promised, and what of it became a check.
-
-    Returned instead of a bare check list so that "nothing was compiled for
-    this clause" has somewhere to go. The list on its own could only report
-    what succeeded, which is why a declared foreign key could be rendered into
-    published documentation as a guarantee and reach the runner as nothing at
-    all.
-    """
-
-    checks: list[CheckDefinition] = Field(default_factory=list)
-    findings: list[ClauseFinding] = Field(default_factory=list)
-
-    @property
-    def discharged(self) -> set[str]:
-        """Clause paths that at least one compiled check answers."""
-        return {clause for check in self.checks for clause in check.clauses}
 
 
 # ... old imports ...
@@ -125,149 +83,85 @@ def parse_duration(duration: str) -> float:
     return float(value)
 
 
-def _column_checks(
-    col: Any,
-    dataset_name: str,
-    reference_paths: dict[str, str],
+def contract_to_checks(
+    contract: ContractDefinition, dataset_name: str
 ) -> list[CheckDefinition]:
-    """Every check one column's promises compile to.
-
-    Split out of `contract_to_checks` so the function that walks a contract
-    stays readable at a glance. The emission sites keep their clause tags:
-    those are the link a verdict is later attributed by, and a tag written
-    anywhere but where the check is built is a tag that can drift from it.
-    """
-    checks: list[CheckDefinition] = []
-    if not col.nullable:
-        checks.append(
-            CheckDefinition(
-                dataset=dataset_name,
-                scope="table",
-                metric=ParameterizedMetric(name="column_null_percentage"),
-                column=col.name,
-                expect=Condition(eq=0.0),
-                clauses=[f"{col.name}/not_null"],
+    """Translate enforceable schema, SLA, and expression promises into checks."""
+    checks = []
+    for col in contract.data_schema.columns:
+        if not col.nullable:
+            checks.append(
+                CheckDefinition(
+                    dataset=dataset_name,
+                    scope="table",
+                    metric=ParameterizedMetric(name="column_null_percentage"),
+                    column=col.name,
+                    expect=Condition(eq=0.0),
+                )
             )
-        )
-    if col.unique:
-        checks.append(
-            CheckDefinition(
-                dataset=dataset_name,
-                scope="table",
-                metric=ParameterizedMetric(name="column_uniqueness_percentage"),
-                column=col.name,
-                expect=Condition(eq=100.0),
-                clauses=[f"{col.name}/unique"],
+        if col.unique:
+            checks.append(
+                CheckDefinition(
+                    dataset=dataset_name,
+                    scope="table",
+                    metric=ParameterizedMetric(name="column_uniqueness_percentage"),
+                    column=col.name,
+                    expect=Condition(eq=100.0),
+                )
             )
-        )
 
-    if col.allowed_values:
-        checks.append(
-            CheckDefinition(
-                dataset=dataset_name,
-                scope="table",
-                metric=ParameterizedMetric(
-                    name="allowed_values",
-                    params={"values": col.allowed_values},
-                ),
-                column=col.name,
-                expect=Condition(eq=0.0),
-                clauses=[f"{col.name}/allowed_values"],
-            )
-        )
-
-    # A foreign key is enforceable -- `metrics/cross_table/integrity.py`
-    # has answered exactly this question since before contracts existed --
-    # but only against the table it points at. `docs_generator` renders the
-    # clause to consumers as "Foreign Key: References orders.customer_id",
-    # so a contract could publish the guarantee, lint clean, verify clean,
-    # and be protected by nothing at all. It compiles now when the parent
-    # is supplied, and is reported as a finding when it is not.
-    if col.references:
-        parent_alias, _, parent_column = col.references.partition(".")
-        parent_path = reference_paths.get(parent_alias)
-        if parent_path and parent_column:
+        if col.allowed_values:
             checks.append(
                 CheckDefinition(
                     dataset=dataset_name,
                     scope="table",
                     metric=ParameterizedMetric(
-                        name="referential_integrity",
-                        params={
-                            "column": col.name,
-                            "parent": parent_alias,
-                            "parent_column": parent_column,
-                        },
+                        name="allowed_values",
+                        params={"values": col.allowed_values},
                     ),
-                    # `referential_integrity` returns the ratio of child
-                    # rows whose key exists in the parent, so perfect
-                    # integrity is 1.0 and the rule that fits is a floor.
-                    expect=Condition(min=1.0),
-                    clauses=[f"{col.name}/references"],
-                    reference_alias=parent_alias,
-                    reference_path=parent_path,
+                    column=col.name,
+                    expect=Condition(eq=0.0),
                 )
             )
 
-    if col.constraints:
-        constraints = (
-            col.constraints if isinstance(col.constraints, list) else [col.constraints]
-        )
-        for c in constraints:
-            if c.min is not None or c.max is not None:
-                params: dict[str, Any] = {}
-                if c.min is not None:
-                    params["min_value"] = c.min
-                if c.max is not None:
-                    params["max_value"] = c.max
+        if col.constraints:
+            constraints = (
+                col.constraints
+                if isinstance(col.constraints, list)
+                else [col.constraints]
+            )
+            for c in constraints:
+                if c.min is not None or c.max is not None:
+                    params: dict[str, Any] = {}
+                    if c.min is not None:
+                        params["min_value"] = c.min
+                    if c.max is not None:
+                        params["max_value"] = c.max
 
-                checks.append(
-                    CheckDefinition(
-                        dataset=dataset_name,
-                        scope="table",
-                        metric=ParameterizedMetric(name="value_range", params=params),
-                        column=col.name,
-                        expect=Condition(eq=0.0),
-                        clauses=[
-                            f"{col.name}/range_{edge}"
-                            for edge, bound in (("min", c.min), ("max", c.max))
-                            if bound is not None
-                        ],
+                    checks.append(
+                        CheckDefinition(
+                            dataset=dataset_name,
+                            scope="table",
+                            metric=ParameterizedMetric(
+                                name="value_range", params=params
+                            ),
+                            column=col.name,
+                            expect=Condition(eq=0.0),
+                        )
                     )
-                )
 
-            if c.regex:
-                checks.append(
-                    CheckDefinition(
-                        dataset=dataset_name,
-                        scope="table",
-                        metric=ParameterizedMetric(
-                            name="regex_match", params={"pattern": c.regex}
-                        ),
-                        column=col.name,
-                        expect=Condition(eq=100.0),
-                        clauses=[f"{col.name}/regex"],
+                if c.regex:
+                    checks.append(
+                        CheckDefinition(
+                            dataset=dataset_name,
+                            scope="table",
+                            metric=ParameterizedMetric(
+                                name="regex_match", params={"pattern": c.regex}
+                            ),
+                            column=col.name,
+                            expect=Condition(eq=100.0),
+                        )
                     )
-                )
-    return checks
-
-
-def contract_to_checks(
-    contract: ContractDefinition,
-    dataset_name: str,
-    reference_paths: dict[str, str] | None = None,
-) -> list[CheckDefinition]:
-    """Translate enforceable schema, SLA, and expression promises into checks.
-
-    `reference_paths` maps a parent table alias to a file the parent data can
-    be read from. A foreign key can only be checked against the table it points
-    at, so without one the clause compiles to nothing -- which
-    `compile_contract` reports as a finding rather than leaving silent.
-    """
-    reference_paths = reference_paths or {}
-    checks = []
-    for col in contract.data_schema.columns:
-        checks.extend(_column_checks(col, dataset_name, reference_paths))
 
     if contract.data_schema.columns:
         checks.append(
@@ -283,7 +177,6 @@ def contract_to_checks(
                     },
                 ),
                 expect=Condition(eq=1.0),
-                clauses=[f"{col.name}/type" for col in contract.data_schema.columns],
             )
         )
 
@@ -302,7 +195,6 @@ def contract_to_checks(
                         },
                     ),
                     expect=Condition(eq=100.0),  # freshness_check returns 100.0 on pass
-                    clauses=["<table>/freshness"],
                 )
             )
 
@@ -314,7 +206,6 @@ def contract_to_checks(
                         scope="table",
                         metric="row_count",
                         expect=Condition(min=float(contract.sla.completeness.min_rows)),
-                        clauses=["<table>/min_rows"],
                     )
                 )
 
@@ -329,7 +220,6 @@ def contract_to_checks(
                             metric=ParameterizedMetric(name="column_null_percentage"),
                             column=col.name,
                             expect=Condition(max=limit),
-                            clauses=["<table>/max_null_percentage"],
                         )
                     )
 
@@ -353,7 +243,6 @@ def contract_to_checks(
                         name="expr_check", params={"expression": check.expr}
                     ),
                     expect=Condition(eq=100.0),
-                    clauses=["<table>/expr"],
                 )
             )
         elif check.metric:
@@ -388,24 +277,6 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
     ds = DataSourceDefinition(
         name=dataset_name, files=[FileSource(path=str(data_path), alias=dataset_name)]
     )
-
-    # A foreign-key check reads two tables. The parent is declared as its own
-    # data source and bound into the task's `references:` block below; the
-    # evaluator injects it as the `references` dict the metric expects.
-    parent_sources: dict[str, DataSourceDefinition] = {}
-    for check in checks:
-        if check.reference_alias and check.reference_path:
-            parent_sources.setdefault(
-                check.reference_alias,
-                DataSourceDefinition(
-                    name=check.reference_alias,
-                    files=[
-                        FileSource(
-                            path=check.reference_path, alias=check.reference_alias
-                        )
-                    ],
-                ),
-            )
 
     tasks: list[AnalysisTask] = []
     for i, check in enumerate(checks):
@@ -467,19 +338,7 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
         # `default_metrics`, aliased `checks`). Pydantic silently discarded it,
         # so every contract-derived task was built with NO metrics at all -
         # `heldtospec contract verify` ran, reported success, and checked nothing.
-        # A foreign-key metric takes the child column as a *parameter* and
-        # reads the whole slice, so it must not also be scoped per-column: the
-        # `each_column` view would hand it one column at a time and the
-        # parameter would name a column the slice does not contain.
-        references = (
-            {check.reference_alias: check.reference_alias}
-            if check.reference_alias
-            else {}
-        )
-        if references:
-            view = "table"
-
-        if check.column and not references:
+        if check.column:
             task = AnalysisTask(
                 name=f"contract_check_{i}",
                 data_source_name=check.dataset,
@@ -494,93 +353,7 @@ def checks_to_v1_config(checks: list[CheckDefinition], data_path: Path) -> RootC
                 scope=view,
                 thresholds=thresholds,
                 default_metrics=metrics_v1,
-                references=references,
             )
         tasks.append(task)
 
-    return RootConfig(data_sources=[ds, *parent_sources.values()], analysis_tasks=tasks)
-
-
-#: What to tell someone about a promise that compiled to nothing. Keyed by
-#: clause kind, because "no check was built" is the same fact with a different
-#: remedy each time -- and a finding that does not say what to do about it gets
-#: read once and then filtered.
-_UNDEFENDED_MESSAGE: dict[str, str] = {
-    "references": (
-        "declares a foreign key, but no parent table was supplied. Pass "
-        "--reference <alias>=<path> so the key can be checked against it, or "
-        "record `accepted: {references: <reason>}` on the column."
-    ),
-    "min_validity": (
-        "declares sla.quality.min_validity, which no metric implements. "
-        "Express the guarantee as column constraints or an explicit check, or "
-        "record `accepted: {min_validity: <reason>}` on the sla."
-    ),
-    "inert_check": (
-        "names a check with no condition to test, so it cannot fail. Give it "
-        "an `expr`, or record `accepted: <reason>` on the check."
-    ),
-    "expr": ("declares an expression check that produced no compiled metric."),
-}
-
-_DEFAULT_UNDEFENDED_MESSAGE = (
-    "is declared in the contract but compiles to no check, so nothing enforces "
-    "it. Wire it, or record why it is deliberately undefended under `accepted`."
-)
-
-
-def compile_contract(
-    contract: ContractDefinition,
-    dataset_name: str,
-    reference_paths: dict[str, str] | None = None,
-) -> CompilationResult:
-    """Compile a contract, and report every promise that did not become a check.
-
-    The findings are produced by reconciling two things built independently:
-    the clause register read straight off the contract, and the clause tags the
-    compiler wrote as it emitted each check. Neither is derived from the other,
-    so a promise the compiler forgets cannot hide -- the register still lists
-    it, and nothing claims to discharge it.
-
-    That independence is also what makes the reverse direction meaningful. A
-    check tagged with a clause the register does not contain means the two have
-    drifted apart, and is reported rather than ignored: the alternative is a
-    compiler quietly discharging promises the contract never made.
-    """
-    from heldtospec.contracts.clauses import enumerate_clauses
-
-    clauses = enumerate_clauses(contract)
-    checks = contract_to_checks(contract, dataset_name, reference_paths)
-
-    discharged = {clause for check in checks for clause in check.clauses}
-    known = {clause.path for clause in clauses}
-    findings: list[ClauseFinding] = []
-
-    for clause in clauses:
-        if clause.path in discharged or clause.accepted:
-            continue
-        findings.append(
-            ClauseFinding(
-                clause=clause.path,
-                kind="undefended",
-                message=f"{clause.path} "
-                + _UNDEFENDED_MESSAGE.get(
-                    clause.kind.value, _DEFAULT_UNDEFENDED_MESSAGE
-                ),
-            )
-        )
-
-    for orphan in sorted(discharged - known):
-        findings.append(
-            ClauseFinding(
-                clause=orphan,
-                kind="drift",
-                message=(
-                    f"a compiled check claims to discharge {orphan}, which the "
-                    "contract does not promise. The compiler and the clause "
-                    "register disagree; one of them is wrong."
-                ),
-            )
-        )
-
-    return CompilationResult(checks=checks, findings=findings)
+    return RootConfig(data_sources=[ds], analysis_tasks=tasks)

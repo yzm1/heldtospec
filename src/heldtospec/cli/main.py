@@ -55,6 +55,7 @@ from ..validation.formatters import (
 )
 from .completion import handle_completion_commands
 from .config_loader import load_configs_from_paths
+from .contract import generate_contract_docs, lint_contract, verify_contract
 from .diff import handle_diff_command
 from .errors import format_config_error, print_error, report_failed_run
 from .generate import handle_generate_command
@@ -291,14 +292,17 @@ def _dispatch_subcommand(args: Namespace) -> None:
     """Dispatch a parsed subcommand, exiting when one was selected."""
     command = getattr(args, "command", None)
     if command == "contract":
-        # Delegated rather than re-implemented. This module used to carry its
-        # own copy of the same four branches, so `contract.py` gaining an
-        # option changed nothing at the command line: the copy here is what
-        # ran, and it did not know the option existed. One dispatcher cannot
-        # drift from itself.
-        from .contract import handle_contract_command
+        if args.contract_command == "lint":
+            sys.exit(lint_contract(args.path))
+        if args.contract_command == "verify":
+            discover_and_load_all_metrics()
+            sys.exit(verify_contract(args.contract_path, args.data_path))
+        if args.contract_command == "init":
+            from .contract_init import handle_contract_init
 
-        sys.exit(handle_contract_command(args))
+            sys.exit(handle_contract_init(args))
+        if args.contract_command == "docs":
+            sys.exit(generate_contract_docs(args.contract_path, args.output))
 
     if command == "watch":
         from .watch import learn_baselines, run_detection, show_status

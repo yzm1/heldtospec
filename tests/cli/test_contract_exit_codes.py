@@ -21,14 +21,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from heldtospec.cli.contract import handle_contract_command, verify_contract
-from heldtospec.contracts.mapper import (
-    CheckDefinition,
-    CompilationResult,
-)
-
-#: A check whose only job is to be non-empty, so `verify` proceeds to the
-#: pipeline. Its content is irrelevant to exit-code propagation.
-_ANY_CHECK = CheckDefinition(dataset="d", scope="table", metric="row_count")
 from heldtospec.errors import ExitCode
 
 
@@ -45,10 +37,7 @@ def _run_verify(pipeline_exit_code, checks=("check1",)):
     """Drive verify through the handler with a stubbed pipeline."""
     with (
         patch("heldtospec.cli.contract.load_contract") as mock_load,
-        patch(
-            "heldtospec.cli.contract.compile_contract",
-            return_value=CompilationResult(checks=list(checks)),
-        ),
+        patch("heldtospec.cli.contract.contract_to_checks", return_value=list(checks)),
         patch("heldtospec.cli.contract.checks_to_v1_config", return_value=MagicMock()),
         patch(
             "heldtospec.cli.main.run_pipeline",
@@ -74,10 +63,7 @@ class TestExitCodesSurviveTheHandler:
     def test_verify_reports_the_pipeline_code(self, verify_args, code):
         with (
             patch("heldtospec.cli.contract.load_contract") as mock_load,
-            patch(
-                "heldtospec.cli.contract.compile_contract",
-                return_value=CompilationResult(checks=[_ANY_CHECK]),
-            ),
+            patch("heldtospec.cli.contract.contract_to_checks", return_value=["c"]),
             patch(
                 "heldtospec.cli.contract.checks_to_v1_config", return_value=MagicMock()
             ),
@@ -93,10 +79,7 @@ class TestExitCodesSurviveTheHandler:
         """The distinction CI depends on."""
         with (
             patch("heldtospec.cli.contract.load_contract") as mock_load,
-            patch(
-                "heldtospec.cli.contract.compile_contract",
-                return_value=CompilationResult(checks=[_ANY_CHECK]),
-            ),
+            patch("heldtospec.cli.contract.contract_to_checks", return_value=["c"]),
             patch(
                 "heldtospec.cli.contract.checks_to_v1_config", return_value=MagicMock()
             ),
@@ -139,10 +122,7 @@ class TestExitCodesSurviveTheHandler:
         """The risk of this change is turning passing runs into failures."""
         with (
             patch("heldtospec.cli.contract.load_contract") as mock_load,
-            patch(
-                "heldtospec.cli.contract.compile_contract",
-                return_value=CompilationResult(checks=[_ANY_CHECK]),
-            ),
+            patch("heldtospec.cli.contract.contract_to_checks", return_value=["c"]),
             patch(
                 "heldtospec.cli.contract.checks_to_v1_config", return_value=MagicMock()
             ),
@@ -160,10 +140,7 @@ class TestNothingCheckedIsNotSuccess:
     def test_a_contract_yielding_no_checks_fails(self, verify_args):
         with (
             patch("heldtospec.cli.contract.load_contract") as mock_load,
-            patch(
-                "heldtospec.cli.contract.compile_contract",
-                return_value=CompilationResult(checks=[]),
-            ),
+            patch("heldtospec.cli.contract.contract_to_checks", return_value=[]),
             patch("heldtospec.cli.contract.console"),
         ):
             mock_load.return_value = MagicMock()
@@ -177,10 +154,7 @@ class TestNothingCheckedIsNotSuccess:
     def test_the_message_says_nothing_was_verified(self, verify_args):
         with (
             patch("heldtospec.cli.contract.load_contract") as mock_load,
-            patch(
-                "heldtospec.cli.contract.compile_contract",
-                return_value=CompilationResult(checks=[]),
-            ),
+            patch("heldtospec.cli.contract.contract_to_checks", return_value=[]),
             patch("heldtospec.cli.contract.console") as mock_console,
         ):
             mock_load.return_value = MagicMock()
@@ -199,10 +173,7 @@ class TestNothingCheckedIsNotSuccess:
     def test_the_pipeline_is_never_run_with_no_checks(self, verify_args):
         with (
             patch("heldtospec.cli.contract.load_contract") as mock_load,
-            patch(
-                "heldtospec.cli.contract.compile_contract",
-                return_value=CompilationResult(checks=[]),
-            ),
+            patch("heldtospec.cli.contract.contract_to_checks", return_value=[]),
             patch("heldtospec.cli.main.run_pipeline") as mock_run,
             patch("heldtospec.cli.contract.console"),
         ):

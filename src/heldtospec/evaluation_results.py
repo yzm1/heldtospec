@@ -32,11 +32,23 @@ def _metrics_for_col(
     for rule in rules:
         for pattern in rule.cols:
             try:
-                is_regex = bool(re.search(r"[.^$*+?{}\[\]\\|()]", pattern))
+                # Literal equality first, then the regex -- the same rule
+                # `planning_bindings` uses, and it has to be the same rule.
+                #
+                # This decided literal-vs-regex by looking for a
+                # metacharacter in the pattern, so a column whose *name*
+                # contains one was matched only as a regex, against itself:
+                #
+                #     pattern 'price(usd)', column 'price(usd)'
+                #       planning    -> bound
+                #       evaluation  -> no match, falls back to default_metrics
+                #
+                # Preflight accepted the rule, the planner bound the metric to
+                # the column, and the run then computed something else and
+                # exited 0. Names like `price(usd)`, `a+b` and `rate%` are
+                # ordinary in spreadsheet-exported CSV headers.
                 matches = (
-                    re.fullmatch(pattern, col_name) is not None
-                    if is_regex
-                    else pattern == col_name
+                    pattern == col_name or re.fullmatch(pattern, col_name) is not None
                 )
             except re.error as error:
                 logger.error(
