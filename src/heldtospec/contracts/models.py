@@ -39,6 +39,18 @@ class ColumnConstraint(BaseModel):
     model_config = _STRICT
 
 
+#: Why a promise is deliberately undefended, keyed by the clause kind it
+#: applies to (`references`, `not_null`, `range_max`, ...). This is the one
+#: field on the whole artifact axis that has to be written by a person: every
+#: other kind -- whether a type is enforced by the store, whether a checker was
+#: compiled, whether a test exists -- is observable from the artifacts, and
+#: asking for it would be asking the author to restate what the tool can see.
+#: Whether a promise is *intentionally* unprotected is not observable from
+#: anything, so it is declared, and a clause with no check and no reason stays
+#: a finding.
+AcceptedReasons = dict[str, str]
+
+
 class ColumnDefinition(BaseModel):
     name: str
     type: str  # Polars type string or generic type
@@ -48,6 +60,10 @@ class ColumnDefinition(BaseModel):
     references: str | None = None  # FK: dataset.column
     allowed_values: list[Any] | None = None
     constraints: ColumnConstraint | list[ColumnConstraint] | None = None
+    #: Keyed by clause kind, because a column makes several promises at once. A
+    #: single column-level flag would accept the foreign key and silently
+    #: accept the uniqueness alongside it.
+    accepted: AcceptedReasons | None = None
 
     model_config = _STRICT
 
@@ -85,6 +101,7 @@ class SLADefinition(BaseModel):
     freshness: FreshnessSLA | None = None
     completeness: CompletenessSLA | None = None
     quality: QualitySLA | None = None
+    accepted: AcceptedReasons | None = None
 
     model_config = _STRICT
 
@@ -94,6 +111,8 @@ class ContractCheck(BaseModel):
     expr: str | None = None
     metric: str | None = None
     # For now, the plan shows simple checks.
+    #: A single string rather than a mapping: a named check is one promise.
+    accepted: str | None = None
 
     model_config = _STRICT
 

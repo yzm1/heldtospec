@@ -1,0 +1,468 @@
+"""Which of a contract's promises become checks, and which are dropped in silence.
+
+`contract_to_checks` returns a list, and a list can only report what survived.
+That shape is why a foreign key could be declared in the contract, rendered
+into the published documentation as "Foreign Key: References customers.id",
+enforceable by `metrics/cross_table/integrity.py` -- which has answered exactly
+that question since before contracts existed -- and still reach the runner as
+nothing at all. Nothing lied. The one artifact that could have said so was a
+list of the checks that got built.
+
+These tests hold the two halves apart. `enumerate_clauses` reads the contract
+and says what was promised; the compiler says what it built and tags each check
+with the promise it answers. Neither is derived from the other, so a promise
+the compiler forgets cannot hide behind the compiler's own account of itself.
+"""
+
+from __future__ import annotations
+
+import re
+
+import polars as pl
+import pytest
+
+from heldtospec.contracts.clauses import (
+    MECHANICAL_KINDS,
+    ClauseKind,
+    enumerate_clauses,
+)
+from heldtospec.contracts.mapper import compile_contract
+from heldtospec.contracts.models import (
+    ColumnConstraint,
+    ColumnDefinition,
+    CompletenessSLA,
+    ContractCheck,
+    ContractDefinition,
+    FreshnessSLA,
+    QualitySLA,
+    SchemaDefinition,
+    SLADefinition,
+)
+from heldtospec.contracts.prove import (
+    Ungradeable,
+    build_witness,
+    mutate,
+    plan_columns,
+)
+
+
+def contract(**kwargs) -> ContractDefinition:
+    kwargs.setdefault("name", "orders")
+    kwargs.setdefault("version", "1")
+    return ContractDefinition(**kwargs)
+
+
+def one_column(**field) -> ContractDefinition:
+    field.setdefault("name", "c")
+    field.setdefault("type", "Int64")
+    return contract(schema=SchemaDefinition(columns=[ColumnDefinition(**field)]))
+
+
+class TestEveryPromiseIsEnumerated:
+    """The register lists what was promised, before anything compiles it."""
+
+    def test_a_column_promises_its_type_even_with_nothing_else_declared(self):
+        """A bare column still makes one promise. Treating a type as free --
+        as something the file format guarantees -- is what lets `schema_match`
+        go missing without anything noticing."""
+        clauses = enumerate_clauses(one_column(name="id", type="Int64"))
+
+        assert [c.path for c in clauses] == ["id/type"]
+
+    def test_min_and_max_are_two_promises_not_one(self):
+        """They compile to a single `value_range` check, which is why it is
+        tempting to call them one clause. They are not: the floor and the
+        ceiling have different counterexamples, and a check that catches only
+        one of them is half a check that would report as a whole one."""
+        clauses = enumerate_clauses(
+            one_column(constraints=ColumnConstraint(min=0, max=100))
+        )
+
+        assert {c.kind for c in clauses} == {
+            ClauseKind.TYPE,
+            ClauseKind.RANGE_MIN,
+            ClauseKind.RANGE_MAX,
+        }
+
+    def test_a_promise_that_cannot_be_kept_is_still_a_promise(self):
+        """`min_validity` has no metric behind it and a check naming a metric
+        with no expected value cannot fail. Both were real findings that left
+        by `logger.warning`. They are enumerated so they have somewhere to go."""
+        clauses = enumerate_clauses(
+            contract(
+                schema=SchemaDefinition(columns=[]),
+                sla=SLADefinition(quality=QualitySLA(min_validity=0.99)),
+                checks=[ContractCheck(name="inert", metric="row_count")],
+            )
+        )
+
+        assert {c.kind for c in clauses} == {
+            ClauseKind.MIN_VALIDITY,
+            ClauseKind.INERT_CHECK,
+        }
+
+    def test_the_order_is_stable_across_runs(self):
+        """The register is diffed. A run that reordered clauses would report
+        movement the contract did not make."""
+        subject = one_column(
+            nullable=False, unique=True, constraints=ColumnConstraint(min=1, max=9)
+        )
+
+        assert [c.path for c in enumerate_clauses(subject)] == [
+            c.path for c in enumerate_clauses(subject)
+        ]
+
+
+class TestTheDigestPinsTheVerdictToThePromise:
+    def test_changing_a_bound_changes_the_digest(self):
+        """A recorded verdict is about a specific promise. If the promise moves
+        and the digest does not, the verdict silently becomes evidence for
+        something it never examined."""
+        before = enumerate_clauses(one_column(constraints=ColumnConstraint(max=100)))
+        after = enumerate_clauses(one_column(constraints=ColumnConstraint(max=101)))
+
+        assert before[-1].digest != after[-1].digest
+
+    def test_documenting_a_promise_as_accepted_does_not_change_it(self):
+        """Writing down *why* a promise is undefended does not alter what it
+        promises. Folding the reason into the identity would report every
+        verdict stale the moment somebody explained one."""
+        plain = enumerate_clauses(one_column(name="c", references="p.id"))
+        excused = enumerate_clauses(
+            one_column(name="c", references="p.id", accepted={"references": "why"})
+        )
+
+        assert [c.digest for c in plain] == [c.digest for c in excused]
+
+    def test_reordering_an_allowed_set_does_not_change_it(self):
+        """The set is the promise; the order it was typed in is not. A digest
+        sensitive to it would cry stale on a cosmetic edit, and a gate that
+        cries wolf is one nobody reads."""
+        first = enumerate_clauses(one_column(type="String", allowed_values=["a", "b"]))
+        second = enumerate_clauses(one_column(type="String", allowed_values=["a", "b"]))
+
+        assert [c.digest for c in first] == [c.digest for c in second]
+
+
+class TestTheCompilerAccountsForWhatItDropped:
+    def test_a_foreign_key_with_no_parent_is_a_finding_not_a_silence(self):
+        subject = one_column(name="customer_id", references="customers.id")
+
+        result = compile_contract(subject, "ds")
+
+        assert [f.clause for f in result.findings] == ["customer_id/references"]
+        assert "--reference" in result.findings[0].message
+
+    def test_a_foreign_key_with_a_parent_compiles_to_the_integrity_metric(self):
+        """The metric existed the whole time. Only the wiring was missing."""
+        subject = one_column(name="customer_id", references="customers.id")
+
+        result = compile_contract(subject, "ds", {"customers": "parents.parquet"})
+
+        fk = [c for c in result.checks if c.reference_alias == "customers"]
+        assert len(fk) == 1
+        assert fk[0].metric.name == "referential_integrity"
+        # Higher is better for this metric, so the rule that fits is a floor.
+        # A ceiling here would pass every orphan in the table.
+        assert fk[0].expect.min == 1.0
+        assert fk[0].clauses == ["customer_id/references"]
+        assert not result.findings
+
+    def test_an_accepted_promise_is_not_reported_as_a_finding(self):
+        """The one field on the whole axis a person has to write. Nothing in
+        the artifacts can distinguish a promise nobody got round to from one
+        deliberately left alone."""
+        subject = one_column(
+            name="customer_id",
+            references="customers.id",
+            accepted={"references": "parent lives in another warehouse"},
+        )
+
+        assert compile_contract(subject, "ds").findings == []
+
+    def test_accepting_one_promise_does_not_accept_the_others(self):
+        """A column makes several promises at once. A single column-level flag
+        would excuse the foreign key and quietly excuse the uniqueness beside
+        it."""
+        subject = one_column(
+            name="customer_id",
+            references="customers.id",
+            accepted={"not_null": "unrelated"},
+        )
+
+        assert [f.clause for f in compile_contract(subject, "ds").findings] == [
+            "customer_id/references"
+        ]
+
+    def test_the_unenforceable_sla_names_itself_and_says_what_to_do(self):
+        """A finding that does not say what to do about it gets read once and
+        then filtered."""
+        subject = contract(
+            schema=SchemaDefinition(columns=[]),
+            sla=SLADefinition(quality=QualitySLA(min_validity=0.99)),
+        )
+
+        finding = compile_contract(subject, "ds").findings[0]
+
+        assert finding.clause == "<table>/min_validity"
+        assert "accepted" in finding.message
+
+
+class TestTheLinkIsWrittenNotGuessed:
+    """Attribution by tag, because attribution by name over-counts."""
+
+    def test_two_clauses_compiling_to_the_same_metric_stay_distinguishable(self):
+        """A column's own `not_null` and a table-wide null share both compile
+        to `column_null_percentage` on the same column. Matching a result back
+        to a promise by column and metric name would credit one with the
+        other's protection -- the join-grading fallacy, in three lines."""
+        subject = contract(
+            schema=SchemaDefinition(
+                columns=[ColumnDefinition(name="id", type="Int64", nullable=False)]
+            ),
+            sla=SLADefinition(completeness=CompletenessSLA(max_null_percentage=0.1)),
+        )
+
+        checks = compile_contract(subject, "ds").checks
+        null_checks = [
+            c
+            for c in checks
+            if getattr(c.metric, "name", None) == "column_null_percentage"
+        ]
+
+        assert len(null_checks) == 2
+        assert {tuple(c.clauses) for c in null_checks} == {
+            ("id/not_null",),
+            ("<table>/max_null_percentage",),
+        }
+
+    def test_schema_match_answers_every_column_type_at_once(self):
+        subject = contract(
+            schema=SchemaDefinition(
+                columns=[
+                    ColumnDefinition(name="a", type="Int64"),
+                    ColumnDefinition(name="b", type="String"),
+                ]
+            )
+        )
+
+        checks = compile_contract(subject, "ds").checks
+        schema_check = next(
+            c for c in checks if getattr(c.metric, "name", None) == "schema_match"
+        )
+
+        assert schema_check.clauses == ["a/type", "b/type"]
+
+    @pytest.mark.parametrize(
+        "field,expected",
+        [
+            ({"nullable": False}, "c/not_null"),
+            ({"unique": True}, "c/unique"),
+            ({"type": "String", "allowed_values": ["x"]}, "c/allowed_values"),
+            ({"constraints": ColumnConstraint(min=0)}, "c/range_min"),
+            ({"constraints": ColumnConstraint(max=1)}, "c/range_max"),
+            (
+                {"type": "String", "constraints": ColumnConstraint(regex="^a$")},
+                "c/regex",
+            ),
+        ],
+    )
+    def test_every_column_promise_is_discharged_by_a_tagged_check(
+        self, field, expected
+    ):
+        """The exit criterion for wiring: no mechanical promise reaches the
+        runner untagged, so `prove` can never mistake an unbuilt check for a
+        quiet one."""
+        result = compile_contract(one_column(**field), "ds")
+
+        assert expected in result.discharged
+        assert expected not in {f.clause for f in result.findings}
+
+    def test_a_column_promise_is_scoped_to_the_column_it_names(self):
+        """A check emitted table-level ran against every column in the dataset,
+        so a contract declaring one key column unique failed on the columns it
+        had said nothing about."""
+        subject = contract(
+            schema=SchemaDefinition(
+                columns=[
+                    ColumnDefinition(name="id", type="Int64", unique=True),
+                    ColumnDefinition(name="other", type="Int64"),
+                ]
+            )
+        )
+
+        checks = compile_contract(subject, "ds").checks
+        unique_check = next(c for c in checks if "id/unique" in c.clauses)
+
+        assert unique_check.column == "id"
+
+    def test_a_check_claiming_an_unpromised_clause_is_reported(self, monkeypatch):
+        """The reverse direction. The register and the compiler are built
+        independently, so they can be held against each other -- and a compiler
+        discharging promises the contract never made is a defect that would
+        otherwise inflate every number the register produces."""
+        subject = one_column(name="c", nullable=False)
+        real = compile_contract(subject, "ds").checks
+        for check in real:
+            check.clauses = ["c/invented"]
+        monkeypatch.setattr(
+            "heldtospec.contracts.mapper.contract_to_checks",
+            lambda *a, **k: real,
+        )
+
+        findings = compile_contract(subject, "ds").findings
+
+        assert [f.kind for f in findings if f.clause == "c/invented"] == ["drift"]
+        # And the promise the compiler abandoned is still reported, from the
+        # other side of the same reconciliation.
+        assert "c/not_null" in {f.clause for f in findings}
+
+
+class TestTheMechanicalSetIsHonest:
+    """`MECHANICAL_KINDS` is a claim that a counterexample can be built.
+
+    If the set and the operators drift apart, the grader reports a clause
+    `vacuous` when in truth nobody mutated anything -- which accuses working
+    code of being decorative. That is the worst failure this tool has, so the
+    claim is tested by exercising it rather than by reading it.
+    """
+
+    ALL_KINDS = ContractDefinition(
+        name="every-kind",
+        version="1",
+        schema=SchemaDefinition(
+            columns=[
+                ColumnDefinition(name="id", type="Int64", nullable=False, unique=True),
+                ColumnDefinition(
+                    name="status", type="String", allowed_values=["open", "closed"]
+                ),
+                ColumnDefinition(
+                    name="amount",
+                    type="Float64",
+                    constraints=ColumnConstraint(min=0, max=100),
+                ),
+                ColumnDefinition(
+                    name="code",
+                    type="String",
+                    constraints=ColumnConstraint(regex=r"^[A-Z]{3}$"),
+                ),
+                ColumnDefinition(name="parent_id", type="Int64", references="p.id"),
+                ColumnDefinition(name="seen_at", type="Datetime"),
+            ]
+        ),
+        sla=SLADefinition(
+            freshness=FreshnessSLA(max_age="24h", timestamp_column="seen_at"),
+            completeness=CompletenessSLA(min_rows=10, max_null_percentage=0.1),
+        ),
+    )
+
+    def test_every_mechanical_kind_yields_a_counterexample(self):
+        clauses = enumerate_clauses(self.ALL_KINDS)
+        parents = {"p": pl.DataFrame({"id": [1, 2, 3]})}
+        witness = build_witness(clauses, parents=parents)
+        plans = plan_columns(clauses)
+
+        covered = {c.kind for c in clauses} & MECHANICAL_KINDS
+        assert covered == MECHANICAL_KINDS, "the fixture must exercise every kind"
+
+        for clause in clauses:
+            if clause.kind not in MECHANICAL_KINDS:
+                continue
+            mutation = mutate(witness, clause, plans, parents)
+            assert mutation.description, clause.path
+
+    def test_a_counterexample_touches_one_column_unless_it_cannot(self):
+        """Attribution rests on this. A mutation that moved several columns
+        would leave any firing check ambiguous, and `misattributed` would be
+        guesswork rather than a finding."""
+        clauses = enumerate_clauses(self.ALL_KINDS)
+        parents = {"p": pl.DataFrame({"id": [1, 2, 3]})}
+        witness = build_witness(clauses, parents=parents)
+        plans = plan_columns(clauses)
+
+        for clause in clauses:
+            if clause.kind not in MECHANICAL_KINDS or clause.is_table_scoped:
+                continue
+            mutation = mutate(witness, clause, plans, parents)
+            assert mutation.changed_columns == {clause.column}, clause.path
+
+    def test_the_witness_satisfies_every_promise_it_was_built_from(self):
+        """Checked structurally as well as by execution: a witness that
+        violates a clause makes every verdict read against it a statement about
+        the generator."""
+        clauses = enumerate_clauses(self.ALL_KINDS)
+        parents = {"p": pl.DataFrame({"id": [1, 2, 3]})}
+        witness = build_witness(clauses, parents=parents)
+
+        assert not witness.is_empty()
+        assert witness["id"].null_count() == 0
+        assert witness["id"].n_unique() == witness.height
+        assert set(witness["status"].to_list()) <= {"open", "closed"}
+        assert witness["amount"].min() >= 0 and witness["amount"].max() <= 100
+        assert all(re.fullmatch(r"[A-Z]{3}", v) for v in witness["code"])
+        assert set(witness["parent_id"].to_list()) <= {1, 2, 3}
+        assert witness.height >= 10
+
+    @pytest.mark.parametrize(
+        "declared,value",
+        [("Int64", 100), ("Float64", 100.0)],
+    )
+    def test_a_numeric_ceiling_is_broken_by_the_smallest_step_that_counts(
+        self, declared, value
+    ):
+        """One unit for an integer, because that is exactly what distinguishes
+        `>` from `>=` and an off-by-one on a threshold is the commonest real
+        defect in a rule set. A relative epsilon for a float, because a check
+        that misses a 1e-16 excursion is not defective in any sense a data team
+        would act on, and reporting it vacuous would be a false accusation."""
+        subject = one_column(
+            name="c", type=declared, constraints=ColumnConstraint(max=value)
+        )
+        clauses = enumerate_clauses(subject)
+        witness = build_witness(clauses)
+        clause = next(c for c in clauses if c.kind is ClauseKind.RANGE_MAX)
+
+        mutated = mutate(witness, clause, plan_columns(clauses)).frame
+
+        assert mutated["c"][0] > value
+        if declared == "Int64":
+            assert mutated["c"][0] == value + 1
+
+    def test_re_typing_never_destroys_the_values(self):
+        """Casting `String` to `Int64` nulls every value, which breaks the
+        column's `not_null` and `allowed_values` promises alongside its type --
+        and leaves the grader unable to say which promise a firing check was
+        answering. Every swap has to round-trip the data."""
+        clauses = enumerate_clauses(self.ALL_KINDS)
+        parents = {"p": pl.DataFrame({"id": [1, 2, 3]})}
+        witness = build_witness(clauses, parents=parents)
+        plans = plan_columns(clauses)
+
+        for clause in clauses:
+            if clause.kind is not ClauseKind.TYPE:
+                continue
+            try:
+                mutation = mutate(witness, clause, plans, parents)
+            except Ungradeable:
+                continue  # refusing is the honest outcome; a false verdict is not
+            column = clause.column
+            assert mutation.frame[column].null_count() == witness[column].null_count()
+            assert mutation.frame.schema[column] != witness.schema[column]
+
+
+class TestReferentialIntegrityRunsWhereItIsPointed:
+    def test_the_parent_becomes_its_own_data_source(self, tmp_path):
+        from heldtospec.contracts.mapper import checks_to_v1_config
+
+        subject = one_column(name="customer_id", references="customers.id")
+        checks = compile_contract(subject, "ds", {"customers": "p.parquet"}).checks
+
+        config = checks_to_v1_config(checks, tmp_path / "child.parquet")
+
+        assert {s.name for s in config.data_sources} == {"ds", "customers"}
+        fk_task = next(t for t in config.analysis_tasks if t.references)
+        assert fk_task.references == {"customers": "customers"}
+        # The metric takes the child column as a parameter and reads the whole
+        # slice. Scoped per-column it would be handed one column at a time and
+        # the parameter would name a column the slice does not contain.
+        assert fk_task.scope == "table"

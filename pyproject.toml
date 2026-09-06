@@ -171,6 +171,13 @@ dev = [
     "build",       # Needed by tests/unit/test_package_contents.py (sdist/wheel build checks)
     "twine>=5",    # Validate wheel and sdist metadata before release
     "fastavro",    # Needed by tests/unit/test_ingest_avro.py to author .avro fixtures
+    # tests/contracts/test_grading_a_dbt_project.py grades a real dbt project by
+    # running `dbt test` against seeded violations. It invokes dbt rather than
+    # emulating it -- deciding here how `accepted_values` treats nulls would
+    # mean owning a copy of dbt's semantics that is always slightly out of
+    # date -- so a real dbt has to be installed for that half to run. Without
+    # it the execution tests skip and the structural half still runs.
+    "dbt-duckdb>=1.9",
     # tests/unit/test_ingest_iceberg.py builds its table with a SQL catalog,
     # which pyiceberg gates behind this extra. Reading Iceberg needs only
     # `heldtospec[iceberg]`; without this the test skipped for everyone.

@@ -16,7 +16,7 @@ complete -c heldtospec -n "__fish_use_subcommand" -a "profile" -d "Profile a dat
 complete -c heldtospec -n "__fish_use_subcommand" -a "watch" -d "Anomaly detection commands"
 
 # Second-level commands
-complete -c heldtospec -n "__fish_seen_subcommand_from contract; and not __fish_seen_subcommand_from docs init lint verify" -a "docs init lint verify"
+complete -c heldtospec -n "__fish_seen_subcommand_from contract; and not __fish_seen_subcommand_from docs init lint prove verify" -a "docs init lint prove verify"
 complete -c heldtospec -n "__fish_seen_subcommand_from lineage; and not __fish_seen_subcommand_from deps impact show validate" -a "deps impact show validate"
 complete -c heldtospec -n "__fish_seen_subcommand_from migrate; and not __fish_seen_subcommand_from config gx" -a "config gx"
 complete -c heldtospec -n "__fish_seen_subcommand_from plugins; and not __fish_seen_subcommand_from entrypoints list" -a "entrypoints list"

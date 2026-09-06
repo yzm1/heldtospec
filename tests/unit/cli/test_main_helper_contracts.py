@@ -99,6 +99,14 @@ def one_task_config() -> RootConfig:
     )
 
 
+#: Handlers live in `cli.contract`, which owns the one dispatch table. This
+#: module used to carry a second copy of the same branches, so an option added
+#: in `contract.py` changed nothing at the command line -- the copy here is what
+#: ran, and it did not know the option existed. These tests patch where the
+#: handlers actually are, and would fail again if the duplicate came back.
+contract_mod = importlib.import_module("heldtospec.cli.contract")
+
+
 @pytest.mark.parametrize(
     ("contract_command", "target", "attributes"),
     [
@@ -106,7 +114,22 @@ def one_task_config() -> RootConfig:
         (
             "verify",
             "verify_contract",
-            {"contract_path": Path("contract.yaml"), "data_path": Path("data.csv")},
+            {
+                "contract_path": Path("contract.yaml"),
+                "data_path": Path("data.csv"),
+                "reference": [],
+                "strict": False,
+            },
+        ),
+        (
+            "prove",
+            "prove_contract_cli",
+            {
+                "contract_path": Path("contract.yaml"),
+                "register": Path("soundness.json"),
+                "reference": [],
+                "check": False,
+            },
         ),
         (
             "docs",
@@ -119,34 +142,60 @@ def test_contract_subcommands_return_their_handler_exit_code(
     contract_command, target, attributes
 ):
     args = cli_args(command="contract", contract_command=contract_command, **attributes)
-    with patch.object(main_mod, target, return_value=7) as handler:
+    with patch.object(contract_mod, target, return_value=7) as handler:
         with pytest.raises(SystemExit, match="7"):
             main_mod._dispatch_subcommand(args)
     handler.assert_called_once()
 
 
 def test_contract_verify_discovers_metrics_before_validation():
+    """The registry is empty until something fills it, and `verify` is the only
+    contract subcommand that runs metrics. Loading it late enough that `lint`
+    and `docs` keep working without it, but before validation, is the whole
+    ordering constraint."""
     args = cli_args(
         command="contract",
         contract_command="verify",
         contract_path=Path("contract.yaml"),
         data_path=Path("data.csv"),
+        reference=[],
+        strict=False,
     )
     with (
-        patch.object(main_mod, "discover_and_load_all_metrics") as discover,
-        patch.object(main_mod, "verify_contract", return_value=0),
+        patch.object(contract_mod, "discover_and_load_all_metrics") as discover,
+        patch.object(contract_mod, "verify_contract", return_value=0),
         pytest.raises(SystemExit, match="0"),
     ):
         main_mod._dispatch_subcommand(args)
     discover.assert_called_once_with()
 
 
+@pytest.mark.parametrize("contract_command", ["lint", "docs"])
+def test_the_subcommands_that_need_no_metrics_do_not_load_them(contract_command):
+    """Loading the whole metric registry costs seconds. `lint` reads a YAML file
+    and `docs` renders it; neither runs a metric, and paying for the registry to
+    tell someone their contract has a typo is a tax on the fastest path."""
+    args = cli_args(
+        command="contract",
+        contract_command=contract_command,
+        path=Path("contract.yaml"),
+        contract_path=Path("contract.yaml"),
+        output=None,
+    )
+    target = "lint_contract" if contract_command == "lint" else "generate_contract_docs"
+    with (
+        patch.object(contract_mod, "discover_and_load_all_metrics") as discover,
+        patch.object(contract_mod, target, return_value=0),
+        pytest.raises(SystemExit, match="0"),
+    ):
+        main_mod._dispatch_subcommand(args)
+    discover.assert_not_called()
+
+
 def test_contract_init_delegates_to_the_initializer():
     args = cli_args(command="contract", contract_command="init")
     with (
-        patch(
-            "heldtospec.cli.contract_init.handle_contract_init", return_value=4
-        ) as handler,
+        patch.object(contract_mod, "handle_contract_init", return_value=4) as handler,
         pytest.raises(SystemExit, match="4"),
     ):
         main_mod._dispatch_subcommand(args)
