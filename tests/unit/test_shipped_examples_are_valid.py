@@ -58,7 +58,15 @@ NEEDS_ENV = {"ex_slack_output.yaml"}
 #: `test_custom_outputs_example_is_valid_once_imported` covers the real claim.
 NEEDS_A_PLUGIN = {"ex_custom_outputs.yaml"}
 
-EXCLUDED = PARTIALS | DATA_FILES | NEEDS_ENV | NEEDS_A_PLUGIN
+#: Data contracts, not configuration. A contract declares what a dataset must
+#: look like; `heldtospec contract prove` grades it and `contract verify` runs
+#: it against data. Neither is `--validate-config`, which reads a config and
+#: finds no `data_sources` here. The claim these files carry is checked by
+#: `tests/contracts/test_the_shipped_contract_stays_defended.py`, which holds
+#: the contract against the soundness register committed beside it.
+CONTRACTS = {"contracts/orders.yaml"}
+
+EXCLUDED = PARTIALS | DATA_FILES | NEEDS_ENV | NEEDS_A_PLUGIN | CONTRACTS
 
 
 def _candidates() -> list[str]:
