@@ -58,6 +58,18 @@ def dtype_for(declared: str) -> pl.DataType:
     return _DTYPES.get(_normalize_type(declared), pl.String())
 
 
+class WitnessUnsatisfiable(Exception):
+    """No frame can satisfy every clause at once, so nothing can be graded.
+
+    Raised rather than papered over. The alternative -- emitting a frame that
+    violates one of the promises it was built from -- makes the baseline fail,
+    and a failing baseline is reported as the *check* rejecting conforming
+    data. The user is then told a working check is over-constrained because the
+    generator could not do its job, which is the accusation this whole package
+    exists to avoid making.
+    """
+
+
 @dataclass
 class ColumnPlan:
     """Everything the register says about one column, gathered in one place."""
@@ -143,16 +155,36 @@ def _string_series(plan: ColumnPlan, rows: int, rng: random.Random) -> list[Any]
     if plan.regex:
         generator = rstr.Rstr(rng)
         if plan.unique:
-            seen: list[str] = []
+            # A counted `for` rather than a `while` on two conditions. The loop
+            # used to be bounded by `attempts < rows * 50`, which is a bound
+            # only while that comparison is right -- and a generator that can
+            # spin forever on a pathological pattern is a hazard whatever the
+            # cause. Mutation made the point concretely: one mutant of that
+            # condition ran past a 300-second limit, which the runner rightly
+            # counts as killed *without evidence* and refuses to record. A
+            # counted loop cannot be turned into a non-terminating one.
+            #
+            # A dict is the ordered set: `candidate not in seen` over a list was
+            # a linear scan per draw.
+            seen: dict[str, None] = {}
             attempts = 0
-            while len(seen) < rows and attempts < rows * 50:
-                candidate = generator.xeger(plan.regex)
-                if candidate not in seen:
-                    seen.append(candidate)
-                attempts += 1
-            while len(seen) < rows:
-                seen.append(seen[-1] if seen else "")
-            return seen
+            for attempts in range(1, rows * 50 + 1):  # noqa: B007
+                if len(seen) >= rows:
+                    break
+                seen[generator.xeger(plan.regex)] = None
+            if len(seen) < rows:
+                # Padding the shortfall with a repeated value used to happen
+                # here, and it produced a witness whose `unique` clause was
+                # violated by the witness itself -- so the uniqueness check
+                # fired on the baseline and was reported over-constrained. The
+                # check was correct; the pattern simply has fewer inhabitants
+                # than the frame has rows.
+                raise WitnessUnsatisfiable(
+                    f"column {plan.name!r} is unique and matches "
+                    f"{plan.regex!r}, which yielded only {len(seen)} distinct "
+                    f"values in {attempts} draws for a {rows}-row witness"
+                )
+            return list(seen)[:rows]
         return [generator.xeger(plan.regex) for _ in range(rows)]
     if plan.unique:
         return [f"v{i:05d}" for i in range(rows)]

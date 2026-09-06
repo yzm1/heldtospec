@@ -17,6 +17,7 @@ the compiler forgets cannot hide behind the compiler's own account of itself.
 from __future__ import annotations
 
 import re
+from datetime import datetime, timedelta
 
 import polars as pl
 import pytest
@@ -710,3 +711,222 @@ class TestTheTypeSwapTableHoldsOnlyLosslessPairs:
         emitted = {str(dtype) for dtype in _DTYPES.values()}
 
         assert emitted - covered <= {"Binary"}, sorted(emitted - covered)
+
+
+class TestTheWitnessKeepsThePromisesItsGeneratorMakes:
+    """Mutation scored this generator at 46%: half its logic could be wrong.
+
+    That matters more here than in most modules. Every verdict is read against
+    the witness, so a generator that quietly stops honouring a clause does not
+    produce a wrong witness -- it produces a wrong *verdict*, about a check that
+    is fine. The tests below existed only as one broad "the witness satisfies
+    its clauses" assertion, which a whole class of arithmetic errors slipped
+    past because the fixture never exercised the branch.
+
+    Each of these pins a guarantee a surviving mutant could break.
+    """
+
+    @staticmethod
+    def witness_for(columns, **kwargs):
+        subject = contract(schema=SchemaDefinition(columns=columns), **kwargs)
+        return build_witness(enumerate_clauses(subject))
+
+    def test_a_floor_with_no_ceiling_still_produces_values_above_it(self):
+        """The ceiling is derived as `low + max(rows, 100)`. Subtracting
+        instead puts every value below the floor, so the witness violates the
+        very clause it was built to satisfy and the range check grades
+        over-constrained."""
+        witness = self.witness_for(
+            [
+                ColumnDefinition(
+                    name="amount",
+                    type="Float64",
+                    nullable=False,
+                    constraints=ColumnConstraint(min=50),
+                )
+            ]
+        )
+
+        assert witness["amount"].min() >= 50
+        assert witness["amount"].max() > 50, "a degenerate column pins nothing"
+
+    def test_a_ceiling_with_no_floor_produces_values_below_it(self):
+        witness = self.witness_for(
+            [
+                ColumnDefinition(
+                    name="amount",
+                    type="Float64",
+                    nullable=False,
+                    constraints=ColumnConstraint(max=10),
+                )
+            ]
+        )
+
+        assert witness["amount"].max() <= 10
+
+    def test_a_unique_integer_column_narrower_than_the_row_count_stays_unique(self):
+        """The reason the values are evenly spaced rather than sampled. On a
+        range narrower than the row count, sampling collides, and uniqueness is
+        the first thing the witness breaks."""
+        witness = self.witness_for(
+            [
+                ColumnDefinition(
+                    name="id",
+                    type="Int64",
+                    nullable=False,
+                    unique=True,
+                    constraints=ColumnConstraint(min=0, max=5),
+                )
+            ]
+        )
+
+        assert witness["id"].n_unique() == witness.height
+        assert witness["id"].min() >= 0
+
+    def test_a_unique_numeric_column_stays_inside_its_bounds(self):
+        """Spacing is `low + (span / (rows - 1)) * i`. Multiplying instead of
+        dividing, or subtracting the step, walks the values straight out of the
+        range the same contract declares -- so the witness would violate its
+        own bound clause and grade it over-constrained.
+
+        Float rather than integer: the integer path falls back to `low + i`
+        when rounding collides, and that fallback masks an arithmetic error in
+        the spacing it is meant to replace.
+        """
+        witness = self.witness_for(
+            [
+                ColumnDefinition(
+                    name="ratio",
+                    type="Float64",
+                    nullable=False,
+                    unique=True,
+                    constraints=ColumnConstraint(min=10, max=20),
+                )
+            ]
+        )
+
+        assert witness["ratio"].n_unique() == witness.height
+        assert witness["ratio"].min() >= 10
+        assert witness["ratio"].max() <= 20
+
+    def test_a_non_unique_allowed_set_still_fills_every_row(self):
+        """The row count is trimmed to the size of the set only when the column
+        is unique. Trimming unconditionally would hand back a short column, and
+        the frame would be built at the wrong height for every other clause."""
+        witness = self.witness_for(
+            [
+                ColumnDefinition(name="id", type="Int64", nullable=False),
+                ColumnDefinition(
+                    name="status",
+                    type="String",
+                    nullable=False,
+                    allowed_values=["a", "b"],
+                ),
+            ]
+        )
+
+        assert witness["status"].len() == witness.height
+        assert witness.height > 2
+
+    def test_a_unique_regex_column_produces_distinct_values(self):
+        """A pattern with few inhabitants makes the retry loop do real work.
+        Reusing a value here would make the uniqueness clause fail on the
+        witness."""
+        witness = self.witness_for(
+            [
+                ColumnDefinition(
+                    name="code",
+                    type="String",
+                    nullable=False,
+                    unique=True,
+                    constraints=ColumnConstraint(regex=r"^[A-Z]{4}$"),
+                )
+            ]
+        )
+
+        assert witness["code"].n_unique() == witness.height
+
+    def test_a_non_unique_column_actually_repeats(self):
+        """The uniqueness counterexample copies a neighbour's value. If every
+        generated column were incidentally distinct, a column with no
+        uniqueness promise would still look unique, and nothing here would
+        notice a generator that had stopped varying at all."""
+        witness = self.witness_for(
+            [ColumnDefinition(name="label", type="String", nullable=False)]
+        )
+
+        assert witness["label"].n_unique() < witness.height
+
+    def test_timestamps_run_backwards_from_now_and_not_into_the_future(self):
+        """Freshness is graded by aging the newest row past the limit, so the
+        newest row has to start inside it. Flipping the subtraction dates the
+        witness into the future, where a freshness check reads a negative age
+        and the counterexample lands somewhere meaningless."""
+        witness = self.witness_for(
+            [ColumnDefinition(name="seen_at", type="Datetime", nullable=False)]
+        )
+
+        newest = witness["seen_at"].max()
+        oldest = witness["seen_at"].min()
+        now = datetime.now()
+
+        assert newest <= now, "the witness is dated into the future"
+        assert oldest < newest, "every row shares one timestamp"
+        assert (now - newest) < timedelta(hours=1), "the newest row is not recent"
+
+    def test_a_row_floor_leaves_a_row_to_spare(self):
+        """The counterexample truncates by one. A witness generated at exactly
+        the floor has nothing to remove that would not also make the frame
+        empty."""
+        witness = self.witness_for(
+            [ColumnDefinition(name="id", type="Int64", nullable=False)],
+            sla=SLADefinition(completeness=CompletenessSLA(min_rows=40)),
+        )
+
+        assert witness.height > 40
+
+    def test_a_boolean_column_carries_both_values(self):
+        """A boolean column of one value satisfies nothing interesting, and an
+        `allowed_values` clause over it could not be counterexampled from a
+        witness that only ever shows one side."""
+        witness = self.witness_for(
+            [ColumnDefinition(name="flag", type="Boolean", nullable=False)]
+        )
+
+        assert set(witness["flag"].to_list()) == {True, False}
+
+    def test_a_foreign_key_column_draws_only_from_the_parent(self):
+        witness = build_witness(
+            enumerate_clauses(
+                contract(
+                    schema=SchemaDefinition(
+                        columns=[
+                            ColumnDefinition(
+                                name="parent_id", type="Int64", references="p.id"
+                            )
+                        ]
+                    )
+                )
+            ),
+            parents={"p": pl.DataFrame({"id": [7, 8]})},
+        )
+
+        assert set(witness["parent_id"].to_list()) <= {7, 8}
+        assert witness["parent_id"].n_unique() == 2, "the parent keys are not cycled"
+
+    def test_every_allowed_value_appears_in_the_witness(self):
+        """Cycled rather than sampled: a check that wrongly rejects one member
+        of the set has to fail on the witness, or it grades sound while
+        rejecting data the contract permits."""
+        witness = self.witness_for(
+            [
+                ColumnDefinition(
+                    name="status",
+                    type="String",
+                    nullable=False,
+                    allowed_values=["a", "b", "c"],
+                )
+            ]
+        )
+
+        assert set(witness["status"].to_list()) == {"a", "b", "c"}

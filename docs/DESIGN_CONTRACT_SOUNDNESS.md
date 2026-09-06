@@ -179,7 +179,7 @@ a diff on every regeneration cannot be used as a baseline.
 
 ## Revisions the build forced
 
-Nine things in the original design turned out to be wrong. They are recorded
+Ten things in the original design turned out to be wrong. They are recorded
 because a design that quietly absorbs its own corrections teaches nothing.
 
 **1. `misattributed` is unreachable from a contract.** The design called it the
@@ -249,6 +249,32 @@ Lossless was necessary and not sufficient; a candidate must also be a type the
 *declared string* rejects. The operator now walks candidates until one is
 genuinely refused, and gives up with the reasons rather than blaming a check.
 Found by proving a realistic contract, which is what a worked example is for.
+
+**10. The witness padded a shortfall and the user got blamed.** A column
+declared unique whose regex has fewer inhabitants than the frame has rows
+cannot be satisfied; the generator filled the gap by repeating a value,
+producing a witness that violated the `unique` clause it was built from. The
+uniqueness check then fired on the baseline and was reported
+`over_constrained` — a working check accused of rejecting conforming data
+because the generator could not produce any. It raises `WitnessUnsatisfiable`
+now, and the grader reports every clause `unassessed` with the reason.
+
+Found by mutation testing the generator, which scored **46.3%**: the padding
+branch was unreachable from any fixture, so nothing in the suite had ever run
+it. Eleven targeted tests and this fix took it to a measured **78.9%**.
+
+Getting a *measurement* took a second fix. The run kept reporting 80% while
+refusing to record it — one mutant of the retry loop's `while` condition ran
+past the 300-second limit, which the runner counts as killed without evidence
+and declines to write down. No time limit answers that: a generator that can
+spin forever on a pathological pattern is a hazard whatever the cause. The loop
+is now a counted `for`, which cannot be mutated into a non-terminating one, and
+the score is real rather than an upper bound.
+
+The eight remaining survivors are arithmetic no assertion can distinguish — a
+`<` that differs only when two equal values are compared and both branches
+assign the same result, a retry budget never exhausted, a re-cycle whose output
+is identical to its input.
 
 ## Adapters
 

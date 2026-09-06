@@ -757,3 +757,83 @@ class TestTheWitnessIsReproducible:
         witness = build_witness(enumerate_clauses(subject))
 
         assert witness.height > 200
+
+
+class TestAWitnessThatCannotBeBuiltIsSaidSoNotFaked:
+    """The generator padded a shortfall, and the user got blamed for it.
+
+    A column declared unique whose pattern has fewer inhabitants than the
+    witness has rows cannot be satisfied. The generator used to fill the gap by
+    repeating a value -- producing a frame that violated the very `unique`
+    clause it was built from. The uniqueness check then fired on the baseline,
+    and the grader reported it `over_constrained`: a working check accused of
+    rejecting conforming data, because the generator could not produce any.
+
+    Found by mutation testing the generator, which scored 46% and left the
+    padding branch unexercised. Nothing in the suite reached it.
+    """
+
+    UNSATISFIABLE = [
+        ColumnDefinition(
+            name="code",
+            type="String",
+            nullable=False,
+            unique=True,
+            constraints=ColumnConstraint(regex=r"^[AB]$"),
+        )
+    ]
+
+    def test_the_generator_refuses_rather_than_repeating_a_value(self):
+        from heldtospec.contracts.clauses import enumerate_clauses
+        from heldtospec.contracts.prove import build_witness
+        from heldtospec.contracts.prove.witness import WitnessUnsatisfiable
+
+        clauses = enumerate_clauses(contract(self.UNSATISFIABLE))
+
+        with pytest.raises(WitnessUnsatisfiable, match="distinct values"):
+            build_witness(clauses)
+
+    def test_the_refusal_names_the_column_and_the_pattern(self):
+        """A refusal without a reason is indistinguishable from a clause
+        nobody looked at, and this one is fixable -- the author needs to know
+        which column and which pattern."""
+        from heldtospec.contracts.clauses import enumerate_clauses
+        from heldtospec.contracts.prove import build_witness
+        from heldtospec.contracts.prove.witness import WitnessUnsatisfiable
+
+        with pytest.raises(WitnessUnsatisfiable) as raised:
+            build_witness(enumerate_clauses(contract(self.UNSATISFIABLE)))
+
+        message = str(raised.value)
+        assert "code" in message and "[AB]" in message
+
+    def test_the_grader_reports_unassessed_rather_than_blaming_a_check(self, tmp_path):
+        """The verdict that matters. Not `over_constrained` -- that would name
+        the check as the defect. Not `sound` either. Unassessed, with the
+        reason, because nothing was observed."""
+        result = prove_contract(contract(self.UNSATISFIABLE), tmp_path)
+
+        verdicts = {v.verdict for v in result.verdicts}
+        assert verdicts == {Verdict.UNASSESSED}
+        assert Verdict.OVER_CONSTRAINED not in verdicts
+        assert all("no witness could be built" in v.detail for v in result.verdicts)
+
+    def test_a_pattern_with_room_to_spare_still_builds(self):
+        """The other side: refusing has to be rare and specific, or every
+        regex column becomes ungradeable."""
+        from heldtospec.contracts.clauses import enumerate_clauses
+        from heldtospec.contracts.prove import build_witness
+
+        roomy = [
+            ColumnDefinition(
+                name="code",
+                type="String",
+                nullable=False,
+                unique=True,
+                constraints=ColumnConstraint(regex=r"^[A-Z]{4}$"),
+            )
+        ]
+
+        witness = build_witness(enumerate_clauses(contract(roomy)))
+
+        assert witness["code"].n_unique() == witness.height

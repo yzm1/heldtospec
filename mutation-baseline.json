@@ -128,7 +128,8 @@
     "hashes": {
       "src/heldtospec/contracts/prove/odcs.py": "5706d15b205a90a1117a99b28f624533cfc212cd58071940071970112df598cb",
       "tests/contracts/test_carrying_a_verdict_in_odcs.py": "a49cde838726812bf5104358656b344180c2bb4c588bfb52cfe08555189046af",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "50589e622f137964662095756e2c7c362f9fa068e9201ada21e52ba73a98cbb1"
+      "tests/contracts/test_what_a_check_is_worth.py": "cafac3a74f254c782d942487d936479e66d133089b3c171fd13e10ad9e1a31c0",
+      "tests/contracts/test_which_promises_reach_the_runner.py": "87ee62caeb1a666f63b7c808f0f108e97a634aa5d32fd1af910e11f22800b11e"
     },
     "killed": 27,
     "measured_at": "2026-09-06",
@@ -136,6 +137,7 @@
     "mutants": 33,
     "reach": [
       "tests/contracts/test_carrying_a_verdict_in_odcs.py",
+      "tests/contracts/test_what_a_check_is_worth.py",
       "tests/contracts/test_which_promises_reach_the_runner.py"
     ],
     "survivors": [
@@ -174,70 +176,59 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
-      "src/heldtospec/contracts/prove/witness.py": "4d7bdb9d0da497404c05e67edcdf7862f76995ee7a250259bfe42bb045930ce6",
+      "src/heldtospec/contracts/prove/witness.py": "43268380cbf4f4dcac36459ba8e0a0c077f9a72b644d1242164b8dca5316ee09",
+      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "a49cde838726812bf5104358656b344180c2bb4c588bfb52cfe08555189046af",
+      "tests/contracts/test_what_a_check_is_worth.py": "cafac3a74f254c782d942487d936479e66d133089b3c171fd13e10ad9e1a31c0",
       "tests/contracts/test_which_promises_reach_the_runner.py": "87ee62caeb1a666f63b7c808f0f108e97a634aa5d32fd1af910e11f22800b11e"
     },
     "killed": 30,
     "measured_at": "2026-09-06",
     "module": "src/heldtospec/contracts/prove/witness.py",
-    "mutants": 41,
+    "mutants": 38,
     "reach": [
+      "tests/contracts/test_carrying_a_verdict_in_odcs.py",
+      "tests/contracts/test_what_a_check_is_worth.py",
       "tests/contracts/test_which_promises_reach_the_runner.py"
     ],
     "survivors": [
       {
         "from": "<",
-        "line": 112,
+        "line": 124,
         "to": "<="
       },
       {
         "from": "-",
-        "line": 121,
+        "line": 133,
         "to": "+"
       },
       {
         "from": ">",
-        "line": 137,
+        "line": 149,
         "to": ">="
       },
       {
         "from": "and",
-        "line": 137,
+        "line": 149,
         "to": "or"
       },
       {
-        "from": "<",
-        "line": 148,
-        "to": "<="
+        "from": "+",
+        "line": 171,
+        "to": "-"
       },
       {
-        "from": "<",
-        "line": 148,
-        "to": "<="
-      },
-      {
-        "from": "and",
-        "line": 148,
-        "to": "or"
-      },
-      {
-        "from": "<",
-        "line": 153,
-        "to": "<="
-      },
-      {
-        "from": "-",
-        "line": 154,
-        "to": "+"
+        "from": ">=",
+        "line": 172,
+        "to": ">"
       },
       {
         "from": "*",
-        "line": 200,
+        "line": 232,
         "to": "/"
       },
       {
         "from": "<",
-        "line": 204,
+        "line": 236,
         "to": "<="
       }
     ]

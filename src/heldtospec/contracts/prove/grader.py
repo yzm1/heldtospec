@@ -36,6 +36,7 @@ from heldtospec.contracts.models import ContractDefinition
 from heldtospec.contracts.prove.operators import Ungradeable, mutate
 from heldtospec.contracts.prove.witness import (
     ColumnPlan,
+    WitnessUnsatisfiable,
     build_witness,
     plan_columns,
 )
@@ -459,7 +460,16 @@ def prove_contract(
             )
         return ProofResult(contract.name, contract.version, verdicts)
 
-    witness = build_witness(clauses, seed=seed, parents=parents)
+    try:
+        witness = build_witness(clauses, seed=seed, parents=parents)
+    except WitnessUnsatisfiable as reason:
+        # No frame satisfies every clause at once, so no verdict below would
+        # describe a clause rather than the generator. Say that, once, instead
+        # of grading against something that violates the contract.
+        for clause in clauses:
+            emit(clause, Verdict.UNASSESSED, f"no witness could be built: {reason}")
+        return ProofResult(contract.name, contract.version, verdicts)
+
     if witness.is_empty():
         for clause in clauses:
             emit(clause, Verdict.UNASSESSED, "no witness could be generated")
