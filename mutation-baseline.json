@@ -96,6 +96,34 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
+      "src/heldtospec/contracts/clauses.py": "095721241202dedcdaabb1967336d8dc19c83858e09496fde229721059b38dd4",
+      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "a49cde838726812bf5104358656b344180c2bb4c588bfb52cfe08555189046af",
+      "tests/contracts/test_which_promises_reach_the_runner.py": "50589e622f137964662095756e2c7c362f9fa068e9201ada21e52ba73a98cbb1"
+    },
+    "killed": 24,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/contracts/clauses.py",
+    "mutants": 26,
+    "reach": [
+      "tests/contracts/test_carrying_a_verdict_in_odcs.py",
+      "tests/contracts/test_which_promises_reach_the_runner.py"
+    ],
+    "survivors": [
+      {
+        "from": "or",
+        "line": 117,
+        "to": "and"
+      },
+      {
+        "from": "or",
+        "line": 146,
+        "to": "and"
+      }
+    ]
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
       "src/heldtospec/document.py": "24775e86b160dfe117b48ed5c307a8a16f1818b7829cdc612f56a796cf0c84ef",
       "tests/unit/test_a_config_shorthand_becomes_a_real_check.py": "cfe0943b4a82918ea5ff2233c7c3c945e43d3e99ca033bca76fe9130d635db0f",
       "tests/unit/test_document_nan_bounds.py": "c43f06c1d483b7f51424cfa2404c1f3bb82e824f120e57a82b8cc8cb1a3d9ec7",
@@ -160,6 +188,21 @@
       "tests/integration/test_sampled_runs_do_not_poison_baselines.py",
       "tests/property/test_the_history_store_matches_a_model.py",
       "tests/unit/test_history_store.py"
+    ],
+    "survivors": []
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/metrics/text_columns.py": "6e23e26d191445e7ab04ba3e3de660bbb9a40f02929f71f265fee1eb1f620f74",
+      "tests/unit/test_a_categorical_column_is_still_text.py": "1c39fc8e2b59667974906d81c43e740e7fb705674a1465b7740494932fe981d5"
+    },
+    "killed": 6,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/metrics/text_columns.py",
+    "mutants": 6,
+    "reach": [
+      "tests/unit/test_a_categorical_column_is_still_text.py"
     ],
     "survivors": []
   },
