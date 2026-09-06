@@ -1364,6 +1364,32 @@ places, the test that matters compares the two places, not either place
 against a hand-written expectation.** Reaching one copy of a contract does
 not reach its siblings.
 
+The rule has a cheaper form worth applying wherever it fits. `ExitCode` is
+the gate contract -- what CI branches on -- and it is written down four
+times: the enum, `api._status_for_exit_code`, `api._exit_precedence`, and the
+table in `docs/CLI.md`. Only the enum is authoritative. Both maps end in
+`.get(code, default)`, so a member added to the enum and nowhere else does
+not raise; it is reported as `unexpected_error` at rank 3, a
+plausible-looking answer and a wrong one. The documentation does not fail at
+all -- it just stops describing the tool, which is the quietest failure of
+the four and the one users meet first. All four agree today, so the test
+guards drift rather than fixing a defect, and it asserts *coverage* only:
+what any particular code means is deliberately not asserted, because that
+would be a fifth rendering to keep in step.
+
+Two details of how that test is built matter more than the test:
+
+- The maps are read out of the source with `ast` rather than called. Calling
+  cannot distinguish a key that is present from a key that fell through to
+  the default, and that distinction is the entire failure being tested for.
+- Each of the four checks was verified to fail before it was trusted to
+  pass: dropping `CANCELLED` from the status map, `TIMEOUT_ERROR` from the
+  rank map, and code 8 from the documentation table were each detected. A
+  completeness sweep that has never reported a gap has not been shown to be
+  able to -- the same lesson the dispatch sweep in
+  `test_no_dispatch_silently_absorbs_unknown_values.py` records after three
+  attempts.
+
 A note on the fixture table, because it corrected me rather than the code:
 `price(usd)` is *also* a valid regular expression -- a group around `usd` --
 so it matches `priceusd` as well as its own literal text. I had written
