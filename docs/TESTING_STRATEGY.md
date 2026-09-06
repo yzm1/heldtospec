@@ -337,10 +337,10 @@ of what that looks like.
 | `scopes/strategies/base.py` | 24/27 (88.9%) | **27/27 (100%)** | none |
 | `scopes/helpers.py` | 25/25 (100%) | **25/25 (100%)** | none, already held |
 | `planning_bindings.py` | 18/23 (78.3%) | **23/23 (100%)** | none |
-| `testing/assertions.py` | reach 0 | **19/20 (95.0%)** | 1, a short-circuit, argued equivalent |
-| `testing/generators.py` | reach 0 | **34/37 (91.9%)** | 3, all argued equivalent in the test file |
-| `testing/fixtures.py` | reach 0 | **37/38 (97.4%)** | 1, argued equivalent in the test file |
-| `evaluation_results.py` | reach 0 | **10/10 (100%)** | none |
+| `testing/assertions.py` | not measured | **19/20 (95.0%)** | 1, a short-circuit, argued equivalent |
+| `testing/generators.py` | not measured | **34/37 (91.9%)** | 3, all argued equivalent in the test file |
+| `testing/fixtures.py` | not measured | **37/38 (97.4%)** | 1, argued equivalent in the test file |
+| `evaluation_results.py` | not measured | **10/10 (100%)** | none |
 | `scopes/strategies/grouped.py` | 6/6 (100%) | **6/6 (100%)** | none, already held |
 | `scopes/strategies/sampled.py` | 9/12 (75.0%) | **12/12 (100%)** | none |
 | `scopes/strategies/correlation.py` | 8/9 (88.9%) | **9/9 (100%)** | none |
@@ -1289,28 +1289,37 @@ from the decision, and a reach of 0 is precisely the argument for naming
 something directly rather than hoping to arrive at it.
 
 
-## The package we ship for other people's tests had no tests
+## Forty-six tests passed while five defects sat underneath
+
+**Correction.** This section previously said `heldtospec.testing` "had no
+tests" and "carried a reach of 0". That was wrong, and the error was mine: the
+sweep I used matched dotted module paths (`heldtospec.testing.generators`),
+and every test of this package imports it through the package instead
+(`from heldtospec.testing import ...`), because `__init__.py` re-exports the
+four submodules with `import *`. A reach metric that cannot see a package
+re-export undercounts, and I reported the undercount as a finding.
+
+The truth is more useful than the claim was. `tests/unit/test_testing_module.py`
+(30 tests) and `tests/unit/test_testing_helpers_are_usable.py` (16) already
+covered this package. All forty-six passed, and five real defects sat under
+them.
 
 `heldtospec.testing` exports twenty-five names -- data generators, temp-file
 writers, a config builder and five assertion helpers -- for plugin authors to
-test their plugins with. Nothing in this repository imported it, no page in
-`docs/` mentioned it, and it carried a reach of 0.
+test their plugins with. It is a bad place for a silent defect, and not
+because our suite would go red. It is because *other people's* suites go
+green. A helper named `assert_validation_failed` that accepts a passing
+result is load-bearing in every downstream project that trusted it, and
+nothing in those projects can detect that.
 
-It is the worst place in the tree to leave untested, and not because our
-suite would go red. It is because *other people's* suites go green. A helper
-named `assert_validation_failed` that accepts a passing result is silently
-load-bearing in every downstream project that trusted it, and nothing in
-those projects can detect that.
-
-Five real defects, four of them the same shape -- the function returns data
-other than what it was asked for, without a word:
+The five, four of them the same shape -- the function returns data other than
+what it was asked for, without a word:
 
 - `generate_dataframe_with_nulls` passed one `seed` to every column, so
   `Random(seed).sample(range(rows), k)` drew *the same indices* whenever the
   fractions matched. Two columns at 0.5 over ten rows nulled the same five
   rows, so five rows carried a null instead of the seven or eight
-  independent draws give, and anyone testing "rows with any null" measured
-  something else entirely.
+  independent draws give.
 - A null fraction naming a column the frame lacks returned the frame
   unchanged and said nothing.
 - `generate_null_column` inferred its dtype from the values, so a
@@ -1324,24 +1333,38 @@ other than what it was asked for, without a word:
   switched the check off got a failure they could not switch off, whose
   message contradicted the argument they had just passed.
 
-Two rules came out of writing the tests.
+**Why forty-six tests missed all five.** The existing test of the null
+injector calls it as `null_columns={"a": 0.4}` -- one column. The defect is
+that two columns at the same fraction get identical masks, and a
+single-column fixture cannot express it. That is the exact failure this
+document has now recorded four times in my own work: *a fixture value that
+collapses the distinction under test*. It is the most common way a real test
+holds nothing, and it is invisible from inside the test, which reads as a
+perfectly reasonable exercise of the function.
+
+The same shape explains the others. A test that asserts
+`generate_numeric_column(dtype="int").dtype == pl.Int64` never asks what
+happens at `nulls=1.0`; a test that compares two identical frames never
+passes `check_column_order=False`.
+
+Two rules came out of writing the replacements.
 
 **An assertion helper has to be tested in both directions.** A test that
 calls `assert_validation_passed(good_result)` and checks it does not raise is
-satisfied by a function body of `pass`. Every assertion here is checked for
+satisfied by a function body of `pass`. Every assertion is now checked for
 what it accepts *and* what it refuses. Ruff caught one of mine that had lost
 its `assert` and was evaluating a comparison into the void -- in the file
 whose whole subject is one-sided assertions.
 
-**Validation guards need the edge, not just the error.** The first pass wrote
-every error case and skipped every boundary, so all six `rows < 0` checks
-survived widening to `rows <= 0`: nothing said a generator must be able to
-build an empty frame. Same for `min_val == max_val`, `length: 0`, and a
-category weight of exactly 0.0 -- which is the only way to ask for a value
-that exists in the schema and never in the data. The sharpest of them:
-`[1.5, -0.5]` sums to exactly 1.0, so the sum check cannot catch it, and
-`random.choices` accepts negative weights without complaint and returns a
-distribution nobody asked for.
+**Validation guards need the edge, not just the error.** My own first pass
+wrote every error case and skipped every boundary, so all six `rows < 0`
+checks survived widening to `rows <= 0`: nothing said a generator must be
+able to build an empty frame. Same for `min_val == max_val`, `length: 0`, and
+a category weight of exactly 0.0 -- the only way to ask for a value that
+exists in the schema and never in the data. The sharpest: `[1.5, -0.5]` sums
+to exactly 1.0, so the sum check cannot catch it, and `random.choices`
+accepts negative weights without complaint and returns a distribution nobody
+asked for.
 
 Two rough edges are recorded rather than changed, both in `create_temp_config`
 and both API shape rather than wrong behaviour: `{"path": "a.csv"}` is a
@@ -1350,16 +1373,21 @@ is refused with a raw five-error Pydantic dump; and a task naming its dataset
 twice is correctly refused, but by an extra-field error that does not mention
 the conflict.
 
-
 ## Where a fact is rendered twice, the renderings must check each other
 
-`evaluation_results.py` had no test naming it, and it holds one half of a
-contract whose other half `planning_bindings.py` holds. Both answer "which
-metrics does this column get". Planning answers it before any data is read,
-to bind metrics to columns; evaluation answers it while the data is being
-read, to decide what to compute. The strategy table already named their
-agreement as the property that matters -- *preflight/run agreement* -- and
-nothing checked it.
+`evaluation_results.py` holds one half of a contract whose other half
+`planning_bindings.py` holds. Both answer "which metrics does this column
+get". Planning answers it before any data is read, to bind metrics to
+columns; evaluation answers it while the data is being read, to decide what
+to compute. The strategy table already named their agreement as the property
+that matters -- *preflight/run agreement* -- and nothing checked it.
+
+Eight test files exercise `evaluation_results`' helpers, and none of them
+compared it with its sibling. (An earlier version of this section said it had
+no test naming it. That was my error, from the same broken sweep corrected
+above -- and it made the finding sound like a coverage gap when it is
+something more interesting: eight files can exercise a function thoroughly
+and still miss that another function answers the same question differently.)
 
 They disagreed. Planning tried literal equality and then the regex.
 Evaluation chose between the two by searching the pattern for a
@@ -1423,6 +1451,47 @@ so it matches `priceusd` as well as its own literal text. I had written
 `False` for that row. Literal-first is a union of the two readings, not a
 choice between them, and the honest way to record that was to fix the
 expectation rather than the rule.
+
+
+## A reach metric that cannot see a package re-export undercounts
+
+Twice in one session I reported a module as having no tests when it had
+dozens, and both times the cause was the same sweep. It matched dotted module
+paths -- a test "reaches" `heldtospec.testing.generators` if it mentions that
+string -- and every test of that package imports it as
+`from heldtospec.testing import ...`, because `__init__.py` re-exports the
+submodules with `import *`. Forty-six tests were invisible to it. The second
+case was worse in a quieter way: eight files exercise `evaluation_results`'
+helpers by importing the *functions*, never the module name, so a
+module-path sweep saw none of them.
+
+The measurement was wrong in the direction that flatters the finding, which
+is the direction to distrust. "This module has no tests" is a more striking
+sentence than "this module has tests that do not hold it", so it wanted less
+checking than it deserved, and I gave it less.
+
+Two corrections follow from it, and only the second is about tooling.
+
+**Sweep for symbols, not module paths.** A module's test reach is the set of
+tests that exercise any name it defines, by whatever route -- package
+re-export, a function imported directly, an integration test that never names
+anything. Anything narrower measures import style.
+
+**A reach of zero should raise suspicion of the sweep first.** This document
+already records the same lesson about mutation scores: *a surprising score is
+a claim about the reach list before it is a claim about the tests*. A
+surprising **reach** deserves the identical treatment, and I applied the rule
+one level too shallow -- I checked the reach list when the score looked odd,
+and not when the reach itself did.
+
+What survives the correction is the part that mattered. The defects were
+real, and the reason the existing tests missed them is sharper than absence:
+the test of the null injector called it with `null_columns={"a": 0.4}`, one
+column, and the defect is that two columns at the same fraction receive
+identical masks. A single-column fixture cannot express the distinction. That
+is not a gap in coverage; it is a fixture that collapses the property under
+test, which is the failure this document has now recorded five times,
+four of them in my own work.
 
 
 ## Deliberately absent
