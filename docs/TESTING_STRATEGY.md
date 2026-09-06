@@ -141,7 +141,7 @@ invisible: the run completes, the table renders, the exit code is confident.
 | Surface | Lines | Reach | What it decides | How it goes wrong silently | How to hold it |
 |---|---|---|---|---|---|
 | `planning.py` | 774 | **4** | Name resolution, source binding, `plan_id` | A task planned against the wrong dataset; **two different configs sharing a `plan_id`** | Determinism is tested; **injectivity is not**. A collision makes two different plans indistinguishable to any cache or audit trail |
-| `planning_bindings.py` | 165 | **0** | Whether a metric can bind to a scope and columns | A binding accepted that fails at run time | Reached only through `planning`; preflight/run agreement is the property |
+| `planning_bindings.py` | 165 | 11 | Whether a metric can bind to a scope and columns | A binding accepted that fails at run time | Was reach **0**; now named directly, 23/23 |
 | `dag.py` | 327 | 8 | Dataset construction and joins | Join semantics: `left` behaving as `inner`, row multiplication on a non-unique key | Join types were already held with an exhaustiveness guard. The relation is now too: `test_a_join_does_not_change_what_the_left_table_says.py`. **A repeated right key multiplies rows with no signal at all** -- open decision below |
 
 ### Data in
@@ -336,6 +336,7 @@ of what that looks like.
 | `validator.py` | 45/53 (84.9%) | **52/53 (98.1%)** | 1, measured equivalent over all 86 metrics |
 | `scopes/strategies/base.py` | 24/27 (88.9%) | **27/27 (100%)** | none |
 | `scopes/helpers.py` | 25/25 (100%) | **25/25 (100%)** | none, already held |
+| `planning_bindings.py` | 18/23 (78.3%) | **23/23 (100%)** | none |
 | `scopes/strategies/grouped.py` | 6/6 (100%) | **6/6 (100%)** | none, already held |
 | `scopes/strategies/sampled.py` | 9/12 (75.0%) | **12/12 (100%)** | none |
 | `scopes/strategies/correlation.py` | 8/9 (88.9%) | **9/9 (100%)** | none |
@@ -1216,6 +1217,45 @@ the mutated answer differ in shape, not merely in value.** Two grouping
 columns rather than one, so a collapsed branch returns the wrong type. A row
 count that is neither zero nor equal to the sample size, so neither the
 boundary nor the empty case can stand in for the general one.
+
+
+## A reach of zero is not the same as a score of zero
+
+`planning_bindings.py` was the only surface in the risk table carrying a
+reach of **0**: no test file named it. It holds the six preflight checks that
+decide, before any data is read, whether a metric may bind to the scope and
+columns it was given -- so a wrong answer there is a run that either refuses
+a valid config or accepts one that dies later on real data.
+
+Measured through whatever `planning` tests happened to walk over it, it
+scored 18 of 23. That is the finding. A module nothing tests directly is not
+therefore untested; it is tested *incidentally*, and incidental reach covers
+main paths well because main paths are what the callers exercise. What it
+does not cover is the conditions -- and all five survivors were disjunctions.
+
+Two decide whether a metric receives the arguments it declared:
+`task.references and ("references" in signature.parameters or
+accepts_kwargs)`. Relax the left half and a metric requiring `references`
+binds against a task that supplies none, so the config error preflight exists
+to catch reappears at run time as a `TypeError` on real data. Relax the right
+half and a correctly configured cross-table task is refused for a call that
+would have worked.
+
+Three decide which columns a rule reaches, through `column == pattern or
+fullmatch(column)` in two places. The regex half is the ordinary case; the
+literal half is the escape hatch for a column whose *name* contains regex
+metacharacters -- a column named `a+b` does not match the pattern `a+b`. The
+two places differ in how they fail, which is why both needed covering:
+`_validate_column_bindings` raises "matches no resolved column", loud and
+diagnosable, while `_columns_for_metric` silently falls back to
+`default_metrics` and computes the configured metric on the wrong set of
+columns.
+
+The tests are unit tests on private helpers, which the taxonomy would
+normally argue against. It is right here for a specific reason: the module is
+*entirely* private helpers, its callers sit three levels of `planning` away
+from the decision, and a reach of 0 is precisely the argument for naming
+something directly rather than hoping to arrive at it.
 
 
 ## Deliberately absent

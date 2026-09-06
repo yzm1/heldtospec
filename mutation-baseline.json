@@ -338,6 +338,39 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
+      "src/heldtospec/planning_bindings.py": "417509a0bf3c846abac58322b94dfbf9afb365b3e1f247c371538720db1edf25",
+      "tests/integration/test_validate_config_checks_metric_arguments.py": "9045fb12f935fca33c0b5bff47d7c00cae9b44e4a538daace67d2a19c53eb6cb",
+      "tests/unit/test_a_plan_records_only_the_implementations_it_uses.py": "5f7b9b58ea6870e6f14e5601a787afb9c7ef790666b43f58a41515cfaaafab2e",
+      "tests/unit/test_config_metric_parameters.py": "39bd046bcdbb059f2124aec8e536df9ab71b6f2422c3ff962f2c6d7b707f61a9",
+      "tests/unit/test_execution_plan_is_canonical.py": "3f6fec15dfc74166eb1f454fe778536f18ccda2c026ebb33010578d5ce61fa32",
+      "tests/unit/test_metric_input_modes.py": "ef0c4be0f22e79a2804b8ad7857479f119a2a003e23c2300229726861a84dd5a",
+      "tests/unit/test_plan_agrees_with_the_run.py": "98dbf9ce8878ffce3a2cc3146e183e2b63311c3fd50ff1121ae8f071bf1e5397",
+      "tests/unit/test_planning.py": "f10db77dae0e14c2bc923d2822dd98d7eb313089f73a752095d2169e0da29611",
+      "tests/unit/test_the_plan_records_what_it_planned.py": "07db0e2a31634363798a70834f29e5d077b71e1a52ae62628aad3705892c3d9a",
+      "tests/unit/test_validate_config_catches_a_bad_scope.py": "a6aab8459edc8b0a4f8b5ef79bfecb306e3ae3445abae68b53324bdd40db1503",
+      "tests/unit/test_whether_a_metric_can_bind_to_its_scope_and_columns.py": "8a24de0358f2251695f07465651106bf34f30b87cedf390b3e9623cb31bb4f61"
+    },
+    "killed": 23,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/planning_bindings.py",
+    "mutants": 23,
+    "reach": [
+      "tests/integration/test_validate_config_checks_metric_arguments.py",
+      "tests/unit/test_a_plan_records_only_the_implementations_it_uses.py",
+      "tests/unit/test_config_metric_parameters.py",
+      "tests/unit/test_execution_plan_is_canonical.py",
+      "tests/unit/test_metric_input_modes.py",
+      "tests/unit/test_plan_agrees_with_the_run.py",
+      "tests/unit/test_planning.py",
+      "tests/unit/test_the_plan_records_what_it_planned.py",
+      "tests/unit/test_validate_config_catches_a_bad_scope.py",
+      "tests/unit/test_whether_a_metric_can_bind_to_its_scope_and_columns.py"
+    ],
+    "survivors": []
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
       "src/heldtospec/resources.py": "79b8bfc9c9548a290c1825b086d28ef985ca99e565bad451e89ae2e41aae8aa8",
       "tests/integration/test_cleanup_integration.py": "48d3f2af9ec258e12f81fbcf3a5c7b7c60be2b90452077047c2f94a5a13239ee",
       "tests/unit/test_a_memory_reading_is_bytes_by_either_route.py": "94a0e719fe86dc0562e0d278cbcc3ee1a9f0fbe4bcc1f0b89476c2153f24376e",
