@@ -343,6 +343,7 @@ of what that looks like.
 | `evaluation_results.py` | not measured | **10/10 (100%)** | none |
 | `metrics/text_columns.py` | new module | **6/6 (100%)** | none |
 | `profile/insights.py` | 20/25 (80.0%) | **25/25 (100%)** | none |
+| `ingest/remote_guard.py` | 13/29 (44.8%) | **29/29 (100%)** | none |
 | `scopes/strategies/grouped.py` | 6/6 (100%) | **6/6 (100%)** | none, already held |
 | `scopes/strategies/sampled.py` | 9/12 (75.0%) | **12/12 (100%)** | none |
 | `scopes/strategies/correlation.py` | 8/9 (88.9%) | **9/9 (100%)** | none |

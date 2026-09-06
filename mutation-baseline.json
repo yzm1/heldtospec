@@ -98,7 +98,8 @@
     "hashes": {
       "src/heldtospec/contracts/clauses.py": "095721241202dedcdaabb1967336d8dc19c83858e09496fde229721059b38dd4",
       "tests/contracts/test_carrying_a_verdict_in_odcs.py": "a49cde838726812bf5104358656b344180c2bb4c588bfb52cfe08555189046af",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "50589e622f137964662095756e2c7c362f9fa068e9201ada21e52ba73a98cbb1"
+      "tests/contracts/test_what_a_check_is_worth.py": "cafac3a74f254c782d942487d936479e66d133089b3c171fd13e10ad9e1a31c0",
+      "tests/contracts/test_which_promises_reach_the_runner.py": "87ee62caeb1a666f63b7c808f0f108e97a634aa5d32fd1af910e11f22800b11e"
     },
     "killed": 24,
     "measured_at": "2026-09-06",
@@ -106,6 +107,7 @@
     "mutants": 26,
     "reach": [
       "tests/contracts/test_carrying_a_verdict_in_odcs.py",
+      "tests/contracts/test_what_a_check_is_worth.py",
       "tests/contracts/test_which_promises_reach_the_runner.py"
     ],
     "survivors": [
@@ -173,9 +175,9 @@
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/contracts/prove/witness.py": "4d7bdb9d0da497404c05e67edcdf7862f76995ee7a250259bfe42bb045930ce6",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "a147a79481bc5d0377d3a29f26b2bcdc7cc0364ca3661ed88af92705a4568d31"
+      "tests/contracts/test_which_promises_reach_the_runner.py": "87ee62caeb1a666f63b7c808f0f108e97a634aa5d32fd1af910e11f22800b11e"
     },
-    "killed": 27,
+    "killed": 30,
     "measured_at": "2026-09-06",
     "module": "src/heldtospec/contracts/prove/witness.py",
     "mutants": 41,
@@ -190,23 +192,8 @@
       },
       {
         "from": "-",
-        "line": 120,
-        "to": "+"
-      },
-      {
-        "from": "-",
         "line": 121,
         "to": "+"
-      },
-      {
-        "from": "/",
-        "line": 121,
-        "to": "*"
-      },
-      {
-        "from": "+",
-        "line": 122,
-        "to": "-"
       },
       {
         "from": ">",
@@ -322,6 +309,23 @@
       "tests/integration/test_sampled_runs_do_not_poison_baselines.py",
       "tests/property/test_the_history_store_matches_a_model.py",
       "tests/unit/test_history_store.py"
+    ],
+    "survivors": []
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/ingest/remote_guard.py": "bce4696f9e56ed5289e4cb0d5eb1a18b4f66af2e368eba40c8b9225d827fe5cf",
+      "tests/unit/test_an_error_carries_the_context_that_makes_it_actionable.py": "62e5bd6fb0be476e24ea75335afa6a0655923068bc82610e7ed072b2254a6c59",
+      "tests/unit/test_what_the_remote_preflight_refuses.py": "b315f0e15f94ccd94224c49df9c06662bfe07179d1998694a304ad333c944923"
+    },
+    "killed": 29,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/ingest/remote_guard.py",
+    "mutants": 29,
+    "reach": [
+      "tests/unit/test_an_error_carries_the_context_that_makes_it_actionable.py",
+      "tests/unit/test_what_the_remote_preflight_refuses.py"
     ],
     "survivors": []
   },
