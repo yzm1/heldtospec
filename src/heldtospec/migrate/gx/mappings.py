@@ -20,6 +20,7 @@ the percentage-shaped sibling, and is what an ``expect_column_values_to_be_in_se
 with a ``mostly`` actually means.
 """
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Callable, TypeVar
 
@@ -96,8 +97,52 @@ class ExpectationMapper:
 
 
 def _mostly(kwargs: dict[str, Any]) -> float:
-    """GX's `mostly` as a percentage. Absent means all values must pass."""
-    return float(kwargs.get("mostly", 1.0)) * PERCENT
+    """GX's `mostly` as a percentage. Absent means all values must pass.
+
+    Every unusable value resolves to 1.0 -- "all values must pass" -- because
+    that is both what an absent `mostly` means and the strictest reading
+    available. A migration that guesses leniently would hand back a suite
+    that passes on data the original refused, which is the one outcome worse
+    than failing to migrate.
+
+    `None` is not an absent key. An exported suite can carry `"mostly": null`
+    where a tool serialised a default, and `kwargs.get("mostly", 1.0)`
+    returns that `None` rather than the fallback, so the whole migration died
+    with `TypeError: float() argument must be a string or a real number, not
+    'NoneType'` -- no expectation named, no file named.
+
+    Out-of-range values resolve to 1.0 too, rather than being clamped to the
+    nearer bound. GX documents `mostly` as a fraction in [0, 1]. Passing
+    `mostly: 50` through -- written by someone who meant fifty percent --
+    yields a 5000% threshold a percentage metric can never reach, so every
+    migrated check of that column fails forever for a reason the config does
+    not show. But clamping is not the answer either: it sends `mostly: -0.5`
+    to 0.0, the most permissive threshold there is, which is the lenient
+    guess this function exists to avoid. Both ends go to 1.0.
+    """
+    raw = kwargs.get("mostly", 1.0)
+    if raw is None:
+        return PERCENT
+
+    try:
+        fraction = float(raw)
+    except (TypeError, ValueError):
+        logger.warning(
+            "GX 'mostly' is %r, which is not a number; migrating as 1.0 "
+            "(all values must pass).",
+            raw,
+        )
+        return PERCENT
+
+    if not math.isfinite(fraction) or not 0.0 <= fraction <= 1.0:
+        logger.warning(
+            "GX 'mostly' is %r, outside the documented 0.0-1.0 range; "
+            "migrating as 1.0 (all values must pass).",
+            raw,
+        )
+        return PERCENT
+
+    return fraction * PERCENT
 
 
 # --- Null Checks ---
