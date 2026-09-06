@@ -66,10 +66,19 @@ def _run(*arguments: str, baseline: Path | None = None) -> subprocess.CompletedP
 
 
 def _entry(module: Path, reach: Path, *, killed: int = 6, mutants: int = 6) -> dict:
+    """A baseline entry naming real paths, as the driver would write it.
+
+    The driver's own hash is included because the checker treats an entry
+    without one as stale: a score whose instrument is unknown cannot be
+    trusted, and every entry the current driver writes carries it.
+    """
     return {
         "module": str(module.relative_to(REPO_ROOT)),
         "killed": killed,
         "mutants": mutants,
+        "driver": hashlib.sha256(
+            (REPO_ROOT / "tools" / "mutate.py").read_bytes()
+        ).hexdigest(),
         "survivors": [],
         "reach": [str(reach.relative_to(REPO_ROOT))],
         "hashes": {
@@ -132,6 +141,31 @@ class TestTheCheckerIsProvenAbleToFail:
 
         assert result.returncode == 1
         assert "test_output_file_permissions.py" in result.stderr
+
+    def test_an_entry_that_does_not_say_which_driver_took_it_is_stale(self, a_baseline):
+        """A score whose instrument is unknown cannot be trusted.
+
+        The driver counts as an input: a version that scored expired mutants
+        as killed produced wrong numbers while the module and its reach were
+        untouched. An entry written before the driver was hashed cannot be
+        distinguished from one written by that version, so it is stale.
+        """
+        entry = _entry(MODULE, REACH)
+        del entry["driver"]
+
+        result = _run(baseline=a_baseline(entry))
+
+        assert result.returncode == 1
+        assert "mutate.py" in result.stderr
+
+    def test_an_entry_from_a_different_driver_is_stale_too(self, a_baseline):
+        entry = _entry(MODULE, REACH)
+        entry["driver"] = "0" * 64
+
+        result = _run(baseline=a_baseline(entry))
+
+        assert result.returncode == 1
+        assert "mutate.py" in result.stderr
 
     def test_a_vanished_path_is_reported_as_unreadable_not_clean(self, a_baseline):
         """The clause that hides. A checker handed an input it cannot evaluate
