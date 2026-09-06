@@ -704,10 +704,10 @@
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/testing/fixtures.py": "f22ba94dcd563048403f2cb2921165b8e3a05039f1df312351a9dd3683a6b036",
-      "tests/unit/test_the_temp_files_and_config_this_library_ships.py": "ff666b8e647002dbdc5f6751311281abf81875c63e2dce1f46832ba840be131d",
+      "tests/unit/test_the_temp_files_and_config_this_library_ships.py": "a59b001ec27237a7cfc7d03ad027b04bb04792bac5c8efcd753c8df77dcdccce",
       "tests/unit/test_the_test_data_generators_this_library_ships.py": "a5710de2570264b47fd2339ec9802e12e4ef656a471170f8697080768f1af29c"
     },
-    "killed": 35,
+    "killed": 37,
     "measured_at": "2026-09-06",
     "module": "src/heldtospec/testing/fixtures.py",
     "mutants": 38,
@@ -720,16 +720,6 @@
         "from": ">",
         "line": 101,
         "to": ">="
-      },
-      {
-        "from": "or",
-        "line": 277,
-        "to": "and"
-      },
-      {
-        "from": "and",
-        "line": 285,
-        "to": "or"
       }
     ]
   },
@@ -737,7 +727,7 @@
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/testing/generators.py": "e93a0985d4940a556fe2837d062a20448b5e39dedad6168ff0d83f74eadb11dc",
-      "tests/unit/test_the_temp_files_and_config_this_library_ships.py": "ff666b8e647002dbdc5f6751311281abf81875c63e2dce1f46832ba840be131d",
+      "tests/unit/test_the_temp_files_and_config_this_library_ships.py": "a59b001ec27237a7cfc7d03ad027b04bb04792bac5c8efcd753c8df77dcdccce",
       "tests/unit/test_the_test_data_generators_this_library_ships.py": "a5710de2570264b47fd2339ec9802e12e4ef656a471170f8697080768f1af29c"
     },
     "killed": 34,
