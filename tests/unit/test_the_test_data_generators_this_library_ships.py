@@ -31,10 +31,21 @@ Fixture note: the independence test uses two columns at the *same* fraction
 over the *same* rows, because that is the only configuration where the
 correct and the buggy answer differ. At different fractions the masks differ
 anyway, and the test would pass against the defect.
+
+Three of the module's mutants are equivalent and are left alone. Both
+`null_fraction <= 0` and `null_count > 0` guard work that does nothing when
+the guard is false -- `sample(range(rows), 0)` returns `[]`, and rebuilding a
+series from its own values with its own dtype returns an equal series -- so
+widening either changes the route and not the answer. And `seed + offset`
+mutated to `seed - offset` still gives every column a distinct seed, which is
+the whole of what the offset is for; pinning exact draws to a seed number
+would kill it, but that would be asserting an implementation detail rather
+than the reproducibility the seed actually promises.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date
 
 import polars as pl
@@ -266,3 +277,58 @@ class TestWhatEachGeneratorWasAskedFor:
             generate_categorical_column("c", -1, ["a"])
         with pytest.raises(ValueError):
             create_sample_dataframe(rows=-1)
+
+
+class TestTheBoundariesOfEachArgument:
+    """Where a validation guard sits, one value either side of it.
+
+    The first pass wrote the errors and skipped the edges, so every `rows <
+    0` survived widening to `rows <= 0` -- a generator that refuses to build
+    an empty frame, which is one of the more useful frames to test against.
+    """
+
+    def test_zero_rows_is_a_frame_not_an_error(self):
+        assert generate_numeric_column("v", 0).len() == 0
+        assert generate_string_column("s", 0).len() == 0
+        assert generate_date_column("d", 0).len() == 0
+        assert generate_categorical_column("c", 0, ["a"]).len() == 0
+        assert create_sample_dataframe(rows=0).collect().height == 0
+
+    def test_a_single_valued_range_is_a_range(self):
+        """`min_val > max_val` is the error; `min_val == max_val` is a
+        constant column, which is a legitimate thing to want."""
+        values = generate_numeric_column("v", 5, min_val=3.0, max_val=3.0, seed=1)
+
+        assert set(values.to_list()) == {3.0}
+
+    def test_a_length_of_zero_is_the_empty_string(self):
+        assert set(generate_string_column("s", 3, length=0, seed=1).to_list()) == {""}
+
+    def test_no_distribution_means_a_uniform_one(self):
+        """The default is computed, not delegated, so it is worth checking
+        that it is uniform rather than merely accepted. 600 draws over three
+        categories: uniform lands near 200 each and nothing else does."""
+        counts = Counter(
+            generate_categorical_column("c", 600, ["a", "b", "c"], seed=1).to_list()
+        )
+
+        assert set(counts) == {"a", "b", "c"}
+        assert all(150 < count < 250 for count in counts.values())
+
+    def test_a_weight_of_zero_is_allowed_and_excludes_its_category(self):
+        """Zero is not a negative weight. Refusing it would remove the only
+        way to ask for a category that exists in the schema and never in the
+        data -- which is a case worth generating."""
+        values = generate_categorical_column(
+            "c", 200, ["a", "b"], distribution=[1.0, 0.0], seed=1
+        )
+
+        assert set(values.to_list()) == {"a"}
+
+    def test_a_negative_weight_is_refused_even_when_the_total_is_one(self):
+        """`[1.5, -0.5]` sums to exactly 1.0, so the sum check cannot catch
+        it, and `random.choices` accepts negative weights without complaint
+        and returns a distribution nobody asked for. The sign check is the
+        only thing standing between the caller and that."""
+        with pytest.raises(ValueError):
+            generate_categorical_column("c", 5, ["a", "b"], distribution=[1.5, -0.5])

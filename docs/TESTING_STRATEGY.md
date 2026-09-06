@@ -337,6 +337,7 @@ of what that looks like.
 | `scopes/strategies/base.py` | 24/27 (88.9%) | **27/27 (100%)** | none |
 | `scopes/helpers.py` | 25/25 (100%) | **25/25 (100%)** | none, already held |
 | `planning_bindings.py` | 18/23 (78.3%) | **23/23 (100%)** | none |
+| `testing/assertions.py` | reach 0 | **19/20 (95.0%)** | 1, a short-circuit, argued equivalent |
 | `scopes/strategies/grouped.py` | 6/6 (100%) | **6/6 (100%)** | none, already held |
 | `scopes/strategies/sampled.py` | 9/12 (75.0%) | **12/12 (100%)** | none |
 | `scopes/strategies/correlation.py` | 8/9 (88.9%) | **9/9 (100%)** | none |

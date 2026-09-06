@@ -20,6 +20,14 @@ column order regardless. A caller who reordered a `select()` and passed
 `check_column_order=False` got the comparison they asked for, followed by a
 failure they could not switch off whose message contradicted the argument
 they had just passed. The flag is now forwarded.
+
+19 of the module's 20 mutants die to this file. The survivor is equivalent:
+`_error_rows` guards on `frame is None or frame.height == 0` before calling
+`to_dicts()`, and narrowing that to `and` changes nothing, because the only
+case it newly admits is an empty frame -- whose `to_dicts()` returns `[]`,
+which is what the guard returned. `None` stays guarded either way, since
+`getattr(None, "height", 0) == 0` holds. It is a short-circuit, not a
+decision.
 """
 
 from __future__ import annotations
