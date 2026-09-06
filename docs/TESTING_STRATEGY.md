@@ -350,6 +350,11 @@ of what that looks like.
 | `scopes/strategies/slice.py` | 15/17 (88.2%) | **16/17 (94.1%)** | 1, argued equivalent in the test file |
 | `scopes/strategies/windowed.py` | 10/11 (90.9%) | **10/11 (90.9%)** | 1, argued equivalent in the test file |
 | `output/plugins.py` | 23/42 (54.8%) | **42/42 (100%)** | none |
+| `contracts/clauses.py` | new module | **24/26 (92.3%)** | 2, not yet argued |
+| `contracts/prove/register.py` | new module | **20/22 (90.9%)** | 2, not yet argued |
+| `contracts/prove/odcs.py` | new module | **27/33 (81.8%)** | 6, not yet argued |
+| `contracts/prove/witness.py` | 19/41 (46.3%) | **30/38 (78.9%)** | 8, all argued in the test file |
+| `contracts/prove/operators.py` | 36/53 (67.9%) | **41/53 (77.4%)** | 12, not yet argued |
 | `registry.py` | 48/61 (78.7%) | **59/61 (96.7%)** | 2, one line, equivalent by construction |
 | `ingest/core.py` | 35/46 (76.1%) | **43/46 (93.5%)** | 3, all equivalent in effect |
 | `timeout/context.py` | 18/19 (94.7%) | **19/19 (100%)** | none |
@@ -390,6 +395,27 @@ of what that looks like.
 | `resources.py` | 84/90 (93.3%) | **88/90 (97.8%)** | 2, one equivalent, one log-only |
 | `validation/converter.py` | 13/26 (50.0%) | **26/26 (100%)** | none |
 | `history/store.py` | 6/6 (100%) | 6/6 (100%) | none, and see the timeout note |
+
+### The soundness package is measured but not finished
+
+Five of its seven modules carry scores. Two do not, and the reason is cost
+rather than oversight: `contracts/prove/grader.py` and `contracts/prove/dbt.py`
+are reached only through tests that run 40s and 114s unmutated, and a per-mutant
+`pytest` against those is hours for one module. They are recorded here as
+**not measured** rather than left out of the table, because a module absent from
+a coverage record reads as one that did not need covering.
+
+The two generating modules -- `witness.py` and `operators.py` -- score lowest,
+and that is the wrong way round. A wrong classifier gives a wrong answer about a
+check; a wrong *generator* gives a confidently wrong answer about a check that
+is fine, because the counterexample never violated anything and the check was
+right to stay quiet. Both were raised by writing the invariant rather than more
+cases: a counterexample must actually break its clause, verified by an oracle
+written out independently of the operator that produced it.
+
+Twenty-two survivors across four of the five remain unargued. By this
+document's own rule -- a recorded score *and* every survivor killed or argued --
+the package is not done.
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
@@ -976,6 +1002,7 @@ The code findings were smaller: a timed reference truncated to midnight, an
 awareness mismatch polars would refuse, and a single-value range. All are the
 same shape this document has recorded throughout -- a configured quantity
 whose exact value nothing asserted.
+
 
 
 ## Open decisions this work surfaced

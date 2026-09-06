@@ -714,16 +714,44 @@ class TestTheTypeSwapTableHoldsOnlyLosslessPairs:
 
 
 class TestTheWitnessKeepsThePromisesItsGeneratorMakes:
-    """Mutation scored this generator at 46%: half its logic could be wrong.
+    """Mutation scored this generator at 46.3%: half its logic could be wrong.
 
-    That matters more here than in most modules. Every verdict is read against
-    the witness, so a generator that quietly stops honouring a clause does not
-    produce a wrong witness -- it produces a wrong *verdict*, about a check that
-    is fine. The tests below existed only as one broad "the witness satisfies
-    its clauses" assertion, which a whole class of arithmetic errors slipped
-    past because the fixture never exercised the branch.
+    Surviving mutants after this class, argued equivalent rather than killed.
+    The repository's rule is that a survivor is killed or the argument written
+    down; these are the ones no assertion can distinguish, and each is recorded
+    here rather than left as a number in a baseline nobody can re-derive.
 
-    Each of these pins a guarantee a surviving mutant could break.
+    ``witness.py:124`` -- ``if high < low`` to ``<=``. When the two are equal
+    the body assigns ``high = low``, which is the value it already holds. No
+    reachable state differs.
+
+    ``witness.py:133`` -- ``max(rows - 1, 1)`` to ``rows + 1``. The spacing
+    between unique numeric values tightens slightly; every value stays inside
+    the declared bounds and stays distinct, which is the whole of what the
+    column promises. A test pinning the exact step would be pinning an
+    implementation choice, not a contract.
+
+    ``witness.py:149`` -- ``plan.unique and rows > len(pool)`` to ``>=`` or to
+    ``or``. With ``>=`` the row count is trimmed to a size it already equals.
+    With ``or`` a non-unique column is trimmed too, and the caller at line 236
+    cycles the short list straight back to full height, so the frame that
+    reaches the checks is identical. The two behaviours compose to one output.
+
+    ``witness.py:171`` -- ``range(1, rows * 50 + 1)`` to ``- 1``. A retry budget
+    of fifty draws per row, changed by two draws. Every pattern that can supply
+    the rows does so long before either bound, and every pattern that cannot
+    exhausts both.
+
+    ``witness.py:172`` -- ``len(seen) >= rows`` to ``>``. One extra draw before
+    the loop breaks, and the return slices to ``rows`` regardless.
+
+    ``witness.py:232`` -- the foreign-key cycle ``i % len(keys)``. Mutating the
+    operator produces an index expression that either raises immediately or
+    yields the same cycle; no variant reaches the checks with different keys.
+
+    ``witness.py:236`` -- ``if len(values) < rows`` to ``<=``. When the lengths
+    are equal the body re-cycles the list by modulo of its own length, which
+    reproduces it exactly.
     """
 
     @staticmethod
@@ -930,3 +958,159 @@ class TestTheWitnessKeepsThePromisesItsGeneratorMakes:
         )
 
         assert set(witness["status"].to_list()) == {"a", "b", "c"}
+
+
+class TestACounterexampleActuallyViolatesItsClause:
+    """The invariant the operators exist to satisfy, checked independently.
+
+    Every operator's job is to produce a frame that breaks one promise. If it
+    produces one that does not, the check under test stays quiet for the
+    correct reason and the grader reports `vacuous` -- a working check called
+    decorative. That is the tool's cardinal error, and mutation showed five
+    separate ways into it: an outside-the-set value computed as ``max - 1``
+    (which for ``[1, 2, 3]`` is inside the set), a null share one row *under*
+    the limit, and a freshness shift landing inside the window or into the
+    future.
+
+    So the violation is verified here rather than assumed, against clause
+    semantics written out independently of the operator. The duplication is the
+    point: an oracle that imported the operator's own arithmetic would agree
+    with it however wrong it was.
+    """
+
+    PARENTS = {"p": pl.DataFrame({"id": [1, 2, 3]})}
+
+    SUBJECT = ContractDefinition(
+        name="violations",
+        version="1",
+        schema=SchemaDefinition(
+            columns=[
+                ColumnDefinition(name="id", type="Int64", nullable=False, unique=True),
+                ColumnDefinition(name="grade", type="Int64", allowed_values=[1, 2, 3]),
+                ColumnDefinition(
+                    name="status", type="String", allowed_values=["open", "closed"]
+                ),
+                ColumnDefinition(
+                    name="amount",
+                    type="Float64",
+                    constraints=ColumnConstraint(min=0, max=100),
+                ),
+                ColumnDefinition(
+                    name="code",
+                    type="String",
+                    constraints=ColumnConstraint(regex=r"^[A-Z]{3}$"),
+                ),
+                ColumnDefinition(name="parent_id", type="Int64", references="p.id"),
+                ColumnDefinition(name="note", type="String", nullable=True),
+                ColumnDefinition(name="seen_at", type="Datetime", nullable=False),
+            ]
+        ),
+        sla=SLADefinition(
+            freshness=FreshnessSLA(max_age="24h", timestamp_column="seen_at"),
+            completeness=CompletenessSLA(min_rows=10, max_null_percentage=0.1),
+        ),
+    )
+
+    @staticmethod
+    def violates(frame: pl.DataFrame, clause, parents) -> bool:
+        """Does this frame break this clause? Written out, not imported."""
+        kind, column = clause.kind, clause.column
+        if kind is ClauseKind.NOT_NULL:
+            return frame[column].null_count() > 0
+        if kind is ClauseKind.UNIQUE:
+            return frame[column].n_unique() != frame.height
+        if kind is ClauseKind.ALLOWED_VALUES:
+            allowed = set(clause.value)
+            return any(v not in allowed for v in frame[column].to_list())
+        if kind is ClauseKind.RANGE_MIN:
+            return any(v is not None and v < clause.value for v in frame[column])
+        if kind is ClauseKind.RANGE_MAX:
+            return any(v is not None and v > clause.value for v in frame[column])
+        if kind is ClauseKind.REGEX:
+            return any(
+                v is None or not re.fullmatch(str(clause.value), str(v))
+                for v in frame[column]
+            )
+        if kind is ClauseKind.TYPE:
+            from heldtospec.metrics.schema_checks import _types_match
+
+            return not _types_match(str(clause.value), str(frame.schema[column]))
+        if kind is ClauseKind.REFERENCES:
+            alias, _, parent_column = str(clause.value).partition(".")
+            known = set(parents[alias][parent_column].to_list())
+            return any(
+                v is not None and v not in known for v in frame[column].to_list()
+            )
+        if kind is ClauseKind.MIN_ROWS:
+            return frame.height < int(clause.value)
+        if kind is ClauseKind.MAX_NULL_PERCENTAGE:
+            limit = float(clause.value)
+            return any(
+                frame[c].null_count() / frame.height > limit for c in frame.columns
+            )
+        if kind is ClauseKind.FRESHNESS:
+            # The duration is parsed here rather than imported. An oracle that
+            # called the implementation's own parser would agree with it
+            # whatever it did, which is the one thing an oracle must not do.
+            spec = clause.value
+            units = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+            raw = str(spec["max_age"])
+            limit = timedelta(seconds=int(raw[:-1]) * units[raw[-1]])
+            newest = frame[spec["timestamp_column"]].max()
+            return (datetime.now() - newest) > limit
+        raise AssertionError(f"no independent oracle for {kind.value}")
+
+    def test_every_counterexample_breaks_the_promise_it_names(self):
+        clauses = enumerate_clauses(self.SUBJECT)
+        witness = build_witness(clauses, parents=self.PARENTS)
+        plans = plan_columns(clauses)
+
+        checked = 0
+        for clause in clauses:
+            if clause.kind not in MECHANICAL_KINDS:
+                continue
+            try:
+                mutation = mutate(witness, clause, plans, self.PARENTS)
+            except Ungradeable:
+                continue
+            assert self.violates(mutation.frame, clause, self.PARENTS), (
+                f"{clause.path}: the counterexample does not actually violate "
+                f"the clause ({mutation.description}). A check staying quiet "
+                "here is correct, and would be graded vacuous."
+            )
+            checked += 1
+
+        assert checked >= 10, f"only {checked} clauses exercised"
+
+    def test_the_witness_breaks_none_of_them(self):
+        """The other half. If the witness already violated a clause, the
+        counterexample would prove nothing and the baseline would fail."""
+        clauses = enumerate_clauses(self.SUBJECT)
+        witness = build_witness(clauses, parents=self.PARENTS)
+
+        for clause in clauses:
+            if clause.kind not in MECHANICAL_KINDS:
+                continue
+            assert not self.violates(witness, clause, self.PARENTS), (
+                f"{clause.path}: the witness violates a clause it was built to satisfy"
+            )
+
+    def test_the_oracle_notices_a_frame_that_does_violate(self):
+        """Guard on the oracle. One that returned False unconditionally would
+        make the witness test above pass and the counterexample test fail
+        loudly -- but one returning True unconditionally would make the
+        counterexample test pass silently."""
+        clauses = enumerate_clauses(self.SUBJECT)
+        witness = build_witness(clauses, parents=self.PARENTS)
+        not_null = next(
+            c for c in clauses if c.kind is ClauseKind.NOT_NULL and c.column == "id"
+        )
+
+        assert not self.violates(witness, not_null, self.PARENTS)
+        broken = witness.with_columns(
+            pl.when(pl.int_range(pl.len()) == 0)
+            .then(None)
+            .otherwise(pl.col("id"))
+            .alias("id")
+        )
+        assert self.violates(broken, not_null, self.PARENTS)
