@@ -171,8 +171,18 @@ def _serve(monkeypatch, info=None, raises=None, elapsed=0.0):
 
     monkeypatch.setattr(fsspec.core, "url_to_fs", url_to_fs)
 
-    clock = iter([0.0, elapsed])
-    monkeypatch.setattr(remote_guard.time, "monotonic", lambda: next(clock, elapsed))
+    # The clock starts at a large arbitrary origin, not at zero.
+    #
+    # `elapsed = monotonic() - started` reads identically to `+` when the
+    # origin is 0.0, so a fixture starting there leaves the subtraction
+    # unheld, and a mutant adding the two would call every fast failure a
+    # stall. `monotonic()` counts from an unspecified origin anyway, so zero
+    # is the one value it realistically never has.
+    origin = 1_000_000.0
+    clock = iter([origin, origin + elapsed])
+    monkeypatch.setattr(
+        remote_guard.time, "monotonic", lambda: next(clock, origin + elapsed)
+    )
     return calls
 
 
