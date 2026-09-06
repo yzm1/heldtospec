@@ -151,6 +151,64 @@ class TestWhichRowAViolationAttachesTo:
         ].status == ("passed")
 
 
+class TestAValueThatIsNotANumberAtAll:
+    """The last fallback, for the metrics that do not return numbers.
+
+    `ThresholdViolation.value` is documented as "usually a number" -- a
+    pluggable validator can fail on a schema-drift payload or a JSON blob, and
+    that verdict has to be representable or it gets dropped. So the comparison
+    falls through to text when neither side converts, and that fallback is the
+    only thing standing between two unrelated non-numeric results.
+
+    Inverted, it matches every pair of *different* text values and rejects
+    identical ones -- so a drift report about a removed column would be
+    attributed to a violation about an added one, and the row that genuinely
+    breached would pass.
+    """
+
+    @staticmethod
+    def _drift(value: str) -> dict:
+        return _row("schema_drift", "payload", value)
+
+    @staticmethod
+    def _breach(value: str) -> ThresholdViolation:
+        return ThresholdViolation(
+            metric="schema_drift",
+            column="payload",
+            value=value,
+            threshold_type="max",
+            threshold="none",
+        )
+
+    def test_the_same_text_matches(self):
+        report = _report(
+            [self._drift("added: email")],
+            [self._breach("added: email")],
+            ExitCode.THRESHOLD_VIOLATION,
+        )
+
+        assert report.metrics[0].status == "failed"
+
+    def test_different_text_does_not(self):
+        report = _report(
+            [self._drift("removed: id")],
+            [self._breach("added: email")],
+            ExitCode.THRESHOLD_VIOLATION,
+        )
+
+        assert report.metrics[0].status == "passed", (
+            "a drift report about one change was attributed to a violation "
+            "about another"
+        )
+
+    def test_neither_side_is_a_number(self):
+        """Non-vacuity: if either converted, the numeric branch above would
+        decide it and this fallback would never run."""
+        for text in ("added: email", "removed: id"):
+            with pytest.raises(ValueError):
+                float(text)
+
+
 class TestFailedErroredOrSkipped:
     """Three outcomes a metric row can have, and the guards between them."""
 

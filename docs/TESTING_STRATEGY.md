@@ -373,6 +373,9 @@ of what that looks like.
 | `output/s3.py` | 6/8 (75.0%) | **8/8 (100%)** | none |
 | `api.py` | 41/48 (85.4%) | **46/48 (95.8%)** | 2, argued equivalent in the test file |
 | `config/models.py` | 42/65 (64.6%) | **63/65 (96.9%)** | 2, both log-only debug indices |
+| `resources.py` | 84/90 (93.3%) | **88/90 (97.8%)** | 2, one equivalent, one log-only |
+| `validation/converter.py` | 13/26 (50.0%) | **26/26 (100%)** | none |
+| `history/store.py` | 6/6 (100%) | 6/6 (100%) | none, and see the timeout note |
 
 Run any of them with `python tools/mutate.py <module> <test paths…>`. Two
 figures moved for reasons worth remembering: `evaluator.py` and
