@@ -344,6 +344,7 @@ of what that looks like.
 | `metrics/text_columns.py` | new module | **6/6 (100%)** | none |
 | `profile/insights.py` | 20/25 (80.0%) | **25/25 (100%)** | none |
 | `ingest/remote_guard.py` | 13/29 (44.8%) | **29/29 (100%)** | none |
+| `migrate/gx/mappings.py` | 28/29 (96.6%) | **34/34 (100%)** | none |
 | `scopes/strategies/grouped.py` | 6/6 (100%) | **6/6 (100%)** | none, already held |
 | `scopes/strategies/sampled.py` | 9/12 (75.0%) | **12/12 (100%)** | none |
 | `scopes/strategies/correlation.py` | 8/9 (88.9%) | **9/9 (100%)** | none |
@@ -1534,6 +1535,63 @@ identical masks. A single-column fixture cannot express the distinction. That
 is not a gap in coverage; it is a fixture that collapses the property under
 test, which is the failure this document has now recorded five times,
 four of them in my own work.
+
+
+## When two paths return the same value, the observable is the side effect
+
+`migrate/gx/mappings.py` came in at 28 of 29 -- a well-tested module -- and
+the work there was a defect the score could not have found, plus a survivor
+that hid in a way worth recording.
+
+The defect first. `mostly` is the whole of the unit conversion this module
+exists for: a fraction in Great Expectations, a 0-100 percentage here, and
+the number deciding what every migrated check will accept. A migration is
+trusted because nobody re-reads its output -- the point of running it is not
+to write the config by hand -- so a `mostly` that lands wrong produces a
+suite that looks migrated and gates on something else.
+
+`"mostly": null` killed the whole command. An absent key falls back to 1.0,
+but a key *present* with a null returns that null from `dict.get`, so
+`float(None)` raised `TypeError` naming no expectation and no file. Exported
+suites carry explicit nulls where a tool serialised a default, and the parser
+passes `kwargs` through verbatim. Separately, `mostly: 50` -- from someone
+who meant fifty percent -- became a 5000% threshold no percentage metric can
+reach, so every migrated check on that column failed forever for a reason the
+config does not show.
+
+Neither was reachable from the module's own tests, because both require
+asking what a real *exported* suite contains rather than what a well-formed
+one should. That question is not one mutation testing asks. Mutation grades
+the assertions against the code that exists; it cannot tell you the code is
+missing a branch, and a module at 96.6% can still crash on its most ordinary
+malformed input.
+
+The fix direction is worth stating because I got it wrong first. Every
+unusable value now resolves to 1.0, *all values must pass* -- what an absent
+`mostly` means and the strictest reading available. My first version clamped
+to the nearer bound instead, which sends `mostly: -0.5` to 0.0, the most
+permissive threshold there is; the docstring claimed the strict end while the
+code took the lenient one. **A migration that guesses leniently hands back a
+suite that passes on data the original refused, which is worse than one that
+fails loudly.**
+
+Then the survivor, which is the general lesson. The range check
+`0.0 <= fraction <= 1.0`, narrowed to `<` at the upper end, survived
+everything -- because a mutant that calls `1.0` out-of-range returns 100.0
+for it *anyway*, through the strict fallback. Two paths, one value. Any test
+asserting the number passes against both, and would hold nothing.
+
+What separates them is that the mutant *warns*. So the assertion that kills
+it is the absence of a log line, not the presence of a result:
+
+> When two code paths converge on the same value, the observable that
+> distinguishes them is a side effect, not the return. A test that checks
+> only what came back cannot see the difference.
+
+It is worth killing rather than arguing equivalent, on the same grounds as
+the sampling advice in `scopes/`: `mostly: 1.0` is the commonest value a
+suite spells out, and a warning that fires on well-formed input teaches its
+reader to ignore the warnings that mean something.
 
 
 ## Deliberately absent

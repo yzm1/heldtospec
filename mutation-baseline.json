@@ -407,6 +407,27 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
+      "src/heldtospec/migrate/gx/mappings.py": "471739175a542ca43a46d7772d63caee0bf17fb3880a7c84636aaa294330f46b",
+      "tests/unit/migrate/gx/test_generator.py": "2257a6242cf383bf299f3d0786ae99b96892994677d7bdb61581d45400a52f7a",
+      "tests/unit/migrate/gx/test_mappings.py": "a0bb43c4649fd3520d8f1d14583931dddfd09092b5663f38e3a15bf7b9399b1e",
+      "tests/unit/migrate/gx/test_what_mostly_becomes.py": "b151c821cca32f07bc0bb1be76c8ee082239d9bb8bf56fdce296c4516f979393",
+      "tests/unit/test_gx_regex_expectations_migrate.py": "d8a37174ea4d5d938c947337a5f8d38e5052bc1a7e804f7c748b9881c3515697"
+    },
+    "killed": 34,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/migrate/gx/mappings.py",
+    "mutants": 34,
+    "reach": [
+      "tests/unit/migrate/gx/test_generator.py",
+      "tests/unit/migrate/gx/test_mappings.py",
+      "tests/unit/migrate/gx/test_what_mostly_becomes.py",
+      "tests/unit/test_gx_regex_expectations_migrate.py"
+    ],
+    "survivors": []
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
       "src/heldtospec/output/base.py": "b7fd475f529902abfd37c160d606440fec7689d7f993b54870bb648b8c130470",
       "tests/unit/test_output_file_permissions.py": "527a4871667ed90384a5c0d1bc1de40357e9f9dad296d9c37f9c8b7e2e7f3241",
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff"
