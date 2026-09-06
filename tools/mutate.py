@@ -32,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tokenize
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
@@ -157,7 +158,7 @@ def _make_worktrees(root: Path, scratch: Path, count: int) -> list[Path]:
 _STATE: dict[str, object] = {}
 
 
-def _init(trees, target: str, tests: list[str], source: str) -> None:
+def _init(trees, target: str, tests: list[str], source: str, timeout: float) -> None:
     # Each worker claims one tree from the queue, so two mutants never write
     # the same file. Reading a slot from the environment does not work here:
     # every worker inherits the same environment and would claim tree zero.
@@ -165,9 +166,10 @@ def _init(trees, target: str, tests: list[str], source: str) -> None:
     _STATE["target"] = target
     _STATE["tests"] = tests
     _STATE["source"] = source
+    _STATE["timeout"] = timeout
 
 
-def _run_one(job: tuple[int, int, int, str]) -> tuple[int, bool, int, str, str]:
+def _run_one(job: tuple[int, int, int, str]) -> tuple[int, bool, int, str, str, bool]:
     index, start, end, replacement = job
     tree = Path(str(_STATE["tree"]))
     source = str(_STATE["source"])
@@ -192,15 +194,23 @@ def _run_one(job: tuple[int, int, int, str]) -> tuple[int, bool, int, str, str]:
             cwd=str(tree),
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=float(_STATE["timeout"]),
         )
         died = completed.returncode != 0
+        timed_out = False
     except subprocess.TimeoutExpired:
-        died = True  # a hang is a detected change
+        # A hang is a detected change *when the suite would otherwise finish*.
+        # When the reach itself runs close to the limit, every mutant expires
+        # and every one is scored killed, so the run reports a perfect score it
+        # never measured. Counted separately for that reason: a timeout is
+        # "could not look", and only the total below decides whether the run
+        # means anything.
+        died = True
+        timed_out = True
     finally:
         target.write_text(original, encoding="utf-8")
     line = source[:start].count("\n") + 1
-    return index, died, line, source[start:end].strip(), replacement
+    return index, died, line, source[start:end].strip(), replacement, timed_out
 
 
 def main(argv: list[str]) -> int:
@@ -216,6 +226,17 @@ def main(argv: list[str]) -> int:
             "to this run, which is removed afterwards. Pass a path to keep "
             "the trees for inspection -- but not while another run is using "
             "it: see below."
+        ),
+    )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=None,
+        help=(
+            "Seconds a single mutant may take. Defaults to four times the "
+            "unmutated reach, with a floor of 300. An expiring mutant is "
+            "counted as killed without evidence, so a limit set below the "
+            "reach makes every score a perfect one."
         ),
     )
     parser.add_argument(
@@ -290,10 +311,47 @@ def _measure(
         )
         return 2
 
+    # How long the reach takes unmutated, which sets the per-mutant limit.
+    #
+    # A fixed 300s limit silently voids any measurement whose reach runs near
+    # it: every mutant expires, every expiry is scored as a kill, and the run
+    # reports a perfect score it never took. That happened here --
+    # `history/store.py` returned 6 of 6 against a reach that takes 379
+    # seconds, which is not a measurement of anything.
+    baseline_started = time.perf_counter()
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            *arguments.tests,
+            "-q",
+            "-p",
+            "no:randomly",
+            "--no-header",
+            "-p",
+            "no:cacheprovider",
+        ],
+        cwd=trees[0],
+        capture_output=True,
+        text=True,
+    )
+    baseline_seconds = time.perf_counter() - baseline_started
+    timeout = (
+        arguments.timeout
+        if arguments.timeout is not None
+        else max(300.0, baseline_seconds * 4)
+    )
+    print(
+        f"reach runs in {baseline_seconds:.0f}s unmutated; "
+        f"per-mutant limit {timeout:.0f}s",
+        flush=True,
+    )
+
     print(f"{len(positions)} mutants, {arguments.workers} workers", flush=True)
 
     jobs = [(i, s, e, r) for i, (s, e, r) in enumerate(positions)]
-    killed, survivors = 0, []
+    killed, survivors, timed_out = 0, [], 0
     manager = multiprocessing.Manager()
     available = manager.Queue()
     for tree in trees:
@@ -301,9 +359,13 @@ def _measure(
     with ProcessPoolExecutor(
         max_workers=arguments.workers,
         initializer=_init,
-        initargs=(available, arguments.target, arguments.tests, source),
+        initargs=(available, arguments.target, arguments.tests, source, timeout),
     ) as pool:
-        for _index, died, line, was, now in pool.map(_run_one, jobs, chunksize=1):
+        for _index, died, line, was, now, expired in pool.map(
+            _run_one, jobs, chunksize=1
+        ):
+            if expired:
+                timed_out += 1
             if died:
                 killed += 1
             else:
@@ -314,10 +376,28 @@ def _measure(
         f"MUTANTS {total}  KILLED {killed}  SURVIVED {len(survivors)}  "
         f"SCORE {100 * killed / total:.1f}%"
     )
+    if timed_out:
+        # Reported separately and loudly. A mutant that expired was not shown
+        # to be detected; it was not observed at all, and counting it as a kill
+        # is the difference between "found nothing" and "could not look".
+        print(
+            f"WARNING {timed_out} of {total} mutants hit the {timeout:.0f}s "
+            f"limit and are counted as killed without evidence. "
+            f"The score above is an upper bound, not a measurement.",
+            file=sys.stderr,
+        )
     for line, was, now in sorted(survivors):
         print(f"  survivor line {line}: {was!r} -> {now!r}")
 
     if arguments.record:
+        if timed_out:
+            print(
+                f"refusing to record {arguments.target}: {timed_out} mutant(s) "
+                f"expired, so the score is not a measurement. Narrow the reach "
+                f"or raise the limit.",
+                file=sys.stderr,
+            )
+            return 2
         _record(root, arguments, killed, total, survivors)
     return 0
 

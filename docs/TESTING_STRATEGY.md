@@ -1038,6 +1038,37 @@ A third option is to document the dialect and validate patterns against it.
 `test_which_regex_dialect_a_column_gets.py` pins both engines' answers so the
 difference is visible rather than latent.
 
+## An expired mutant is not a killed one
+
+The driver runs each mutant against the reach with a time limit and treats an
+expiry as a detected change. That is right for a mutant that causes a hang,
+and it was wrong in a way that inflated scores silently.
+
+The limit was a fixed 300 seconds. When the *reach itself* runs near that,
+every mutant expires, every expiry counts as a kill, and the run reports a
+perfect score it never took. `history/store.py` returned **6 of 6 against a
+reach that takes 379 seconds** -- a measurement of nothing, printed in the
+same format as a real result.
+
+Re-measured with a limit derived from the reach, it is genuinely 6 of 6. The
+number was right by luck, and that is the whole point: **nothing could have
+said which**, and the same shape at 210 seconds -- `config/models.py`, with
+ninety seconds of margin -- was one slow mutant away from the same defect.
+
+Three changes. The limit is now four times the unmutated reach with a floor of
+300, so it scales with what is being measured. Expiries are counted and
+reported separately, because a mutant that expired was not shown to be
+detected, it was not observed at all -- "could not look", not "found nothing".
+And a run with any expiry **refuses to be recorded**: the baseline is
+evidence, and an upper bound entering it as a score is the same error one
+level up.
+
+This is the third defect found in this project's own instrument, after the
+shared scratch directory and the table parser that reported its own document's
+other tables. Each was found by using it rather than by reading it, and each
+had been producing wrong output for some time. An instrument that grades tests
+needs grading, and the grade keeps coming back with findings.
+
 ## A score without its reach is not reproducible
 
 The ratchet's design records the *reach* alongside the score, and that choice

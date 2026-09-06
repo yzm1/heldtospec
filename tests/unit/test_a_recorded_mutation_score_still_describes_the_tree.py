@@ -258,6 +258,73 @@ class TestWhichRowsCountAsAScore:
         assert "316" in self.FIXTURE, "the risk row"
 
 
+class TestAMutantThatExpiredIsNotEvidence:
+    """A timeout is "could not look", and the driver used to call it a kill.
+
+    `tools/mutate.py` runs each mutant against the reach with a limit and
+    treats an expiry as a detected change, which is right for a mutant that
+    causes a hang. It is wrong when the *reach itself* runs near the limit:
+    then every mutant expires, every expiry counts as a kill, and the run
+    reports a perfect score it never took.
+
+    That happened. `history/store.py` returned 6 of 6 against a reach that
+    takes 379 seconds under a fixed 300-second limit -- a measurement of
+    nothing, indistinguishable from a real result. Re-measured with a limit
+    derived from the reach it is genuinely 6 of 6, so the number was right by
+    luck; the point is that nothing could have said which.
+
+    The limit is now four times the unmutated reach with a floor, expiries are
+    counted and reported separately, and a run with any expiry refuses to be
+    recorded -- an upper bound must not enter the baseline as a measurement.
+    """
+
+    TOOL = REPO_ROOT / "tools" / "mutate.py"
+    TARGET = "src/heldtospec/output/base.py"
+    REACH = [
+        "tests/unit/test_output_file_permissions.py",
+        "tests/unit/test_output_registration_is_complete.py",
+    ]
+
+    def _run(self, *extra: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, str(self.TOOL), self.TARGET, *self.REACH, *extra],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=900,
+        )
+
+    def test_a_limit_below_the_reach_is_announced(self):
+        """The score is still printed -- it is an upper bound and may be
+        useful -- but it is no longer presented as a measurement."""
+        result = self._run("--timeout", "1")
+
+        assert "counted as killed without evidence" in result.stderr
+        assert "upper bound" in result.stderr
+
+    def test_such_a_run_will_not_be_recorded(self):
+        """The baseline is evidence. An upper bound entering it as a score is
+        the same defect one level up."""
+        result = self._run("--timeout", "1", "--record")
+
+        assert result.returncode == 2
+        assert "refusing to record" in result.stderr
+
+    def test_a_run_that_finishes_says_nothing_about_timeouts(self):
+        """Non-vacuity: the warning must be about expiry, not printed always."""
+        result = self._run()
+
+        assert "without evidence" not in result.stderr
+        assert "SCORE" in result.stdout
+
+    def test_the_limit_is_reported_before_the_run(self):
+        """So a reader can see the margin rather than assume one."""
+        result = self._run()
+
+        assert "reach runs in" in result.stdout
+        assert "per-mutant limit" in result.stdout
+
+
 class TestTheShippedBaseline:
     """The real file, checked as it stands."""
 
