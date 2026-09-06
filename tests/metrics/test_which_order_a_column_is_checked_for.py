@@ -125,6 +125,49 @@ class TestWhichOrderIsBeingChecked:
         assert metrics["monotonic_check"].callable(_frame([5])).value == 0
 
 
+class TestWhatRangeCheckDeclinesToMeasure:
+    """The dtype guard, which nothing reached.
+
+    `if col_name not in schema or not schema[col_name].is_numeric()`. The
+    left clause is dead -- `col_name` is `schema.names()[0]`, so it is always
+    in the schema -- which leaves the numeric test carrying the whole guard.
+    Collapse the disjunction and a text column reaches a numeric comparison.
+    """
+
+    @pytest.mark.parametrize(
+        ("label", "frame"),
+        [
+            ("text", pl.LazyFrame({"c": ["a", "b"]})),
+            ("boolean", pl.LazyFrame({"c": [True, False]})),
+        ],
+    )
+    def test_a_non_numeric_column_is_skipped_not_failed(self, metrics, label, frame):
+        """A soft `None`, not an error: at `scope: each_column` this metric
+        meets text columns as a matter of course, and failing the run on one
+        would make the scope unusable."""
+        result = metrics["range_check"].callable(frame, min=0.0, max=10.0)
+
+        assert result.value is None
+        assert result.error is None
+
+    def test_a_numeric_column_is_measured(self, metrics):
+        """Non-vacuity: the guard declines some columns, not all of them."""
+        result = metrics["range_check"].callable(_frame([1, 5, 20]), min=0.0, max=10.0)
+
+        assert result.value == pytest.approx(200 / 3)
+
+    def test_an_inverted_range_is_refused_rather_than_measured(self, metrics):
+        """`min > max` describes no interval at all, so every value is
+        outside it and the metric would report 0.0 -- a number that looks
+        like an answer. It raises instead."""
+        from heldtospec.errors import MetricError
+
+        with pytest.raises((ValueError, MetricError)) as raised:
+            metrics["range_check"].callable(_frame([1, 2, 3]), min=10.0, max=1.0)
+
+        assert "10" in str(raised.value) and "1" in str(raised.value)
+
+
 class TestWhichBoundAValueViolates:
     """`value_range` counts rows outside; each bound is optional."""
 
