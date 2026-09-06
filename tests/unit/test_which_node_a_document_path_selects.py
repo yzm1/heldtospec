@@ -94,6 +94,13 @@ class TestWhichNodeIsSelected:
     def test_an_index_into_something_that_is_not_a_list(self):
         assert select_document_values(DOCUMENT, "$.text[0]") == []
 
+    def test_an_empty_quoted_key_is_a_key(self):
+        """`$['']` is two characters of quotes and nothing between them, which
+        is the shortest selector the quoted-key branch accepts. A document may
+        have an empty key -- JSON permits it -- and narrowing the length guard
+        rejects the only way to reach one."""
+        assert select_document_values({"": 1}, "$['']") == [1]
+
     def test_a_wildcard_over_an_object_takes_its_values(self):
         assert select_document_values({"a": 1, "b": 2}, "$[*]") == [1, 2]
 
@@ -239,6 +246,159 @@ class TestABooleanIsNotANumber:
     )
     def test_the_predicate_directly(self, value, is_number: bool):
         assert _is_number(value) is is_number
+
+
+class TestHowLongEachCheckTook:
+    """`duration_ms` per check and `duration_seconds` for the task.
+
+    Two fields, two units, one clock -- and the same shape as the batched
+    metric in `evaluation_strategies.py`: a real clock cannot tell them apart,
+    because a document check takes about forty microseconds and both the
+    correct answer and one divided by a thousand are zero to any tolerance a
+    test would use.
+
+    So the clock is supplied. Each reading is one second later than the last,
+    which makes every check take exactly one second: 1000 milliseconds in the
+    record, and the whole task five seconds, from six readings.
+    """
+
+    @staticmethod
+    def _task(tmp_path):
+        import json
+
+        from heldtospec.config.models import DocumentValidation
+
+        source = tmp_path / "doc.json"
+        source.write_text(json.dumps({"n": 5}), encoding="utf-8")
+        return DocumentValidation(
+            name="versions",
+            source=str(source),
+            checks=[
+                DocumentCheck(path="$.n", min=1),
+                DocumentCheck(path="$.n", max=100),
+            ],
+        )
+
+    @staticmethod
+    def _one_second_apart():
+        from heldtospec import document as module
+
+        readings = iter(range(100))
+
+        return module, lambda: float(next(readings))
+
+    def test_a_check_reports_milliseconds(self, tmp_path, monkeypatch):
+        module, clock = self._one_second_apart()
+        monkeypatch.setattr(module.time, "perf_counter", clock)
+
+        result = module.validate_document(self._task(tmp_path))
+
+        assert [record["duration_ms"] for record in result.records] == [1000.0, 1000.0]
+
+    def test_the_task_reports_seconds(self, tmp_path, monkeypatch):
+        """A different unit under a similar name, on the same clock -- which
+        is exactly the transposition that has already been found twice in this
+        codebase."""
+        module, clock = self._one_second_apart()
+        monkeypatch.setattr(module.time, "perf_counter", clock)
+
+        result = module.validate_document(self._task(tmp_path))
+
+        assert result.duration_seconds == 5.0
+
+    def test_the_two_units_differ_by_the_factor_they_claim(self, tmp_path, monkeypatch):
+        """Stated as a relation so it holds whatever the fixture's timings:
+        the task spans every check, so its seconds must exceed the sum of the
+        checks' milliseconds divided by a thousand."""
+        module, clock = self._one_second_apart()
+        monkeypatch.setattr(module.time, "perf_counter", clock)
+
+        result = module.validate_document(self._task(tmp_path))
+        checks_total_seconds = sum(r["duration_ms"] for r in result.records) / 1000.0
+
+        assert result.duration_seconds >= checks_total_seconds
+
+    def test_a_real_clock_would_not_discriminate(self, tmp_path):
+        """Why the fixture exists, kept as an assertion so replacing it with
+        "just measure it" fails here rather than passing against every
+        mutant."""
+        from heldtospec import document as module
+
+        result = module.validate_document(self._task(tmp_path))
+
+        assert all(record["duration_ms"] < 1.0 for record in result.records)
+
+
+class TestWhatTheFailureMessageCarries:
+    """A violation's `message` is the joined failures, or nothing."""
+
+    @staticmethod
+    def _result(tmp_path, checks):
+        import json
+
+        from heldtospec.config.models import DocumentValidation
+        from heldtospec.document import validate_document
+
+        source = tmp_path / "doc.json"
+        source.write_text(json.dumps({"n": 5}), encoding="utf-8")
+        return validate_document(
+            DocumentValidation(name="t", source=str(source), checks=checks)
+        )
+
+    def test_a_failing_check_carries_its_reasons(self, tmp_path):
+        result = self._result(tmp_path, [DocumentCheck(path="$.n", min=10)])
+
+        assert result.violations[0].message == "expected number >= 10.0, observed 5"
+
+    def test_several_reasons_are_joined(self, tmp_path):
+        result = self._result(
+            tmp_path, [DocumentCheck(path="$.n", min=10, type="string")]
+        )
+
+        assert "; " in result.violations[0].message
+
+    def test_a_passing_check_raises_no_violation_to_carry_one(self, tmp_path):
+        """Non-vacuity: `join(...) or None` must not be producing a message
+        for a check that passed."""
+        result = self._result(tmp_path, [DocumentCheck(path="$.n", min=1)])
+
+        assert result.violations == []
+
+    def test_the_task_error_counts_the_failures(self, tmp_path):
+        result = self._result(
+            tmp_path,
+            [DocumentCheck(path="$.n", min=10), DocumentCheck(path="$.n", max=1)],
+        )
+
+        assert result.error == "2 document check(s) failed"
+
+
+class TestWhatCanBeLoaded:
+    """The extension decides the parser, and an unknown one says so."""
+
+    def test_an_unsupported_extension_is_named(self):
+        from heldtospec.document import load_document
+
+        with pytest.raises(ConfigError, match=r"'\.csv'"):
+            load_document("results.csv")
+
+    def test_a_source_with_no_extension_says_so_rather_than_nothing(self):
+        """`extension or '<none>'`. Without the fallback the message reads
+        "Unsupported document type '' for ...", which a reader takes for a
+        rendering fault rather than for the actual problem."""
+        from heldtospec.document import load_document
+
+        with pytest.raises(ConfigError, match="<none>"):
+            load_document("s3://bucket/manifest")
+
+    def test_the_message_names_the_types_that_do_work(self):
+        from heldtospec.document import load_document
+
+        with pytest.raises(ConfigError) as raised:
+            load_document("results.csv")
+
+        for extension in (".json", ".yaml", ".yml", ".toml"):
+            assert extension in str(raised.value)
 
 
 class TestWhatTheReportShows:
