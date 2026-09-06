@@ -979,6 +979,33 @@ whose exact value nothing asserted.
 
 Questions the tests raised that are not a test's to answer.
 
+**`validate_metric_capabilities` exists three times, and the two copies
+nobody runs are the strict ones.** The preflight gate that decides whether a
+metric may run under a scope is implemented in `validator.py` (55 lines),
+`cli/introspection.py` (58) and `validation/capabilities.py` (64). Only the
+first ships: `planning.py` imports it. `cli/main.py` imports two other names
+from `introspection` and never this one, and `validation/capabilities.py` is
+imported by a single test file and nothing else in the tree.
+
+The comment in `introspection.py` records the previous round of this -- the
+check read an attribute `register()` never sets, so it accepted everything,
+and "only the copy in validator.py, which no production code calls, read the
+metadata and worked". That parenthetical is now backwards, which is what a
+comment about a sibling becomes when the siblings move.
+
+The three agree on every case that reaches production. They differ on an
+unknown metric name, where the two unreachable copies refuse and the shipping
+one defers to `get_metric_metadata` -- whose error lists every available
+metric, which is the better message for a typo. So the divergence is not a
+bug, and levelling it would make the error worse.
+
+The question is what to keep. Deleting two functions and repointing two test
+files is small, but `validation/capabilities` is a module path that reads
+public, and the tests that assert the *strictest* behaviour currently point
+at a copy nobody ships -- so consolidating means deciding which behaviour was
+meant. `tests/unit/test_the_three_capability_checks_answer_alike.py` holds
+the three together until that is decided.
+
 **A config's `metadata:` block reaches no output.** `name`, `version`,
 `description`, `author`, `environment`, `tags` and `custom` are documented
 "for documentation and tooling purposes", and no tooling can read them: not
