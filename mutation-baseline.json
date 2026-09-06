@@ -124,6 +124,140 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
+      "src/heldtospec/contracts/prove/odcs.py": "5706d15b205a90a1117a99b28f624533cfc212cd58071940071970112df598cb",
+      "tests/contracts/test_carrying_a_verdict_in_odcs.py": "a49cde838726812bf5104358656b344180c2bb4c588bfb52cfe08555189046af",
+      "tests/contracts/test_which_promises_reach_the_runner.py": "50589e622f137964662095756e2c7c362f9fa068e9201ada21e52ba73a98cbb1"
+    },
+    "killed": 27,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/contracts/prove/odcs.py",
+    "mutants": 33,
+    "reach": [
+      "tests/contracts/test_carrying_a_verdict_in_odcs.py",
+      "tests/contracts/test_which_promises_reach_the_runner.py"
+    ],
+    "survivors": [
+      {
+        "from": "<=",
+        "line": 107,
+        "to": "<"
+      },
+      {
+        "from": "or",
+        "line": 139,
+        "to": "and"
+      },
+      {
+        "from": "and",
+        "line": 159,
+        "to": "or"
+      },
+      {
+        "from": "or",
+        "line": 169,
+        "to": "and"
+      },
+      {
+        "from": "or",
+        "line": 172,
+        "to": "and"
+      },
+      {
+        "from": "or",
+        "line": 180,
+        "to": "and"
+      }
+    ]
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/contracts/prove/witness.py": "4d7bdb9d0da497404c05e67edcdf7862f76995ee7a250259bfe42bb045930ce6",
+      "tests/contracts/test_which_promises_reach_the_runner.py": "a147a79481bc5d0377d3a29f26b2bcdc7cc0364ca3661ed88af92705a4568d31"
+    },
+    "killed": 27,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/contracts/prove/witness.py",
+    "mutants": 41,
+    "reach": [
+      "tests/contracts/test_which_promises_reach_the_runner.py"
+    ],
+    "survivors": [
+      {
+        "from": "<",
+        "line": 112,
+        "to": "<="
+      },
+      {
+        "from": "-",
+        "line": 120,
+        "to": "+"
+      },
+      {
+        "from": "-",
+        "line": 121,
+        "to": "+"
+      },
+      {
+        "from": "/",
+        "line": 121,
+        "to": "*"
+      },
+      {
+        "from": "+",
+        "line": 122,
+        "to": "-"
+      },
+      {
+        "from": ">",
+        "line": 137,
+        "to": ">="
+      },
+      {
+        "from": "and",
+        "line": 137,
+        "to": "or"
+      },
+      {
+        "from": "<",
+        "line": 148,
+        "to": "<="
+      },
+      {
+        "from": "<",
+        "line": 148,
+        "to": "<="
+      },
+      {
+        "from": "and",
+        "line": 148,
+        "to": "or"
+      },
+      {
+        "from": "<",
+        "line": 153,
+        "to": "<="
+      },
+      {
+        "from": "-",
+        "line": 154,
+        "to": "+"
+      },
+      {
+        "from": "*",
+        "line": 200,
+        "to": "/"
+      },
+      {
+        "from": "<",
+        "line": 204,
+        "to": "<="
+      }
+    ]
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
       "src/heldtospec/document.py": "24775e86b160dfe117b48ed5c307a8a16f1818b7829cdc612f56a796cf0c84ef",
       "tests/unit/test_a_config_shorthand_becomes_a_real_check.py": "cfe0943b4a82918ea5ff2233c7c3c945e43d3e99ca033bca76fe9130d635db0f",
       "tests/unit/test_document_nan_bounds.py": "c43f06c1d483b7f51424cfa2404c1f3bb82e824f120e57a82b8cc8cb1a3d9ec7",
@@ -423,6 +557,35 @@
       "tests/unit/test_the_plan_records_what_it_planned.py",
       "tests/unit/test_validate_config_catches_a_bad_scope.py",
       "tests/unit/test_whether_a_metric_can_bind_to_its_scope_and_columns.py"
+    ],
+    "survivors": []
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/profile/insights.py": "05a9e05211be22bb81fe6eb34f7cda469cc1ae14d48e538158a43e6883822858",
+      "tests/profile/test_analyzers.py": "6ed408897ba3e2a21143698d09fb92f8326ca00cd879c1c939cf65af94eeaa56",
+      "tests/profile/test_cli_profile.py": "2ce01c56ee24233f738cc9c84b42dfa048b4666f8485d2a07ab077ffaa2d5464",
+      "tests/profile/test_cli_profile_safety.py": "09547800f383621b60f84a8273bb422ef74a48f83f8453cdbf18a0e2b44fab1c",
+      "tests/profile/test_core.py": "1d0a182cb5acd7f1383b088ceb18d0ce3de7de1d21958fc6c30a6cad0003c386",
+      "tests/profile/test_distinct_count_counts_null.py": "671b7c774c082aec514c65e24d9c6dfa975c43923d41b7e994daa493db441018",
+      "tests/profile/test_insights.py": "66dec2eeb959b1820eed7b6991f85d8026c6cd5477597381a9ddc941d90c17a5",
+      "tests/profile/test_the_edges_of_what_a_profile_warns_about.py": "f13df57f5297f5db06b2e3e5fffee009f0a6d726b3e9273d0cb32d81dfdf8ced",
+      "tests/profile/test_warning_boundaries.py": "720cd289d869f7535ff43336f0c8f4bf984c97421f8f1af091b1cecc2b132aab"
+    },
+    "killed": 25,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/profile/insights.py",
+    "mutants": 25,
+    "reach": [
+      "tests/profile/test_analyzers.py",
+      "tests/profile/test_cli_profile.py",
+      "tests/profile/test_cli_profile_safety.py",
+      "tests/profile/test_core.py",
+      "tests/profile/test_distinct_count_counts_null.py",
+      "tests/profile/test_insights.py",
+      "tests/profile/test_the_edges_of_what_a_profile_warns_about.py",
+      "tests/profile/test_warning_boundaries.py"
     ],
     "survivors": []
   },
