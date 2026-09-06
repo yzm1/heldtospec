@@ -281,9 +281,19 @@ class TestHowLongEachCheckTook:
 
     @staticmethod
     def _one_second_apart():
+        """Readings one second apart, starting well away from zero.
+
+        The offset is the point. A clock starting at zero makes `end - start`
+        and `end + start` the same number, so the subtraction that computes a
+        duration survives being turned into an addition -- which is exactly
+        what happened to the first version of this fixture, and what the
+        equivalent test in `evaluation_strategies` had already avoided by
+        starting at 1000. Knowing the trick did not carry it here; the
+        measurement did.
+        """
         from heldtospec import document as module
 
-        readings = iter(range(100))
+        readings = iter(range(1000, 1100))
 
         return module, lambda: float(next(readings))
 
@@ -304,7 +314,10 @@ class TestHowLongEachCheckTook:
 
         result = module.validate_document(self._task(tmp_path))
 
-        assert result.duration_seconds == 5.0
+        assert result.duration_seconds == 5.0, (
+            "six readings one second apart span five seconds; an addition "
+            "here would report two thousand and five"
+        )
 
     def test_the_two_units_differ_by_the_factor_they_claim(self, tmp_path, monkeypatch):
         """Stated as a relation so it holds whatever the fixture's timings:
