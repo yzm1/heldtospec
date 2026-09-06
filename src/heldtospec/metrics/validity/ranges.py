@@ -269,16 +269,30 @@ def numeric_precision(df: pl.LazyFrame, decimals: int = 2) -> MetricResult:
         )
         return MetricResult(value=None)
 
+    # NaN is a value here, and it is not a precise one.
+    #
+    # Polars evaluates `NaN == NaN` as True and reports `is_not_null()` as True
+    # for NaN, so a NaN landed in the denominator *and* passed the equality
+    # test. A column of nothing but NaN therefore reported 100.0 -- perfect
+    # precision -- and sailed through a `min: 100` gate:
+    #
+    #     numeric_precision(LazyFrame({"c": [nan, nan]}), decimals=2) -> 100.0
+    #
+    # Its sibling in this file already treats NaN as a value that fails:
+    # `range_check` on `[1.0, nan, 3.0]` returns 66.67 and on all-NaN returns
+    # 0.0. Two metrics in one file disagreeing about what NaN is worth is the
+    # kind of gap that only shows on the day the data goes bad, which is the
+    # day these gates exist for. NaN now fails the precision check, so the two
+    # agree on the same frame.
+    is_precise = (
+        pl.col(col_name).is_not_null()
+        & pl.col(col_name).is_not_nan()
+        & (pl.col(col_name) == pl.col(col_name).round(decimals))
+    )
     stats = df.select(
         [
             pl.col(col_name).is_not_null().sum().alias("total_count"),
-            pl.col(col_name)
-            .filter(
-                pl.col(col_name).is_not_null()
-                & (pl.col(col_name) == pl.col(col_name).round(decimals))
-            )
-            .count()
-            .alias("valid_count"),
+            pl.col(col_name).filter(is_precise).count().alias("valid_count"),
         ]
     ).collect()
 
