@@ -335,6 +335,12 @@ of what that looks like.
 | `pipeline_executor.py` | 52/85 (61.2%) | **84/85 (98.8%)** | 1, equivalent by the shape of the code |
 | `validator.py` | 45/53 (84.9%) | **52/53 (98.1%)** | 1, measured equivalent over all 86 metrics |
 | `scopes/strategies/base.py` | 24/27 (88.9%) | **27/27 (100%)** | none |
+| `scopes/helpers.py` | 25/25 (100%) | **25/25 (100%)** | none, already held |
+| `scopes/strategies/grouped.py` | 6/6 (100%) | **6/6 (100%)** | none, already held |
+| `scopes/strategies/sampled.py` | 9/12 (75.0%) | **12/12 (100%)** | none |
+| `scopes/strategies/correlation.py` | 8/9 (88.9%) | **9/9 (100%)** | none |
+| `scopes/strategies/slice.py` | 15/17 (88.2%) | **16/17 (94.1%)** | 1, argued equivalent in the test file |
+| `scopes/strategies/windowed.py` | 10/11 (90.9%) | **10/11 (90.9%)** | 1, argued equivalent in the test file |
 | `output/plugins.py` | 23/42 (54.8%) | **42/42 (100%)** | none |
 | `registry.py` | 48/61 (78.7%) | **59/61 (96.7%)** | 2, one line, equivalent by construction |
 | `ingest/core.py` | 35/46 (76.1%) | **43/46 (93.5%)** | 3, all equivalent in effect |
@@ -1160,6 +1166,57 @@ nobody looks at on the day it stops being. It is now a redirect, held by a
 test that forbids piping any `tools/` script into anything. The four other
 pipes in these workflows are safe and the test does not flag them: their
 failing-capable command is the last one, so its status is the step's.
+
+## What a well-tested module's remaining gaps look like
+
+`scopes/` was swept whole -- six modules, 1,678 lines, reach 22 -- because of
+its position rather than its score: it decides which rows and columns every
+metric sees, so a slice built from the wrong rows makes every number computed
+on it wrong, and makes it wrong quietly, with a plausible value.
+
+It came in high. `helpers.py` 25 of 25 and `grouped.py` 6 of 6 held without a
+line written. The seven survivors were not scattered through the logic; they
+sat at edges -- a boundary comparison, two early-return guards, a branch on
+the number of grouping keys. That is the shape a well-tested module's gaps
+take, and it is worth naming, because it is the opposite of the shape a
+badly-tested one takes. A module at 55% survives in its main paths: the tests
+call the function and assert that it returned something. A module at 88%
+survives only where the inputs are hard to reach, which means the remaining
+work is fixture design, not assertion design.
+
+Five were real:
+
+- `_sampling_advice` guards on `opts.n is None or rows is None or opts.n <=
+  rows`, three clauses and a boundary, and none of the four was held. The
+  advice exists because a fixed `n` on a table that varies in size dies with
+  Polars' own message, which names `with_replacement` -- the one way out that
+  changes the statistics -- and neither of the two that do not. The boundary
+  is the interesting half: `n` equal to the row count is a sample that works,
+  and advice there would teach the reader to skip the advice that matters.
+- `_validate_range_columns` returns early on `not column_range or not
+  available_columns`, and both halves were free. Tightening it either sends
+  `None` to `str.split`, or checks every named column against an empty schema
+  and reports all of them missing from a range that may be correct.
+- The correlation scope's `len(opts.group_by) == 1` decides whether slice
+  metadata carries `region="north"` or `region=("north",)`. Everything
+  downstream keys, groups and prints on that field.
+
+Two are equivalent, and were checked rather than assumed -- `min_ts is None
+or max_ts is None` over a single column, whose two operands are the same
+predicate written twice; and `len(filtered) < len(in_range)`, where the case
+the mutant adds is a `select` of the list the frame already has.
+
+The fixtures were chosen against a pattern in four of this session's own
+tests, each of which passed while holding nothing because the fixture
+collapsed the distinction under test: a duration starting at zero, where
+`end - start` and `end + start` agree; a metric name that appears nowhere, so
+absence proves nothing; a message both branches produce. The rule that falls
+out is short enough to apply every time: **pick inputs where the correct and
+the mutated answer differ in shape, not merely in value.** Two grouping
+columns rather than one, so a collapsed branch returns the wrong type. A row
+count that is neither zero nor equal to the sample size, so neither the
+boundary nor the empty case can stand in for the general one.
+
 
 ## Deliberately absent
 

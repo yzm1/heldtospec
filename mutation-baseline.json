@@ -96,6 +96,61 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
+      "src/heldtospec/document.py": "24775e86b160dfe117b48ed5c307a8a16f1818b7829cdc612f56a796cf0c84ef",
+      "tests/unit/test_a_config_shorthand_becomes_a_real_check.py": "cfe0943b4a82918ea5ff2233c7c3c945e43d3e99ca033bca76fe9130d635db0f",
+      "tests/unit/test_document_nan_bounds.py": "c43f06c1d483b7f51424cfa2404c1f3bb82e824f120e57a82b8cc8cb1a3d9ec7",
+      "tests/unit/test_document_validation.py": "ddea8685baf125b0869195972052efe09a256fada117eab3a00c409e7097a529",
+      "tests/unit/test_which_node_a_document_path_selects.py": "0563fbfaae2aa2764e279dde5f4388453913c495dd937f3b0228250923488bf2"
+    },
+    "killed": 88,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/document.py",
+    "mutants": 90,
+    "reach": [
+      "tests/unit/test_a_config_shorthand_becomes_a_real_check.py",
+      "tests/unit/test_document_nan_bounds.py",
+      "tests/unit/test_document_validation.py",
+      "tests/unit/test_which_node_a_document_path_selects.py"
+    ],
+    "survivors": [
+      {
+        "from": "<",
+        "line": 64,
+        "to": "<="
+      },
+      {
+        "from": ">=",
+        "line": 155,
+        "to": ">"
+      }
+    ]
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/history/store.py": "56c2c3ed8ed75d00be6dc61db895fb11d0ab3346ac5c50255cb688f94bcd700f",
+      "tests/cli/test_history_persistence.py": "38284b8ab8952f144cbb1ee25961e413933f0a78ce74874fdb486cc5062708ae",
+      "tests/integration/test_baseline_comparison_enforces.py": "c9bed3cf49d971a6eaa79c3b49e1a5bc8223119ab562a16c7678013c5e45f6b2",
+      "tests/integration/test_sampled_runs_do_not_poison_baselines.py": "dbb5fa279e193d76e245c1883eb6fb76fe857a983435ba4edc506783f7e5ebbe",
+      "tests/property/test_the_history_store_matches_a_model.py": "52fc883fdc60d5f839f0d1b45a399d98c4aefd79a699eca10ff36fbe18340f95",
+      "tests/unit/test_history_store.py": "2c67e1403284d3f82fb8fc81e34a9132b7dbb658d8a547cca7e2f55e0ec8e4bd"
+    },
+    "killed": 6,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/history/store.py",
+    "mutants": 6,
+    "reach": [
+      "tests/cli/test_history_persistence.py",
+      "tests/integration/test_baseline_comparison_enforces.py",
+      "tests/integration/test_sampled_runs_do_not_poison_baselines.py",
+      "tests/property/test_the_history_store_matches_a_model.py",
+      "tests/unit/test_history_store.py"
+    ],
+    "survivors": []
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
       "src/heldtospec/output/base.py": "b7fd475f529902abfd37c160d606440fec7689d7f993b54870bb648b8c130470",
       "tests/unit/test_output_file_permissions.py": "527a4871667ed90384a5c0d1bc1de40357e9f9dad296d9c37f9c8b7e2e7f3241",
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff"
@@ -321,6 +376,300 @@
         "to": ">="
       }
     ]
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/schema_cache.py": "2b14de9948c09bb6209933b752473bac1bd1a14648940626908e6a2b679e3f6f",
+      "tests/integration/test_schema_cache_covers_every_text_format.py": "cf880aed0176bde603f8e40dcd93443d6c1d5a924ca3451a50656159adcbbe68",
+      "tests/unit/test_fips_safe_hashing.py": "c0105f4448d6ee4ec2266da0c8fe65ae8477cd55427642927917f1be5e06d1f4",
+      "tests/unit/test_ingest_schema_cache_not_poisoned.py": "14ff0bfe48e35c3a7211903e8eda05a30d244b4fd56e4c55d39d863c21318c8b",
+      "tests/unit/test_schema_cache_integration.py": "c952aebd9bd05760261f02f63bb30a5f53264899005fc6079fa85408e926ddc9",
+      "tests/unit/test_schema_cache_staleness.py": "06ca42c63e39db43e1da4965802493bcd23f0509eda0afc06b8b93e5eeec4a3f"
+    },
+    "killed": 22,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/schema_cache.py",
+    "mutants": 22,
+    "reach": [
+      "tests/integration/test_schema_cache_covers_every_text_format.py",
+      "tests/unit/test_fips_safe_hashing.py",
+      "tests/unit/test_ingest_schema_cache_not_poisoned.py",
+      "tests/unit/test_schema_cache_integration.py",
+      "tests/unit/test_schema_cache_staleness.py"
+    ],
+    "survivors": []
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/scopes/helpers.py": "5d1c7250d3560852a64157c5e864808cfab1a40cd1aa0a9372ecaa5e0ef2bee1",
+      "tests/unit/test_a_scope_reads_the_options_it_was_given.py": "c7b86604e6378c70837e93ee32d03f8e7e4f05ffd58c26285b39d3dc8a1e5f9f",
+      "tests/unit/test_an_empty_slice_is_skipped_not_measured.py": "a4a67cf745146fc54a636340ab194a722f9cd781930b0d90e0c060c26f3dd566",
+      "tests/unit/test_column_filtering.py": "3de3a960a4d8fb5aadb79423b622719f0789801b82f533a32e0d90d05a6a7826",
+      "tests/unit/test_resolve_columns.py": "bfc9ae46779097d92e1cf7daf28cbddd16b646088156c1ead607046609ea5908",
+      "tests/unit/test_scope_aliases.py": "e2a00a89b0a1e057ae7832b3ad42ac9c2a04014c83ef48eebba9a781be703d87",
+      "tests/unit/test_scope_capabilities_match_dispatch.py": "d4ccf923cbb2244195f44a15110d26a42db7b7ef1b7978e13f1cfaf82ec9b790",
+      "tests/unit/test_scope_helpers.py": "ce0ee3c1f5011532a3088db3aee41592c97e4429293a746e333707455e470f8a",
+      "tests/unit/test_scope_option_errors_are_readable.py": "a9b05e84775baeb70a09f395e469c1eaf7140452e616d43ffc66dab98b7bc934",
+      "tests/unit/test_scope_slice_meta_keys.py": "1ff06e4576a766c04c43b0acd041bc030fd541960151a77560b47fed3daada39",
+      "tests/unit/test_scope_strategies.py": "1bd55fbe2c1c8d7ddf296edb0316a7e63fd65884fcfbddf57e93ac686a99e463",
+      "tests/unit/test_scope_strategies_partitioned.py": "6453c7afb666b181883ca5b9a4618556baa187ee9da491e76375b9566ba78d8f",
+      "tests/unit/test_scope_strategies_windowed.py": "5750e69fc767c479cdd07727a4c51985ef085d816191bb1c6aef57ef02dbb95a",
+      "tests/unit/test_what_a_scope_says_when_it_cannot_slice.py": "c68bc4ee79eb3f54558578caa638e07986ff8ccff55cdb186677c6a983eac935"
+    },
+    "killed": 25,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/scopes/helpers.py",
+    "mutants": 25,
+    "reach": [
+      "tests/unit/test_a_scope_reads_the_options_it_was_given.py",
+      "tests/unit/test_an_empty_slice_is_skipped_not_measured.py",
+      "tests/unit/test_column_filtering.py",
+      "tests/unit/test_resolve_columns.py",
+      "tests/unit/test_scope_aliases.py",
+      "tests/unit/test_scope_capabilities_match_dispatch.py",
+      "tests/unit/test_scope_helpers.py",
+      "tests/unit/test_scope_option_errors_are_readable.py",
+      "tests/unit/test_scope_slice_meta_keys.py",
+      "tests/unit/test_scope_strategies.py",
+      "tests/unit/test_scope_strategies_partitioned.py",
+      "tests/unit/test_scope_strategies_windowed.py",
+      "tests/unit/test_what_a_scope_says_when_it_cannot_slice.py"
+    ],
+    "survivors": []
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/scopes/strategies/correlation.py": "e6aaface00a3dff5bf31e8a55678f3f7f43278622c24f00624c17851458a564b",
+      "tests/unit/test_a_scope_reads_the_options_it_was_given.py": "c7b86604e6378c70837e93ee32d03f8e7e4f05ffd58c26285b39d3dc8a1e5f9f",
+      "tests/unit/test_an_empty_slice_is_skipped_not_measured.py": "a4a67cf745146fc54a636340ab194a722f9cd781930b0d90e0c060c26f3dd566",
+      "tests/unit/test_column_filtering.py": "3de3a960a4d8fb5aadb79423b622719f0789801b82f533a32e0d90d05a6a7826",
+      "tests/unit/test_resolve_columns.py": "bfc9ae46779097d92e1cf7daf28cbddd16b646088156c1ead607046609ea5908",
+      "tests/unit/test_scope_aliases.py": "e2a00a89b0a1e057ae7832b3ad42ac9c2a04014c83ef48eebba9a781be703d87",
+      "tests/unit/test_scope_capabilities_match_dispatch.py": "d4ccf923cbb2244195f44a15110d26a42db7b7ef1b7978e13f1cfaf82ec9b790",
+      "tests/unit/test_scope_helpers.py": "ce0ee3c1f5011532a3088db3aee41592c97e4429293a746e333707455e470f8a",
+      "tests/unit/test_scope_option_errors_are_readable.py": "a9b05e84775baeb70a09f395e469c1eaf7140452e616d43ffc66dab98b7bc934",
+      "tests/unit/test_scope_slice_meta_keys.py": "1ff06e4576a766c04c43b0acd041bc030fd541960151a77560b47fed3daada39",
+      "tests/unit/test_scope_strategies.py": "1bd55fbe2c1c8d7ddf296edb0316a7e63fd65884fcfbddf57e93ac686a99e463",
+      "tests/unit/test_scope_strategies_partitioned.py": "6453c7afb666b181883ca5b9a4618556baa187ee9da491e76375b9566ba78d8f",
+      "tests/unit/test_scope_strategies_windowed.py": "5750e69fc767c479cdd07727a4c51985ef085d816191bb1c6aef57ef02dbb95a",
+      "tests/unit/test_what_a_scope_says_when_it_cannot_slice.py": "c68bc4ee79eb3f54558578caa638e07986ff8ccff55cdb186677c6a983eac935"
+    },
+    "killed": 9,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/scopes/strategies/correlation.py",
+    "mutants": 9,
+    "reach": [
+      "tests/unit/test_a_scope_reads_the_options_it_was_given.py",
+      "tests/unit/test_an_empty_slice_is_skipped_not_measured.py",
+      "tests/unit/test_column_filtering.py",
+      "tests/unit/test_resolve_columns.py",
+      "tests/unit/test_scope_aliases.py",
+      "tests/unit/test_scope_capabilities_match_dispatch.py",
+      "tests/unit/test_scope_helpers.py",
+      "tests/unit/test_scope_option_errors_are_readable.py",
+      "tests/unit/test_scope_slice_meta_keys.py",
+      "tests/unit/test_scope_strategies.py",
+      "tests/unit/test_scope_strategies_partitioned.py",
+      "tests/unit/test_scope_strategies_windowed.py",
+      "tests/unit/test_what_a_scope_says_when_it_cannot_slice.py"
+    ],
+    "survivors": []
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/scopes/strategies/grouped.py": "c475666a8b519747eb5edea094a7a1da8856f0277bab6a04c4979a1e94d7e387",
+      "tests/unit/test_a_scope_reads_the_options_it_was_given.py": "c7b86604e6378c70837e93ee32d03f8e7e4f05ffd58c26285b39d3dc8a1e5f9f",
+      "tests/unit/test_an_empty_slice_is_skipped_not_measured.py": "a4a67cf745146fc54a636340ab194a722f9cd781930b0d90e0c060c26f3dd566",
+      "tests/unit/test_column_filtering.py": "3de3a960a4d8fb5aadb79423b622719f0789801b82f533a32e0d90d05a6a7826",
+      "tests/unit/test_resolve_columns.py": "bfc9ae46779097d92e1cf7daf28cbddd16b646088156c1ead607046609ea5908",
+      "tests/unit/test_scope_aliases.py": "e2a00a89b0a1e057ae7832b3ad42ac9c2a04014c83ef48eebba9a781be703d87",
+      "tests/unit/test_scope_capabilities_match_dispatch.py": "d4ccf923cbb2244195f44a15110d26a42db7b7ef1b7978e13f1cfaf82ec9b790",
+      "tests/unit/test_scope_helpers.py": "ce0ee3c1f5011532a3088db3aee41592c97e4429293a746e333707455e470f8a",
+      "tests/unit/test_scope_option_errors_are_readable.py": "a9b05e84775baeb70a09f395e469c1eaf7140452e616d43ffc66dab98b7bc934",
+      "tests/unit/test_scope_slice_meta_keys.py": "1ff06e4576a766c04c43b0acd041bc030fd541960151a77560b47fed3daada39",
+      "tests/unit/test_scope_strategies.py": "1bd55fbe2c1c8d7ddf296edb0316a7e63fd65884fcfbddf57e93ac686a99e463",
+      "tests/unit/test_scope_strategies_partitioned.py": "6453c7afb666b181883ca5b9a4618556baa187ee9da491e76375b9566ba78d8f",
+      "tests/unit/test_scope_strategies_windowed.py": "5750e69fc767c479cdd07727a4c51985ef085d816191bb1c6aef57ef02dbb95a",
+      "tests/unit/test_what_a_scope_says_when_it_cannot_slice.py": "c68bc4ee79eb3f54558578caa638e07986ff8ccff55cdb186677c6a983eac935"
+    },
+    "killed": 6,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/scopes/strategies/grouped.py",
+    "mutants": 6,
+    "reach": [
+      "tests/unit/test_a_scope_reads_the_options_it_was_given.py",
+      "tests/unit/test_an_empty_slice_is_skipped_not_measured.py",
+      "tests/unit/test_column_filtering.py",
+      "tests/unit/test_resolve_columns.py",
+      "tests/unit/test_scope_aliases.py",
+      "tests/unit/test_scope_capabilities_match_dispatch.py",
+      "tests/unit/test_scope_helpers.py",
+      "tests/unit/test_scope_option_errors_are_readable.py",
+      "tests/unit/test_scope_slice_meta_keys.py",
+      "tests/unit/test_scope_strategies.py",
+      "tests/unit/test_scope_strategies_partitioned.py",
+      "tests/unit/test_scope_strategies_windowed.py",
+      "tests/unit/test_what_a_scope_says_when_it_cannot_slice.py"
+    ],
+    "survivors": []
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/scopes/strategies/sampled.py": "45be0cab037a24455eaa55498780cdb66b9a5c0f807cffd40fed549bd5eee4eb",
+      "tests/unit/test_a_scope_reads_the_options_it_was_given.py": "c7b86604e6378c70837e93ee32d03f8e7e4f05ffd58c26285b39d3dc8a1e5f9f",
+      "tests/unit/test_an_empty_slice_is_skipped_not_measured.py": "a4a67cf745146fc54a636340ab194a722f9cd781930b0d90e0c060c26f3dd566",
+      "tests/unit/test_column_filtering.py": "3de3a960a4d8fb5aadb79423b622719f0789801b82f533a32e0d90d05a6a7826",
+      "tests/unit/test_resolve_columns.py": "bfc9ae46779097d92e1cf7daf28cbddd16b646088156c1ead607046609ea5908",
+      "tests/unit/test_scope_aliases.py": "e2a00a89b0a1e057ae7832b3ad42ac9c2a04014c83ef48eebba9a781be703d87",
+      "tests/unit/test_scope_capabilities_match_dispatch.py": "d4ccf923cbb2244195f44a15110d26a42db7b7ef1b7978e13f1cfaf82ec9b790",
+      "tests/unit/test_scope_helpers.py": "ce0ee3c1f5011532a3088db3aee41592c97e4429293a746e333707455e470f8a",
+      "tests/unit/test_scope_option_errors_are_readable.py": "a9b05e84775baeb70a09f395e469c1eaf7140452e616d43ffc66dab98b7bc934",
+      "tests/unit/test_scope_slice_meta_keys.py": "1ff06e4576a766c04c43b0acd041bc030fd541960151a77560b47fed3daada39",
+      "tests/unit/test_scope_strategies.py": "1bd55fbe2c1c8d7ddf296edb0316a7e63fd65884fcfbddf57e93ac686a99e463",
+      "tests/unit/test_scope_strategies_partitioned.py": "6453c7afb666b181883ca5b9a4618556baa187ee9da491e76375b9566ba78d8f",
+      "tests/unit/test_scope_strategies_windowed.py": "5750e69fc767c479cdd07727a4c51985ef085d816191bb1c6aef57ef02dbb95a",
+      "tests/unit/test_what_a_scope_says_when_it_cannot_slice.py": "c68bc4ee79eb3f54558578caa638e07986ff8ccff55cdb186677c6a983eac935"
+    },
+    "killed": 12,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/scopes/strategies/sampled.py",
+    "mutants": 12,
+    "reach": [
+      "tests/unit/test_a_scope_reads_the_options_it_was_given.py",
+      "tests/unit/test_an_empty_slice_is_skipped_not_measured.py",
+      "tests/unit/test_column_filtering.py",
+      "tests/unit/test_resolve_columns.py",
+      "tests/unit/test_scope_aliases.py",
+      "tests/unit/test_scope_capabilities_match_dispatch.py",
+      "tests/unit/test_scope_helpers.py",
+      "tests/unit/test_scope_option_errors_are_readable.py",
+      "tests/unit/test_scope_slice_meta_keys.py",
+      "tests/unit/test_scope_strategies.py",
+      "tests/unit/test_scope_strategies_partitioned.py",
+      "tests/unit/test_scope_strategies_windowed.py",
+      "tests/unit/test_what_a_scope_says_when_it_cannot_slice.py"
+    ],
+    "survivors": []
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/scopes/strategies/slice.py": "f2cec639d34267e2ba412582c290aa6397d044c992f065ec8f8de77c4365372b",
+      "tests/unit/test_a_scope_reads_the_options_it_was_given.py": "c7b86604e6378c70837e93ee32d03f8e7e4f05ffd58c26285b39d3dc8a1e5f9f",
+      "tests/unit/test_an_empty_slice_is_skipped_not_measured.py": "a4a67cf745146fc54a636340ab194a722f9cd781930b0d90e0c060c26f3dd566",
+      "tests/unit/test_column_filtering.py": "3de3a960a4d8fb5aadb79423b622719f0789801b82f533a32e0d90d05a6a7826",
+      "tests/unit/test_resolve_columns.py": "bfc9ae46779097d92e1cf7daf28cbddd16b646088156c1ead607046609ea5908",
+      "tests/unit/test_scope_aliases.py": "e2a00a89b0a1e057ae7832b3ad42ac9c2a04014c83ef48eebba9a781be703d87",
+      "tests/unit/test_scope_capabilities_match_dispatch.py": "d4ccf923cbb2244195f44a15110d26a42db7b7ef1b7978e13f1cfaf82ec9b790",
+      "tests/unit/test_scope_helpers.py": "ce0ee3c1f5011532a3088db3aee41592c97e4429293a746e333707455e470f8a",
+      "tests/unit/test_scope_option_errors_are_readable.py": "a9b05e84775baeb70a09f395e469c1eaf7140452e616d43ffc66dab98b7bc934",
+      "tests/unit/test_scope_slice_meta_keys.py": "1ff06e4576a766c04c43b0acd041bc030fd541960151a77560b47fed3daada39",
+      "tests/unit/test_scope_strategies.py": "1bd55fbe2c1c8d7ddf296edb0316a7e63fd65884fcfbddf57e93ac686a99e463",
+      "tests/unit/test_scope_strategies_partitioned.py": "6453c7afb666b181883ca5b9a4618556baa187ee9da491e76375b9566ba78d8f",
+      "tests/unit/test_scope_strategies_windowed.py": "5750e69fc767c479cdd07727a4c51985ef085d816191bb1c6aef57ef02dbb95a",
+      "tests/unit/test_what_a_scope_says_when_it_cannot_slice.py": "c68bc4ee79eb3f54558578caa638e07986ff8ccff55cdb186677c6a983eac935"
+    },
+    "killed": 16,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/scopes/strategies/slice.py",
+    "mutants": 17,
+    "reach": [
+      "tests/unit/test_a_scope_reads_the_options_it_was_given.py",
+      "tests/unit/test_an_empty_slice_is_skipped_not_measured.py",
+      "tests/unit/test_column_filtering.py",
+      "tests/unit/test_resolve_columns.py",
+      "tests/unit/test_scope_aliases.py",
+      "tests/unit/test_scope_capabilities_match_dispatch.py",
+      "tests/unit/test_scope_helpers.py",
+      "tests/unit/test_scope_option_errors_are_readable.py",
+      "tests/unit/test_scope_slice_meta_keys.py",
+      "tests/unit/test_scope_strategies.py",
+      "tests/unit/test_scope_strategies_partitioned.py",
+      "tests/unit/test_scope_strategies_windowed.py",
+      "tests/unit/test_what_a_scope_says_when_it_cannot_slice.py"
+    ],
+    "survivors": [
+      {
+        "from": "<",
+        "line": 130,
+        "to": "<="
+      }
+    ]
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/scopes/strategies/windowed.py": "34551c991ff8960cf3113f7fed1ed17f6c1db1fdaa55b4c6a0ad55cce55f7032",
+      "tests/unit/test_a_scope_reads_the_options_it_was_given.py": "c7b86604e6378c70837e93ee32d03f8e7e4f05ffd58c26285b39d3dc8a1e5f9f",
+      "tests/unit/test_an_empty_slice_is_skipped_not_measured.py": "a4a67cf745146fc54a636340ab194a722f9cd781930b0d90e0c060c26f3dd566",
+      "tests/unit/test_column_filtering.py": "3de3a960a4d8fb5aadb79423b622719f0789801b82f533a32e0d90d05a6a7826",
+      "tests/unit/test_resolve_columns.py": "bfc9ae46779097d92e1cf7daf28cbddd16b646088156c1ead607046609ea5908",
+      "tests/unit/test_scope_aliases.py": "e2a00a89b0a1e057ae7832b3ad42ac9c2a04014c83ef48eebba9a781be703d87",
+      "tests/unit/test_scope_capabilities_match_dispatch.py": "d4ccf923cbb2244195f44a15110d26a42db7b7ef1b7978e13f1cfaf82ec9b790",
+      "tests/unit/test_scope_helpers.py": "ce0ee3c1f5011532a3088db3aee41592c97e4429293a746e333707455e470f8a",
+      "tests/unit/test_scope_option_errors_are_readable.py": "a9b05e84775baeb70a09f395e469c1eaf7140452e616d43ffc66dab98b7bc934",
+      "tests/unit/test_scope_slice_meta_keys.py": "1ff06e4576a766c04c43b0acd041bc030fd541960151a77560b47fed3daada39",
+      "tests/unit/test_scope_strategies.py": "1bd55fbe2c1c8d7ddf296edb0316a7e63fd65884fcfbddf57e93ac686a99e463",
+      "tests/unit/test_scope_strategies_partitioned.py": "6453c7afb666b181883ca5b9a4618556baa187ee9da491e76375b9566ba78d8f",
+      "tests/unit/test_scope_strategies_windowed.py": "5750e69fc767c479cdd07727a4c51985ef085d816191bb1c6aef57ef02dbb95a",
+      "tests/unit/test_what_a_scope_says_when_it_cannot_slice.py": "c68bc4ee79eb3f54558578caa638e07986ff8ccff55cdb186677c6a983eac935"
+    },
+    "killed": 10,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/scopes/strategies/windowed.py",
+    "mutants": 11,
+    "reach": [
+      "tests/unit/test_a_scope_reads_the_options_it_was_given.py",
+      "tests/unit/test_an_empty_slice_is_skipped_not_measured.py",
+      "tests/unit/test_column_filtering.py",
+      "tests/unit/test_resolve_columns.py",
+      "tests/unit/test_scope_aliases.py",
+      "tests/unit/test_scope_capabilities_match_dispatch.py",
+      "tests/unit/test_scope_helpers.py",
+      "tests/unit/test_scope_option_errors_are_readable.py",
+      "tests/unit/test_scope_slice_meta_keys.py",
+      "tests/unit/test_scope_strategies.py",
+      "tests/unit/test_scope_strategies_partitioned.py",
+      "tests/unit/test_scope_strategies_windowed.py",
+      "tests/unit/test_what_a_scope_says_when_it_cannot_slice.py"
+    ],
+    "survivors": [
+      {
+        "from": "or",
+        "line": 84,
+        "to": "and"
+      }
+    ]
+  },
+  {
+    "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
+    "hashes": {
+      "src/heldtospec/validation/converter.py": "b14f69a293cc5912279d6b6cf08f82b4f1126329f5fb8035781961cc0b11de81",
+      "tests/unit/test_raw_violations_keeps_its_type.py": "a8c35f2820e79c2558288d3e56f2cf24124426a144d7d56234eae5be3713e648",
+      "tests/unit/validation/test_formatters.py": "3ce3cfb8fb79d23202517593f3cd06e85b32c5ab639a0aa8ed9aec08ec61f3c4",
+      "tests/unit/validation/test_report_reads_the_real_columns.py": "7bb3925afaf34c11b7c80a85197a6ecc37edeb8384b72ceb3260072d34cdd4c6",
+      "tests/unit/validation/test_timestamp_awareness.py": "6cb20a6421cc3890cb1628ade99d1069590215bc9948506a00b266ec6ecacd8f",
+      "tests/unit/validation/test_validation_models.py": "a2a6b1890cd035f0527b1919f8fd2502e514192716b6b0a6b52d1bf05b955bef",
+      "tests/unit/validation/test_which_row_a_violation_attaches_to.py": "c42432540d07819e6d25efe2120b968513df8904ccd9a6f69c2aa169b66e1165"
+    },
+    "killed": 26,
+    "measured_at": "2026-09-06",
+    "module": "src/heldtospec/validation/converter.py",
+    "mutants": 26,
+    "reach": [
+      "tests/unit/test_raw_violations_keeps_its_type.py",
+      "tests/unit/validation/test_formatters.py",
+      "tests/unit/validation/test_report_reads_the_real_columns.py",
+      "tests/unit/validation/test_timestamp_awareness.py",
+      "tests/unit/validation/test_validation_models.py",
+      "tests/unit/validation/test_which_row_a_violation_attaches_to.py"
+    ],
+    "survivors": []
   },
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
