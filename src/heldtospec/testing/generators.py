@@ -251,7 +251,14 @@ def generate_null_column(
         for idx in null_indices:
             values[idx] = None
 
-    return pl.Series(column.name, values)
+    # The dtype has to be carried across explicitly. Inferring it from the
+    # values collapses a fully-nulled column to `Null`:
+    #
+    #     generate_null_column(pl.Series("a", [1, 2, 3]), 1.0).dtype -> Null
+    #
+    # which is not an Int64 column that happens to be empty, and any schema
+    # assertion written against the generated frame is then wrong.
+    return pl.Series(column.name, values, dtype=column.dtype)
 
 
 def generate_dataframe_with_nulls(
@@ -287,11 +294,32 @@ def generate_dataframe_with_nulls(
     if hasattr(df, "collect"):
         df = df.collect()
 
+    # A name that is not a column produced a frame with no nulls and no
+    # complaint, so `null_columns={"amont": 0.5}` handed back exactly the
+    # frame that went in and the caller's test asserted on data without the
+    # property it had asked for.
+    unknown = sorted(set(null_columns) - set(df.columns))
+    if unknown:
+        raise ValueError(
+            f"null_columns names {unknown}, which the frame does not have. "
+            f"Available: {list(df.columns)}"
+        )
+
     result_columns = {}
-    for col_name in df.columns:
+    for offset, col_name in enumerate(df.columns):
         col = df[col_name]
         if col_name in null_columns:
-            col = generate_null_column(col, null_columns[col_name], seed=seed)
+            # Each column needs its own seed. Sharing one made the null masks
+            # identical wherever the fractions matched -- two columns at 0.5
+            # over ten rows nulled the same five rows, so five rows carried a
+            # null rather than the seven or eight independent draws give. A
+            # generator for testing null handling that cannot produce
+            # independent nulls is worse than an unseeded one.
+            col = generate_null_column(
+                col,
+                null_columns[col_name],
+                seed=None if seed is None else seed + offset,
+            )
         result_columns[col_name] = col
 
     return pl.DataFrame(result_columns)

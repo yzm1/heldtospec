@@ -9,6 +9,15 @@ import pytest
 import yaml
 
 
+_DECLARED_DTYPES: dict[str, "pl.DataType"] = {
+    "int": pl.Int64(),
+    "float": pl.Float64(),
+    "str": pl.String(),
+    "bool": pl.Boolean(),
+    "date": pl.Date(),
+}
+
+
 def create_sample_dataframe(
     rows: int = 100,
     columns: dict[str, str] | None = None,
@@ -62,6 +71,12 @@ def create_sample_dataframe(
         columns = {"id": "int", "value": "float", "category": "str"}
 
     data: dict[str, list[Any]] = {}
+    # The declared types are carried through as a schema rather than left to
+    # inference. A column the caller asked for as "int" came back as `Null`
+    # once every one of its values was nulled -- so `nulls=1.0` silently
+    # changed the schema of the frame, and a plugin test written against it
+    # was asserting on a type the fixture was never asked for.
+    schema: dict[str, pl.DataType] = {}
 
     for col_name, col_type in columns.items():
         vals: list[Any]
@@ -90,8 +105,9 @@ def create_sample_dataframe(
                 vals[idx] = None
 
         data[col_name] = vals
+        schema[col_name] = _DECLARED_DTYPES[col_type]
 
-    return pl.LazyFrame(data)
+    return pl.LazyFrame(data, schema=schema)
 
 
 def create_temp_csv(
