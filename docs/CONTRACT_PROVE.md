@@ -84,6 +84,38 @@ longer match the contract: the recorded verdicts are not wrong, they are about
 promises that have since changed, and treating them as passes would let a
 contract be edited out from under its own evidence.
 
+## Pinning what cannot be fixed
+
+Some promises genuinely cannot be counterexampled: an arbitrary `expr`, a
+parent table that lives in another warehouse, a violation the storage type
+cannot represent. Listed as failures on every run, they become a number people
+learn to filter — and a report nobody reads protects nothing.
+
+Record the expectation in the register instead, and the gate holds it as a
+baseline:
+
+```json
+{
+  "clause": "notes/expr",
+  "verdict": "ungradeable",
+  "expected_verdict": "ungradeable",
+  "reason": "counterexample needs a hand-written fixture; see fixtures/notes_bad.parquet"
+}
+```
+
+An expectation **pins one verdict**. It is not a mute button:
+
+| Recorded | Now | Gate |
+|---|---|---|
+| `undefended` (expected) | `undefended` | passes — this is the baseline |
+| `undefended` (expected) | `sound` | passes, reported as an improvement so the floor can rise |
+| `undefended` (expected) | `vacuous` | **fails** — a different defect, and the record no longer describes the clause |
+| `sound` | `undefended` | **fails** — an expectation cannot pre-authorise losing a defence |
+
+That third row is the point. `undefended` means no check was built; `vacuous`
+means one was and it cannot fail. Somebody added a check that does not work,
+and a pin that accepted any bad verdict would call that unchanged.
+
 ## Grading a dbt project
 
 dbt's four generic tests are the same promises under other names. The adapter

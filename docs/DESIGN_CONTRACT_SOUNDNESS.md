@@ -156,7 +156,7 @@ a diff on every regeneration cannot be used as a baseline.
 
 ## Revisions the build forced
 
-Six things in the original design turned out to be wrong. They are recorded
+Seven things in the original design turned out to be wrong. They are recorded
 because a design that quietly absorbs its own corrections teaches nothing.
 
 **1. `misattributed` is unreachable from a contract.** The design called it the
@@ -198,6 +198,16 @@ produced by some test, so the gap cannot reopen.
 violation and lets the build through. A shadow project that omitted it graded
 every warn-severity test `sound` — systematically flattering, and invisible
 without a project that used one. Behavioural config now travels with the test.
+
+**7. `expected_verdict` was a silencer, not a pin.** Described three times in
+the RFC as the mechanism that turns an unfixable finding into a ratchet,
+implemented, and covered by no test — found by surveying this package's
+documented promises against its suite. It also did not work: an expectation for
+one actionable verdict silently accepted *any* other actionable verdict, so a
+clause recorded `undefended` would pass the gate after a later broken check
+turned it `vacuous`. An expectation now names one verdict; two *acceptable*
+states differing still falls through, because neither is a defect and the run's
+own ungraded count already shows it.
 
 ## Adapters
 

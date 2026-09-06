@@ -158,6 +158,28 @@ def compare(committed: dict[str, Any], result: ProofResult) -> GateResult:
                     "cannot slip back.",
                 )
             )
+        elif not was_ok and not now_ok:
+            # Both states are defects, and they are different ones. Passing
+            # here would make `expected_verdict` a way to silence a clause
+            # permanently rather than pin it: record `undefended`, and a later
+            # broken check that turns it `vacuous` would slip through green.
+            # An expectation names one verdict, and any other defect is
+            # reported.
+            #
+            # Two *acceptable* states differing -- `ungradeable` becoming
+            # `sound`, say -- deliberately falls through to nothing. Neither is
+            # a defect, the next write refreshes the record, and the change is
+            # already visible in the run's own ungraded count. Failing a gate
+            # on it would be noise.
+            regressions.append(
+                Drift(
+                    current.clause,
+                    "changed",
+                    f"{current.clause} was recorded as {expected} and is now "
+                    f"{current.verdict}. Both need work, but the register no "
+                    f"longer describes the clause: {current.detail}",
+                )
+            )
 
     for orphan, previous in baseline.items():
         stale.append(

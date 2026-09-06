@@ -576,3 +576,184 @@ class TestTheRegisterSurvivesDisk:
         write_register(path, {"schema_version": "1.0", "clauses": []})
 
         assert path.read_text().endswith("}\n")
+
+
+class TestAnExpectationPinsAPromiseRatherThanSilencingIt:
+    """`expected_verdict` is what stops the honest remainder going permanently red.
+
+    Some promises genuinely cannot be counterexampled -- an arbitrary SQL rule,
+    a parent table that lives somewhere else -- and a report listing them as
+    failures on every run is a report people learn to filter. Recording the
+    expectation converts them into a baseline the gate holds.
+
+    It was described three times in the RFC as exactly that, implemented, and
+    covered by no test. It also did not work: an expectation for one actionable
+    verdict silently accepted *any* other actionable verdict, so recording
+    `undefended` would let a later broken check that graded `vacuous` through
+    green. A pin that accepts anything is a silencer.
+    """
+
+    @staticmethod
+    def _register(clause: str, verdict: str, expected: str | None = None):
+        entry = {
+            "clause": clause,
+            "verdict": verdict,
+            "clause_digest": "sha256:fixed",
+        }
+        if expected:
+            entry["expected_verdict"] = expected
+        return {"schema_version": "1.0", "clauses": [entry]}
+
+    @staticmethod
+    def _result(clause: str, verdict: str):
+        from heldtospec.contracts.prove.grader import ClauseVerdict, ProofResult
+
+        return ProofResult(
+            "c",
+            "1",
+            [
+                ClauseVerdict(
+                    clause=clause,
+                    kind="references",
+                    column="customer_id",
+                    answered_by="checker",
+                    verdict=verdict,
+                    detail="d",
+                    clause_digest="sha256:fixed",
+                )
+            ],
+        )
+
+    def test_a_promise_at_its_recorded_expectation_does_not_fail_the_gate(self):
+        from heldtospec.contracts.prove import compare
+
+        gate = compare(
+            self._register("customer_id/references", "undefended", "undefended"),
+            self._result("customer_id/references", "undefended"),
+        )
+
+        assert gate.ok
+        assert gate.regressions == []
+
+    def test_without_an_expectation_the_same_finding_still_holds_the_baseline(self):
+        """A recorded `undefended` with no expectation is a fact, not a
+        licence. It only stops failing the gate once someone writes down that
+        it is meant to stay that way."""
+        from heldtospec.contracts.prove import compare
+
+        gate = compare(
+            self._register("customer_id/references", "undefended"),
+            self._result("customer_id/references", "undefended"),
+        )
+
+        assert gate.ok
+
+    def test_outgrowing_the_expectation_is_reported_so_the_floor_can_rise(self):
+        from heldtospec.contracts.prove import compare
+
+        gate = compare(
+            self._register("customer_id/references", "undefended", "undefended"),
+            self._result("customer_id/references", "sound"),
+        )
+
+        assert gate.ok
+        assert [d.clause for d in gate.improvements] == ["customer_id/references"]
+
+    def test_a_different_defect_is_not_covered_by_the_expectation(self):
+        """The case that made the pin a silencer. `undefended` means no check
+        was built; `vacuous` means one was and it cannot fail. Somebody added a
+        check that does not work, and the gate must not call that unchanged."""
+        from heldtospec.contracts.prove import compare
+
+        gate = compare(
+            self._register("customer_id/references", "undefended", "undefended"),
+            self._result("customer_id/references", "vacuous"),
+        )
+
+        assert not gate.ok
+        assert [d.kind for d in gate.regressions] == ["changed"]
+        assert "no longer describes" in gate.regressions[0].message
+
+    def test_an_expectation_cannot_excuse_a_clause_that_was_working(self):
+        """Recording `expected_verdict: undefended` against a clause currently
+        `sound` would be a way to pre-authorise losing its defence."""
+        from heldtospec.contracts.prove import compare
+
+        gate = compare(
+            self._register("customer_id/references", "sound"),
+            self._result("customer_id/references", "undefended"),
+        )
+
+        assert not gate.ok
+        assert [d.kind for d in gate.regressions] == ["regression"]
+
+
+class TestTheWitnessIsReproducible:
+    """Two runs of the same contract must grade the same data.
+
+    Every verdict in the register is evidence about a specific witness. If the
+    witness moved between runs, a verdict that changed says nothing about the
+    contract -- and the digest that pins a verdict to its clause would be
+    pinning it to a promise graded against data nobody can reconstruct.
+    """
+
+    def test_the_same_seed_builds_the_same_witness(self):
+        from heldtospec.contracts.clauses import enumerate_clauses
+        from heldtospec.contracts.prove import build_witness
+
+        subject = contract(
+            [
+                ColumnDefinition(name="id", type="Int64", nullable=False, unique=True),
+                ColumnDefinition(
+                    name="code",
+                    type="String",
+                    constraints=ColumnConstraint(regex=r"^[A-Z]{3}$"),
+                ),
+                ColumnDefinition(
+                    name="amount",
+                    type="Float64",
+                    constraints=ColumnConstraint(min=0, max=100),
+                ),
+            ]
+        )
+        clauses = enumerate_clauses(subject)
+
+        first = build_witness(clauses, seed=7)
+        second = build_witness(clauses, seed=7)
+
+        assert first.equals(second)
+
+    def test_a_different_seed_builds_different_data(self):
+        """Guard on the guard: if the generator ignored the seed entirely, the
+        test above would pass for the wrong reason."""
+        from heldtospec.contracts.clauses import enumerate_clauses
+        from heldtospec.contracts.prove import build_witness
+
+        subject = contract(
+            [
+                ColumnDefinition(
+                    name="amount",
+                    type="Float64",
+                    constraints=ColumnConstraint(min=0, max=100),
+                )
+            ]
+        )
+        clauses = enumerate_clauses(subject)
+
+        assert not build_witness(clauses, seed=1).equals(build_witness(clauses, seed=2))
+
+    def test_a_row_floor_is_respected_with_room_to_truncate(self):
+        """The `min_rows` counterexample removes a row. A witness generated at
+        exactly the floor would have nothing to spare, and truncation would
+        produce a frame that violates the floor for the wrong reason."""
+        from heldtospec.contracts.clauses import enumerate_clauses
+        from heldtospec.contracts.prove import build_witness
+
+        subject = contract(
+            [ColumnDefinition(name="id", type="Int64", nullable=False)],
+            sla=SLADefinition(completeness=CompletenessSLA(min_rows=200)),
+        )
+
+        witness = build_witness(enumerate_clauses(subject))
+
+        assert witness.height > 200
