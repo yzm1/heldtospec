@@ -2,8 +2,11 @@ import json
 
 import polars as pl
 
-from heldtospec.log import logger
 from heldtospec.metric_result import MetricResult
+from heldtospec.metrics.text_columns import (
+    TEXT_DTYPES,
+    resolve_text_column,
+)
 from heldtospec.registry import register
 
 #: Every metric here matches a pattern against text. Four of the six used to
@@ -19,34 +22,22 @@ from heldtospec.registry import register
 #:
 #: `basic_stats` settled this shape already (Finding 194): the wrong dtype is
 #: None with a warning, not an exception and not a score.
-STRING_DTYPES = (pl.String, pl.Utf8, pl.Categorical)
+#: Retained for compatibility; `text_columns.TEXT_DTYPES` is authoritative.
+STRING_DTYPES = TEXT_DTYPES
 
 
-def _text_column(df: pl.LazyFrame, metric_name: str) -> str | MetricResult:
-    """The single text column of a slice, or the result to return instead."""
-    schema = df.collect_schema()
-    names = schema.names()
-    if not names:
-        return MetricResult(value=None, error="No columns in slice - nothing to check.")
-    column = names[0]
-    dtype = schema[column]
-    if dtype not in STRING_DTYPES and dtype != pl.Null:
-        logger.warning(
-            "Metric '%s' applied to non-string column '%s' (type: %s). Returning None.",
-            metric_name,
-            column,
-            dtype,
-        )
-        # `value=None` and no `error`: an `error` fails the run, and at
-        # `scope: each_column` a text metric meets a numeric column as a matter
-        # of course. That is the shape `basic_stats` settled on for the mirror
-        # case, and since Finding 200 a threshold attached to a None is
-        # reported as unevaluated rather than silently skipped.
-        return MetricResult(
-            value=None,
-            details={"reason": f"Column '{column}' is not a string type ({dtype})"},
-        )
-    return column
+def _text_column(
+    df: pl.LazyFrame, metric_name: str
+) -> tuple[str, pl.LazyFrame] | MetricResult:
+    """The single text column of a slice, or the result to return instead.
+
+    Delegates to `metrics.text_columns`, which is the one definition of what
+    counts as text. This module's own list included `Categorical` while
+    `validity/strings.py`'s did not, and admitting it here without casting
+    made `.str` fail several lines later -- so a Categorical column failed the
+    run rather than being measured or skipped.
+    """
+    return resolve_text_column(df, metric_name)
 
 
 @register(description="Ratio (0-1) of values matching a valid email format")
@@ -74,9 +65,10 @@ class EmailFormatCheck:
     EMAIL_REGEX = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        col_name = _text_column(df, self.name)
-        if isinstance(col_name, MetricResult):
-            return col_name
+        resolved = _text_column(df, self.name)
+        if isinstance(resolved, MetricResult):
+            return resolved
+        col_name, df = resolved
 
         # Count total non-nulls
         total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
@@ -121,9 +113,10 @@ class UrlFormatCheck:
     URL_REGEX = r"^(http|https)://[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(/.*)?$"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        col_name = _text_column(df, self.name)
-        if isinstance(col_name, MetricResult):
-            return col_name
+        resolved = _text_column(df, self.name)
+        if isinstance(resolved, MetricResult):
+            return resolved
+        col_name, df = resolved
 
         total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
 
@@ -189,9 +182,10 @@ class UuidFormatCheck:
         if version is None:
             version = self.version
 
-        col_name = _text_column(df, self.name)
-        if isinstance(col_name, MetricResult):
-            return col_name
+        resolved = _text_column(df, self.name)
+        if isinstance(resolved, MetricResult):
+            return resolved
+        col_name, df = resolved
 
         # UUID regex
         if version == 4:
@@ -238,9 +232,10 @@ class JsonParseableCheck:
     name = "json_parseable"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        col_name = _text_column(df, self.name)
-        if isinstance(col_name, MetricResult):
-            return col_name
+        resolved = _text_column(df, self.name)
+        if isinstance(resolved, MetricResult):
+            return resolved
+        col_name, df = resolved
 
         def is_valid_json(val: str | None) -> bool:
             if val is None:
@@ -316,9 +311,10 @@ class PhoneFormatCheck:
         if country is None:
             country = self.country
 
-        col_name = _text_column(df, self.name)
-        if isinstance(col_name, MetricResult):
-            return col_name
+        resolved = _text_column(df, self.name)
+        if isinstance(resolved, MetricResult):
+            return resolved
+        col_name, df = resolved
 
         # Regex patterns
         if country.upper() == "US":
@@ -377,9 +373,10 @@ class EncodingCheck:
     name = "encoding_check"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        col_name = _text_column(df, self.name)
-        if isinstance(col_name, MetricResult):
-            return col_name
+        resolved = _text_column(df, self.name)
+        if isinstance(resolved, MetricResult):
+            return resolved
+        col_name, df = resolved
 
         total_count = df.select(pl.col(col_name).drop_nulls().count()).collect().item()
 

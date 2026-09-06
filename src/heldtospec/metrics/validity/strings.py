@@ -2,6 +2,10 @@ import polars as pl
 
 from heldtospec.log import logger
 from heldtospec.metric_result import MetricResult
+from heldtospec.metrics.text_columns import (
+    TEXT_DTYPES,
+    resolve_text_column,
+)
 from heldtospec.registry import register
 
 #: Both metrics here refused a non-string column with an ``error``, and an
@@ -10,33 +14,24 @@ from heldtospec.registry import register
 #: settled the shape for the six metrics in ``string_checks.py``: ``value=None``
 #: with a warning and **no error**, because meeting the wrong dtype there is
 #: ordinary rather than exceptional.
-STRING_DTYPES = (pl.String, pl.Utf8)
+#: Retained for compatibility; `text_columns.TEXT_DTYPES` is authoritative.
+STRING_DTYPES = TEXT_DTYPES
 
 
 def _text_column(
     df: pl.LazyFrame, metric_name: str
-) -> tuple[str | None, MetricResult | None]:
-    """The single text column of a slice, or the result to return instead."""
-    schema = df.collect_schema()
-    names = schema.names()
-    if not names:
-        return None, MetricResult(
-            value=None, error="No columns in slice - nothing to check."
-        )
-    column = names[0]
-    dtype = schema[column]
-    if dtype not in STRING_DTYPES and dtype != pl.Null:
-        logger.warning(
-            "Metric '%s' applied to non-string column '%s' (type: %s). Returning None.",
-            metric_name,
-            column,
-            dtype,
-        )
-        return None, MetricResult(
-            value=None,
-            details={"reason": f"Column '{column}' is not a string type ({dtype})"},
-        )
-    return column, None
+) -> tuple[str | None, pl.LazyFrame, MetricResult | None]:
+    """The single text column of a slice, or the result to return instead.
+
+    Delegates to `metrics.text_columns`. This module's list omitted
+    `Categorical`, so a low-cardinality text column -- a status or country
+    code -- was reported as "not a string type" and never checked.
+    """
+    resolved = resolve_text_column(df, metric_name)
+    if isinstance(resolved, MetricResult):
+        return None, df, resolved
+    column, normalised = resolved
+    return column, normalised, None
 
 
 @register(
@@ -102,7 +97,7 @@ class StringLengthRange:
                 ),
             )
 
-        col_name, refusal = _text_column(df, self.name)
+        col_name, df, refusal = _text_column(df, self.name)
         if refusal is not None:
             return refusal
         assert col_name is not None
@@ -159,7 +154,7 @@ class LeadingTrailingWhitespace:
     name = "leading_trailing_whitespace"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        col_name, refusal = _text_column(df, self.name)
+        col_name, df, refusal = _text_column(df, self.name)
         if refusal is not None:
             return refusal
         assert col_name is not None
