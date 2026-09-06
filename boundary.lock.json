@@ -25,7 +25,7 @@
         "python-api-users"
       ],
       "fingerprints": {
-        "exact": "653e7a9f9b05ffc71c43e6baeb7500a938d52dd1e0bcd492ff796d9c08fa3a82",
+        "exact": "f7e875b09ad7fe741479c57fa525a61fee6061314992b13603db56b7135337c3",
         "behavior": "c6dde266bd1c53d72c518bac5937ad1aeb3ca991e13a7dd1b0e390c3d638ebcb",
         "boundary": "a9523a165a343affe01daae6e959a449026057867a1da647c205431fe73358ab",
         "compat": null
@@ -50,8 +50,8 @@
         "metric-api-users"
       ],
       "fingerprints": {
-        "exact": "37c054d5b5ae2cf4b29ed11f8d7d6b792ae069e464ba8049a5080fe5939a1abf",
-        "behavior": "b99c5235aa97c2895a73ccbc26fe100c8d85d2a4a40fa5e7f446890f16dde78d",
+        "exact": "d2de52ffd682db8d331e52114c129efac2dc88a29c96b08d5c2841907c6a41ad",
+        "behavior": "5bd5c109ba079ac3a3f61a13a6277c0a4a53b4b95db3fe153e3d2fb279a9afd2",
         "boundary": "da39befbde61eedf1b0155d1cd7d53858607e791e011718c3fbcdceea3f544b5",
         "compat": null
       },
@@ -75,8 +75,8 @@
         "cli-automation"
       ],
       "fingerprints": {
-        "exact": "aa71cc3c4e64cc68b3e255cd3dd21c3201654f82bb8eb2ff10b2902cf5633c9c",
-        "behavior": "213ef38f5c85a725db154337faba44a55092f8b057573c9b3281eccf65239071",
+        "exact": "f6a1b16f3d123bc89995bcfcd9e96e815bcd466b77b57b7c6f23aa0c12592cc9",
+        "behavior": "8c0b860ceb128c6b225f1391c5d4f2daddd25bdcf767945c4df142ca86767336",
         "boundary": "78afc4763410701929dae839ad9e27917873cf2973f27189d575b264777f7593",
         "compat": null
       },
@@ -185,9 +185,9 @@
         "documentation-readers"
       ],
       "fingerprints": {
-        "exact": "f7b43e6c67397ed07903435c73a18a75329b8afe8f26359462c1cfb6b5039525",
+        "exact": "adb945bbcdbc096b9b2256d168f978b59a1cfc0258bac0c991c9ab14cbaf6d0f",
         "behavior": null,
-        "boundary": "ad13547e97b3fc28c74ffeea2d51be6f75f224609afcddcc9031706dbd239930",
+        "boundary": "455dfa1a4ebc6d591e3ace3011f5c604aa78d8666909414502196fefe976a5a9",
         "compat": null
       },
       "semver": {
@@ -229,9 +229,9 @@
       ],
       "external_consumers": [],
       "fingerprints": {
-        "exact": "8d83bcd7b77a421fd1dbc5d03044a2faaa9f02ff3bc7a249ad12c49f77392de7",
+        "exact": "b691886a3fb68b766e18474efa852e16c3e3be67e14dc731063f5c1f851a91c4",
         "behavior": null,
-        "boundary": "91da049ac843350e83644d9c3082daefb9df57a0a379389a18c39cd0f24cb0a3",
+        "boundary": "fe46d2377de068e3a7ba3f219dbe022092d9b910bd53c6066b1de20d37a11422",
         "compat": null
       },
       "semver": {
@@ -273,9 +273,9 @@
         "project-maintainers"
       ],
       "fingerprints": {
-        "exact": "76c1a7b30c171a36ad5bcdcc152cf96adac7a586e953cfb6e36d193a5156b542",
+        "exact": "e2f98d6a7d76b512d3aa03cbd233c53d8fbb4bde53f5397a84e22a672cceac2b",
         "behavior": null,
-        "boundary": "4debd1f6c70aa9ddd0663015e0fcf75e6446e01e652acde5e00a2d76cbf5178b",
+        "boundary": "c1bf6934292a0face2e9bb6737b6c4a112138a14a54e45c6443091c5324ccf33",
         "compat": null
       },
       "semver": {
@@ -309,11 +309,11 @@
         "heldtospec-cli",
         "heldtospec-metrics"
       ],
-      "fingerprint": "4897ff480c52217252ed39b6b5be42bb6244025bc01ee76907ee2cf953824750",
+      "fingerprint": "faf541f578ba557d145609ed4789ea762de99375eb8f93ee1f387257bcc18907",
       "component_digests": {
         "heldtospec": "c6dde266bd1c53d72c518bac5937ad1aeb3ca991e13a7dd1b0e390c3d638ebcb",
-        "heldtospec-cli": "213ef38f5c85a725db154337faba44a55092f8b057573c9b3281eccf65239071",
-        "heldtospec-metrics": "b99c5235aa97c2895a73ccbc26fe100c8d85d2a4a40fa5e7f446890f16dde78d"
+        "heldtospec-cli": "8c0b860ceb128c6b225f1391c5d4f2daddd25bdcf767945c4df142ca86767336",
+        "heldtospec-metrics": "5bd5c109ba079ac3a3f61a13a6277c0a4a53b4b95db3fe153e3d2fb279a9afd2"
       }
     },
     "satellite-compat": {
@@ -370,7 +370,7 @@
         "plugin-template",
         "public-docs"
       ],
-      "fingerprint": "0515ce9e49cf2496190db4eadac4f353c59168ee697050551a3259f0c7c40428",
+      "fingerprint": "2a3439be579687ce8a343dfa92583ea6cb0ac121d8320b80969611531313bc9a",
       "component_digests": {
         "heldtospec": "a9523a165a343affe01daae6e959a449026057867a1da647c205431fe73358ab",
         "heldtospec-cli": "78afc4763410701929dae839ad9e27917873cf2973f27189d575b264777f7593",
@@ -379,7 +379,7 @@
         "heldtospec-ml": "20d3368224493a60247eef453d0279eb5dfcce941c8ff2354ef9246fb7efb79a",
         "heldtospec-stats": "e1a21666589d62233b958973d22bf0efe9133b47e8c99710ba1d39e1beeab833",
         "plugin-template": "8e433155032cc34eed80261cd6ab9e3fe21cdfe20224c9cdba84e05a186540d4",
-        "public-docs": "ad13547e97b3fc28c74ffeea2d51be6f75f224609afcddcc9031706dbd239930"
+        "public-docs": "455dfa1a4ebc6d591e3ace3011f5c604aa78d8666909414502196fefe976a5a9"
       }
     },
     "release-integrity": {
@@ -391,12 +391,12 @@
         "quality-tooling",
         "release-automation"
       ],
-      "fingerprint": "2afd0333c3b058e3def1f9caee2317969f6facd70620e74284fe8f266d00ef93",
+      "fingerprint": "9baed572cbe632381dc170817c12a60798ff1da8fd47a55fb4f524288e8a352b",
       "component_digests": {
         "benchmark-contract": "08514666949ef8ac993a53100cb5317038d34ad7c5ce3b7d2620adb032cb2e7e",
         "ci-tool-profile": "fea5a701a3ac782fc1a7cb834aa4d59432e8a5de4d0af7fd8d3293ff0b5624b1",
-        "quality-tooling": "8d83bcd7b77a421fd1dbc5d03044a2faaa9f02ff3bc7a249ad12c49f77392de7",
-        "release-automation": "76c1a7b30c171a36ad5bcdcc152cf96adac7a586e953cfb6e36d193a5156b542"
+        "quality-tooling": "b691886a3fb68b766e18474efa852e16c3e3be67e14dc731063f5c1f851a91c4",
+        "release-automation": "e2f98d6a7d76b512d3aa03cbd233c53d8fbb4bde53f5397a84e22a672cceac2b"
       }
     }
   }
