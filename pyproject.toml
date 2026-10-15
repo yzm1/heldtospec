@@ -32,7 +32,7 @@ keywords = ["data quality", "polars", "yaml", "pipeline", "validation", "metrics
 
 # Core Dependencies - Needed for basic operation including builder & URL metric
 dependencies = [
-    "polars[pyarrow]>=1.29,<2",  # Pin to 1.x series to avoid breaking changes in Polars 2.0
+    "polars[pyarrow]>=1.29,<3",  # Pin to 1.x series to avoid breaking changes in Polars 2.0
     "numpy>=1.24",  # Required by the built-in data generator imported by the CLI
     "pydantic>=2.11",
     "pyyaml>=6.0",
