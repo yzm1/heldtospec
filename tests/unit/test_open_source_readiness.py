@@ -266,7 +266,7 @@ def test_scope_privacy_and_maintenance_guides_are_publicly_linked():
         assert Path(relative).name in mkdocs, f"mkdocs.yml does not publish {relative}"
 
     assert "lightning-fast" not in readme.lower()
-    assert "No public package release" in readme
+    assert "](https://github.com/yzm1/heldtospec/releases)" in readme
 
 
 def test_documentation_config_has_canonical_public_url_and_no_tracking():
@@ -316,4 +316,19 @@ def test_secret_scan_exceptions_are_exact_reviewed_fingerprints():
         "3dd23d6d244342d9bfb9068bc5598f0e61f129b0:examples/custom_providers/vault.py:generic-api-key:210",
         "e2f26e17203d5e566f4c0c601687cfa7d92adf0d:tests/unit/test_redaction.py:generic-api-key:40",
         "089c04faa5514b6d5575f18335a93a8ddb0ecde9:docs/plans/PLAN_log_redaction.md:generic-api-key:75",
+        # Historical mutation baseline digests verified against source blobs.
+        "28d7f19c639bf28fccd90b9d5d1cbdf200a5d86c:mutation-baseline.json:generic-api-key:415",
+        "28d7f19c639bf28fccd90b9d5d1cbdf200a5d86c:mutation-baseline.json:generic-api-key:454",
+        "28d7f19c639bf28fccd90b9d5d1cbdf200a5d86c:mutation-baseline.json:generic-api-key:493",
+        "28d7f19c639bf28fccd90b9d5d1cbdf200a5d86c:mutation-baseline.json:generic-api-key:532",
+        "28d7f19c639bf28fccd90b9d5d1cbdf200a5d86c:mutation-baseline.json:generic-api-key:571",
+        "28d7f19c639bf28fccd90b9d5d1cbdf200a5d86c:mutation-baseline.json:generic-api-key:616",
+        "cf96cc6eceb385cbe7ceb3686822f62efb5c484f:mutation-baseline.json:generic-api-key:21",
+        "cf96cc6eceb385cbe7ceb3686822f62efb5c484f:mutation-baseline.json:generic-api-key:64",
+        "cf96cc6eceb385cbe7ceb3686822f62efb5c484f:mutation-baseline.json:generic-api-key:148",
+        "cf96cc6eceb385cbe7ceb3686822f62efb5c484f:mutation-baseline.json:generic-api-key:170",
+        "f9745be01d70343d69076c8428ca986f1a86a87d:mutation-baseline.json:generic-api-key:55",
+        "2383da8cd3b04b42893f850df6778f05d613cd01:mutation-baseline.json:generic-api-key:4",
+        "2383da8cd3b04b42893f850df6778f05d613cd01:mutation-baseline.json:generic-api-key:5",
+        "2383da8cd3b04b42893f850df6778f05d613cd01:mutation-baseline.json:generic-api-key:7",
     }

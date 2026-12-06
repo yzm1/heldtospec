@@ -183,15 +183,14 @@ class TestTheShadowProjectRoundTrips:
         assert clause_of("test.demo.not_null_orders_order_id.9f2") is None
 
 
+@pytest.fixture(scope="module")
+def verdicts(orders, tmp_path_factory):
+    graded = grade_model(orders, tmp_path_factory.mktemp("grade"), project_name="demo")
+    return {v.clause: v for v in graded}
+
+
 @dbt_required
 class TestGradingByExecution:
-    @pytest.fixture(scope="class")
-    def verdicts(self, orders, tmp_path_factory):
-        graded = grade_model(
-            orders, tmp_path_factory.mktemp("grade"), project_name="demo"
-        )
-        return {v.clause: v for v in graded}
-
     @pytest.mark.parametrize(
         "clause",
         ["order_id/not_null", "order_id/unique", "customer_id/references"],
