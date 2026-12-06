@@ -74,14 +74,14 @@ def test_suggest_similar_files_with_subdirs(tmp_path):
     assert len(suggestions) > 0
 
 
-def test_suggest_similar_files_permission_error():
-    """Test handling PermissionError gracefully."""
-    # This test verifies the exception handling exists
-    # In practice, PermissionError is hard to trigger in tests
-    missing_path = Path("/root/restricted/file.csv")
-    suggestions = _suggest_similar_files(missing_path)
-    # Should return empty list without crashing
-    assert isinstance(suggestions, list)
+def test_suggest_similar_files_permission_error(tmp_path, monkeypatch):
+    """An inaccessible parent cannot prevent reporting the missing file."""
+
+    def deny_access(self):
+        raise PermissionError("cannot stat the parent")
+
+    monkeypatch.setattr(Path, "exists", deny_access)
+    assert _suggest_similar_files(tmp_path / "file.csv") == []
 
 
 # --- Tests for _validate_column_names ---

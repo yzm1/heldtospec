@@ -1,3 +1,4 @@
+from importlib import import_module
 from unittest.mock import MagicMock, patch
 
 import polars as pl
@@ -40,8 +41,9 @@ def test_data_source_registry_uses_shared_discovery_and_stable_name():
     source = MagicMock()
     source.alias = "owned"
 
-    with patch(
-        "heldtospec.ingest.registry.discover_entry_points",
+    with patch.object(
+        import_module("heldtospec.ingest.registry"),
+        "discover_entry_points",
         return_value=(_plugin("heldtospec.ingest", "source", _SourcePlugin),),
     ):
         name, implementation = registry.resolve_plugin(source)
@@ -56,8 +58,9 @@ def test_data_source_plugin_contract_failure_is_not_silently_skipped():
     class Invalid:
         pass
 
-    with patch(
-        "heldtospec.ingest.registry.discover_entry_points",
+    with patch.object(
+        import_module("heldtospec.ingest.registry"),
+        "discover_entry_points",
         return_value=(_plugin("heldtospec.ingest", "invalid", Invalid),),
     ):
         with pytest.raises(PluginLoadError, match="does not satisfy"):

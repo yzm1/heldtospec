@@ -229,7 +229,7 @@ def _add_logging_arguments(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Log output format (text=rich console, json=structured data).",
     )
-    group.add_argument(
+    redact_action = group.add_argument(
         "--redact-secrets",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -238,6 +238,10 @@ def _add_logging_arguments(parser: argparse.ArgumentParser) -> None:
             "use --no-redact-secrets only in a controlled environment)."
         ),
     )
+
+    # Python 3.10 appends another default to BooleanOptionalAction help.
+    if redact_action.help:
+        redact_action.help = redact_action.help.removesuffix(" (default: %(default)s)")
 
 
 def _add_utility_arguments(parser: argparse.ArgumentParser) -> None:

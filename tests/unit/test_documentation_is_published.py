@@ -58,7 +58,10 @@ def test_write_permission_is_scoped_to_the_publishing_job(workflow):
 
 def test_the_docs_extra_can_build_the_site():
     """gh-deploy is part of mkdocs, but the extra must actually install it."""
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python 3.10
+        import tomli as tomllib
 
     with (REPO_ROOT / "pyproject.toml").open("rb") as handle:
         extras = tomllib.load(handle)["project"]["optional-dependencies"]

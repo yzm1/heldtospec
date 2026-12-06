@@ -4,7 +4,7 @@
     "hashes": {
       "src/heldtospec/api.py": "7c158c30b92fb136fb5a08d9222308cd8b1e3d4904a058275abb7f49a9136400",
       "tests/unit/test_api.py": "37051e6bc7c5e035d38d750336577faa5514b344f527ff408c2bf53abe727dfe",
-      "tests/unit/test_core_runtime_edge_contracts.py": "cd175073efcc2c0659475f3c0978705fce3bb4ee919f56e6bf38700e2905e861",
+      "tests/unit/test_core_runtime_edge_contracts.py": "5526ec003857bcc022707968aa44fb7825fbfa70ec9a6358e1023c20e0d1a190",
       "tests/unit/test_html_repr_escaping.py": "a57e87425e3ff19216c016553082cb1e47706c6a9eb5cba787c53c3def628c13",
       "tests/unit/test_jupyter_repr.py": "0439fdd684793d977c92bca7a765a61ffc3c32e8bb0f6dd28b525f429483acf0",
       "tests/unit/test_library_api_does_not_run_outputs.py": "bce4cb8ca668b80d3be5b70baf8a32b919cefd9f4691ebc648f1d17a1dc0c1e8",
@@ -16,7 +16,7 @@
       "tests/unit/test_what_a_validation_result_reports_about_itself.py": "9737b7a21f3df76d66c7470d387cbf4ae75d49cbe7a279c7c83b6fc49f3d947f"
     },
     "killed": 46,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/api.py",
     "mutants": 48,
     "reach": [
@@ -539,11 +539,11 @@
     "hashes": {
       "src/heldtospec/output/prometheus.py": "ec9b314859a1652ba5c94d49d460282d598a8f3e9a7995559fa132f91a0bcb56",
       "tests/unit/test_a_metric_prometheus_cannot_read_is_not_exported_as_zero.py": "c833900d9dde2d26a85ac6026bd6322644955d6f7bdd231274291dd1627770f4",
-      "tests/unit/test_output_prometheus.py": "1112bba647b2b500a068654dcaade373c2ece325eaba036da4dd8e3768b99b45",
+      "tests/unit/test_output_prometheus.py": "9e8de7c9ac41dd6abdc112a14f6ff8b26c2de226283fc1124b5a3cc75cd5e2bb",
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff"
     },
     "killed": 18,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/output/prometheus.py",
     "mutants": 18,
     "reach": [
@@ -579,10 +579,10 @@
     "hashes": {
       "src/heldtospec/output/s3.py": "a54d5fa3500934c259c057406c8f0245b7992a41ebc340e3d72d4ccfded880b3",
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff",
-      "tests/unit/test_s3_output.py": "92d938fe23bae9c0308e1ef61927073e848317287d0926980a6eaa8578879461"
+      "tests/unit/test_s3_output.py": "bbd88ddba636c12867a15ffb5d8396185af6b279d41d9fc105c89319df0d7356"
     },
     "killed": 8,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/output/s3.py",
     "mutants": 8,
     "reach": [
@@ -1118,7 +1118,7 @@
       "src/heldtospec/validation/thresholds.py": "88abcb474a730cb3c786d89cfebbfd335000eb420dd3c51915c19802948b2927",
       "tests/unit/cli/test_dbt_export_reads_column_thresholds.py": "e49014a945089b2bc9f5c5881da4c1c5f840bb3298191c3704cd2bd30117eece",
       "tests/unit/test_config_validators_are_enforced.py": "51ff98702393a28e62b73dfecff5e1dabbbd996d0d2dd9f1b2daadf87445b89f",
-      "tests/unit/test_core_runtime_edge_contracts.py": "cd175073efcc2c0659475f3c0978705fce3bb4ee919f56e6bf38700e2905e861",
+      "tests/unit/test_core_runtime_edge_contracts.py": "5526ec003857bcc022707968aa44fb7825fbfa70ec9a6358e1023c20e0d1a190",
       "tests/unit/test_document_nan_bounds.py": "c43f06c1d483b7f51424cfa2404c1f3bb82e824f120e57a82b8cc8cb1a3d9ec7",
       "tests/unit/test_threshold_nan_is_not_gateable.py": "4229284774ddaa5e7d459711e2cf788bcc28add5fbb26b9eb2541e098b75f4b3",
       "tests/unit/test_threshold_precedence.py": "cc2fa31b0678ab872edeb3307ca182f9c0485fb1510d139a92bcb8abc4756868",
@@ -1133,7 +1133,7 @@
       "tests/unit/validation/test_what_the_validator_layer_skips_and_says.py": "abe77427d20083dbe20da69e0d3eeeae1314db7f972591755e84f124fd3a86af"
     },
     "killed": 50,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/validation/thresholds.py",
     "mutants": 51,
     "reach": [

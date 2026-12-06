@@ -319,7 +319,10 @@ class TestTheOptionalDependencyIsDeclared:
     def test_the_extra_named_in_the_error_message_exists(self):
         from pathlib import Path
 
-        import tomllib
+        try:
+            import tomllib
+        except ModuleNotFoundError:  # Python 3.10
+            import tomli as tomllib
 
         root = Path(__file__).resolve().parents[2]
         data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))

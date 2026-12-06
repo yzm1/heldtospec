@@ -7,7 +7,7 @@ import argparse
 import json
 import math
 import os
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
 
     run = {
         "recorded_at": os.environ.get("BENCHMARK_RECORDED_AT")
-        or datetime.now(UTC).isoformat(),
+        or datetime.now(timezone.utc).isoformat(),
         "commit": os.environ.get("GITHUB_SHA", "local"),
         "run_id": os.environ.get("GITHUB_RUN_ID", "local"),
         "metadata": payload.get("metadata", {}),

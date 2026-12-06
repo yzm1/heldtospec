@@ -101,7 +101,10 @@ def test_warnings_are_errors_without_tox_saying_so():
     "aligns" tox by adding a flag that is already in effect, and so the
     setting cannot be dropped without this failing.
     """
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python 3.10
+        import tomli as tomllib
 
     config = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
 

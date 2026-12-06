@@ -19,7 +19,10 @@ the wording has to be revisited rather than quietly going stale.
 import pathlib
 import re
 
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 GETTING_STARTED = REPO_ROOT / "docs/GETTING_STARTED.md"

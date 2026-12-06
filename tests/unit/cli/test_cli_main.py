@@ -1,4 +1,5 @@
 import argparse
+from importlib import import_module
 from unittest.mock import MagicMock, patch
 
 import polars as pl
@@ -241,10 +242,10 @@ def test_main_version(capsys):
     assert __version__ in capsys.readouterr().out
 
 
-@patch("heldtospec.cli.main.cleanup_registry")
-@patch("heldtospec.cli.main.configure_logging")
-@patch("heldtospec.cli.main.create_parser")
-@patch("heldtospec.cli.main.discover_and_load_all_metrics")
+@patch.object(import_module("heldtospec.cli.main"), "cleanup_registry")
+@patch.object(import_module("heldtospec.cli.main"), "configure_logging")
+@patch.object(import_module("heldtospec.cli.main"), "create_parser")
+@patch.object(import_module("heldtospec.cli.main"), "discover_and_load_all_metrics")
 @patch("heldtospec.registry.get_all_metadata")
 def test_main_list_metrics(
     mock_get_all,
@@ -268,9 +269,9 @@ def test_main_list_metrics(
     assert "No metrics registered" in captured.out
 
 
-@patch("heldtospec.cli.main.cleanup_registry")
-@patch("heldtospec.cli.main.configure_logging")
-@patch("heldtospec.cli.main.create_parser")
+@patch.object(import_module("heldtospec.cli.main"), "cleanup_registry")
+@patch.object(import_module("heldtospec.cli.main"), "configure_logging")
+@patch.object(import_module("heldtospec.cli.main"), "create_parser")
 def test_main_no_config(mock_create_parser, mock_configure_logging, mock_cleanup):
     mock_parser = MagicMock()
     mock_create_parser.return_value = mock_parser
@@ -362,9 +363,9 @@ def test_print_available_metrics(mock_get_all, capsys):
 
 
 @patch("heldtospec.builder.interactive.run_interactive_builder")
-@patch("heldtospec.cli.main.cleanup_registry")
-@patch("heldtospec.cli.main.configure_logging")
-@patch("heldtospec.cli.main.create_parser")
+@patch.object(import_module("heldtospec.cli.main"), "cleanup_registry")
+@patch.object(import_module("heldtospec.cli.main"), "configure_logging")
+@patch.object(import_module("heldtospec.cli.main"), "create_parser")
 def test_main_build_config(
     mock_create_parser, mock_configure_logging, mock_cleanup, mock_builder, capsys
 ):
@@ -379,10 +380,10 @@ def test_main_build_config(
     mock_builder.assert_called_once()
 
 
-@patch("heldtospec.cli.main.cleanup_registry")
-@patch("heldtospec.cli.main.configure_logging")
-@patch("heldtospec.cli.main.create_parser")
-@patch("heldtospec.cli.main.load_configs_from_paths")
+@patch.object(import_module("heldtospec.cli.main"), "cleanup_registry")
+@patch.object(import_module("heldtospec.cli.main"), "configure_logging")
+@patch.object(import_module("heldtospec.cli.main"), "create_parser")
+@patch.object(import_module("heldtospec.cli.main"), "load_configs_from_paths")
 def test_main_config_error(
     mock_load, mock_create_parser, mock_configure_logging, mock_cleanup
 ):
@@ -396,10 +397,10 @@ def test_main_config_error(
     assert exc.value.code == ExitCode.CONFIG_ERROR
 
 
-@patch("heldtospec.cli.main.cleanup_registry")
-@patch("heldtospec.cli.main.configure_logging")
-@patch("heldtospec.cli.main.create_parser")
-@patch("heldtospec.cli.main.load_configs_from_paths")
+@patch.object(import_module("heldtospec.cli.main"), "cleanup_registry")
+@patch.object(import_module("heldtospec.cli.main"), "configure_logging")
+@patch.object(import_module("heldtospec.cli.main"), "create_parser")
+@patch.object(import_module("heldtospec.cli.main"), "load_configs_from_paths")
 def test_main_unexpected_error(
     mock_load, mock_create_parser, mock_configure_logging, mock_cleanup
 ):
@@ -413,11 +414,11 @@ def test_main_unexpected_error(
     assert exc.value.code == ExitCode.CONFIG_ERROR
 
 
-@patch("heldtospec.cli.main.cleanup_registry")
-@patch("heldtospec.cli.main.discover_and_load_all_metrics")
-@patch("heldtospec.cli.main.configure_logging")
-@patch("heldtospec.cli.main.create_parser")
-@patch("heldtospec.cli.main.load_configs_from_paths")
+@patch.object(import_module("heldtospec.cli.main"), "cleanup_registry")
+@patch.object(import_module("heldtospec.cli.main"), "discover_and_load_all_metrics")
+@patch.object(import_module("heldtospec.cli.main"), "configure_logging")
+@patch.object(import_module("heldtospec.cli.main"), "create_parser")
+@patch.object(import_module("heldtospec.cli.main"), "load_configs_from_paths")
 def test_main_applies_runtime_logging_config(
     mock_load,
     mock_create_parser,
@@ -444,11 +445,11 @@ def test_main_applies_runtime_logging_config(
     assert mock_configure_logging.call_args.kwargs["log_format"] == "json"
 
 
-@patch("heldtospec.cli.main.cleanup_registry")
-@patch("heldtospec.cli.main.discover_and_load_all_metrics")
-@patch("heldtospec.cli.main.configure_logging")
-@patch("heldtospec.cli.main.create_parser")
-@patch("heldtospec.cli.main.load_configs_from_paths")
+@patch.object(import_module("heldtospec.cli.main"), "cleanup_registry")
+@patch.object(import_module("heldtospec.cli.main"), "discover_and_load_all_metrics")
+@patch.object(import_module("heldtospec.cli.main"), "configure_logging")
+@patch.object(import_module("heldtospec.cli.main"), "create_parser")
+@patch.object(import_module("heldtospec.cli.main"), "load_configs_from_paths")
 def test_main_cli_logging_overrides_runtime_logging(
     mock_load,
     mock_create_parser,
@@ -488,12 +489,12 @@ def _config_with_one_task() -> RootConfig:
     )
 
 
-@patch("heldtospec.cli.main.cleanup_registry")
-@patch("heldtospec.cli.main.discover_and_load_all_metrics")
-@patch("heldtospec.cli.main.configure_logging")
-@patch("heldtospec.cli.main.create_parser")
-@patch("heldtospec.cli.main.load_configs_from_paths")
-@patch("heldtospec.cli.main.DryRunExecutor")
+@patch.object(import_module("heldtospec.cli.main"), "cleanup_registry")
+@patch.object(import_module("heldtospec.cli.main"), "discover_and_load_all_metrics")
+@patch.object(import_module("heldtospec.cli.main"), "configure_logging")
+@patch.object(import_module("heldtospec.cli.main"), "create_parser")
+@patch.object(import_module("heldtospec.cli.main"), "load_configs_from_paths")
+@patch.object(import_module("heldtospec.cli.main"), "DryRunExecutor")
 def test_main_validate_success(
     mock_executor_cls,
     mock_load,
@@ -523,12 +524,12 @@ def test_main_validate_success(
     assert exc.value.code == 0
 
 
-@patch("heldtospec.cli.main.cleanup_registry")
-@patch("heldtospec.cli.main.discover_and_load_all_metrics")
-@patch("heldtospec.cli.main.configure_logging")
-@patch("heldtospec.cli.main.create_parser")
-@patch("heldtospec.cli.main.load_configs_from_paths")
-@patch("heldtospec.cli.main.DryRunExecutor")
+@patch.object(import_module("heldtospec.cli.main"), "cleanup_registry")
+@patch.object(import_module("heldtospec.cli.main"), "discover_and_load_all_metrics")
+@patch.object(import_module("heldtospec.cli.main"), "configure_logging")
+@patch.object(import_module("heldtospec.cli.main"), "create_parser")
+@patch.object(import_module("heldtospec.cli.main"), "load_configs_from_paths")
+@patch.object(import_module("heldtospec.cli.main"), "DryRunExecutor")
 def test_main_validate_fail(
     mock_executor_cls,
     mock_load,

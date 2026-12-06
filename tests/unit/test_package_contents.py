@@ -28,7 +28,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-import tomllib
 
 try:
     import tomllib
@@ -250,8 +249,6 @@ class TestTheAllExtraIsComplete:
 
     def _extras(self):
         import pathlib
-
-        import tomllib
 
         root = pathlib.Path(__file__).resolve().parents[2]
         data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))

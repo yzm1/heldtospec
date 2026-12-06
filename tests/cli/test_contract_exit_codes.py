@@ -16,6 +16,7 @@ data matched a contract which had never been applied to it.
 """
 
 import argparse
+from importlib import import_module
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -50,8 +51,9 @@ def _run_verify(pipeline_exit_code, checks=("check1",)):
             return_value=CompilationResult(checks=list(checks)),
         ),
         patch("heldtospec.cli.contract.checks_to_v1_config", return_value=MagicMock()),
-        patch(
-            "heldtospec.cli.main.run_pipeline",
+        patch.object(
+            import_module("heldtospec.cli.main"),
+            "run_pipeline",
             return_value=(MagicMock(), pipeline_exit_code, []),
         ),
         patch("heldtospec.cli.contract.console"),
@@ -81,8 +83,10 @@ class TestExitCodesSurviveTheHandler:
             patch(
                 "heldtospec.cli.contract.checks_to_v1_config", return_value=MagicMock()
             ),
-            patch(
-                "heldtospec.cli.main.run_pipeline", return_value=(MagicMock(), code, [])
+            patch.object(
+                import_module("heldtospec.cli.main"),
+                "run_pipeline",
+                return_value=(MagicMock(), code, []),
             ),
             patch("heldtospec.cli.contract.console"),
         ):
@@ -100,8 +104,9 @@ class TestExitCodesSurviveTheHandler:
             patch(
                 "heldtospec.cli.contract.checks_to_v1_config", return_value=MagicMock()
             ),
-            patch(
-                "heldtospec.cli.main.run_pipeline",
+            patch.object(
+                import_module("heldtospec.cli.main"),
+                "run_pipeline",
                 return_value=(MagicMock(), ExitCode.THRESHOLD_VIOLATION, []),
             ),
             patch("heldtospec.cli.contract.console"),
@@ -146,8 +151,9 @@ class TestExitCodesSurviveTheHandler:
             patch(
                 "heldtospec.cli.contract.checks_to_v1_config", return_value=MagicMock()
             ),
-            patch(
-                "heldtospec.cli.main.run_pipeline",
+            patch.object(
+                import_module("heldtospec.cli.main"),
+                "run_pipeline",
                 return_value=(MagicMock(), ExitCode.SUCCESS, []),
             ),
             patch("heldtospec.cli.contract.console"),
@@ -203,7 +209,9 @@ class TestNothingCheckedIsNotSuccess:
                 "heldtospec.cli.contract.compile_contract",
                 return_value=CompilationResult(checks=[]),
             ),
-            patch("heldtospec.cli.main.run_pipeline") as mock_run,
+            patch.object(
+                import_module("heldtospec.cli.main"), "run_pipeline"
+            ) as mock_run,
             patch("heldtospec.cli.contract.console"),
         ):
             mock_load.return_value = MagicMock()

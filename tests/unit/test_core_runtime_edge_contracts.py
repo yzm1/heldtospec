@@ -1,5 +1,6 @@
 """Edge contracts that prevent silent corruption at the runtime boundary."""
 
+from importlib import import_module
 from unittest.mock import patch
 
 import polars as pl
@@ -97,8 +98,9 @@ def test_validate_adapts_legacy_runner_tuples_to_the_canonical_result():
 
     with (
         patch("heldtospec.api.discover_and_load_all_metrics"),
-        patch(
-            "heldtospec.cli.main.run_pipeline",
+        patch.object(
+            import_module("heldtospec.cli.main"),
+            "run_pipeline",
             return_value=(frame, ExitCode.SUCCESS, []),
         ),
     ):

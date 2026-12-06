@@ -2,6 +2,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from importlib import import_module
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -59,7 +60,7 @@ class TestWatchCLI(unittest.TestCase):
         self.assertEqual(b.stats.sample_count, 3)
         self.assertAlmostEqual(b.stats.mean, 11.0)
 
-    @patch("heldtospec.cli.main.run_pipeline")
+    @patch.object(import_module("heldtospec.cli.main"), "run_pipeline")
     @patch("heldtospec.config.loader.ConfigLoader")
     def test_run_detection_normal(self, MockConfigLoader, mock_run_pipeline):
         # Setup config mock
@@ -119,7 +120,7 @@ class TestWatchCLI(unittest.TestCase):
 
         self.assertEqual(cm.exception.code, 1)
 
-    @patch("heldtospec.cli.main.run_pipeline")
+    @patch.object(import_module("heldtospec.cli.main"), "run_pipeline")
     @patch("heldtospec.config.loader.ConfigLoader")
     def test_run_detection_anomaly(self, MockConfigLoader, mock_run_pipeline):
         # Setup config mock

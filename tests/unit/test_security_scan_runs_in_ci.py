@@ -14,7 +14,11 @@ suppression can be argued with rather than merely obeyed.
 import pathlib
 
 import pytest
-import tomllib
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 import yaml
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]

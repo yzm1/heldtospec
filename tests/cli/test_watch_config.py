@@ -3,6 +3,7 @@ import shutil
 import stat
 import tempfile
 import unittest
+from importlib import import_module
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -72,7 +73,7 @@ class TestWatchConfig(unittest.TestCase):
                 f"temp tree stopped being a tree: {exc}\n{_describe_tree(self.test_dir)}"
             ) from exc
 
-    @patch("heldtospec.cli.main.run_pipeline")
+    @patch.object(import_module("heldtospec.cli.main"), "run_pipeline")
     @patch("heldtospec.config.loader.ConfigLoader")
     def test_run_detection_config_override(self, MockConfigLoader, mock_run_pipeline):
         # Setup baseline

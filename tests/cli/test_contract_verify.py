@@ -1,3 +1,4 @@
+from importlib import import_module
 from unittest.mock import MagicMock, patch
 
 from heldtospec.cli.contract import verify_contract
@@ -13,7 +14,7 @@ _ANY_CHECK = CheckDefinition(dataset="d", scope="table", metric="row_count")
 @patch("heldtospec.cli.contract.load_contract")
 @patch("heldtospec.cli.contract.compile_contract")
 @patch("heldtospec.cli.contract.checks_to_v1_config")
-@patch("heldtospec.cli.main.run_pipeline")
+@patch.object(import_module("heldtospec.cli.main"), "run_pipeline")
 @patch("heldtospec.cli.contract.console")
 def test_verify_contract_success(
     mock_console, mock_run, mock_v1, mock_checks, mock_load, tmp_path
@@ -43,7 +44,7 @@ def test_verify_contract_success(
 @patch("heldtospec.cli.contract.load_contract")
 @patch("heldtospec.cli.contract.compile_contract")
 @patch("heldtospec.cli.contract.checks_to_v1_config")
-@patch("heldtospec.cli.main.run_pipeline")
+@patch.object(import_module("heldtospec.cli.main"), "run_pipeline")
 @patch("heldtospec.cli.contract.console")
 def test_verify_contract_failure(
     mock_console, mock_run, mock_v1, mock_checks, mock_load, tmp_path

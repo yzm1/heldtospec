@@ -22,12 +22,11 @@ def _suggest_similar_files(
     Returns:
         List of similar file paths (up to 3 matches)
     """
-    if not missing_path.parent.exists():
-        return []
-
     # Get all files in the parent directory and subdirectories
     similar_files = []
     try:
+        if not missing_path.parent.exists():
+            return []
         parent = missing_path.parent
         # Search current directory and up to search_depth parent directories
         for depth in range(search_depth + 1):

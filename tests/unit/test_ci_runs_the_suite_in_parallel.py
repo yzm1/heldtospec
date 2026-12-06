@@ -89,7 +89,10 @@ def test_the_job_still_has_a_timeout(test_step: str):
 
 def test_xdist_is_installed_by_the_dev_extra():
     """The documented command has to work from a fresh dev install."""
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python 3.10
+        import tomli as tomllib
 
     config = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
     dev = config["project"]["optional-dependencies"]["dev"]
