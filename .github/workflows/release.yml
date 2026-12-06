@@ -193,11 +193,13 @@ jobs:
           sha256sum dist/release/* > dist/SHA256SUMS
 
       - name: Attest distribution provenance
+        if: github.event_name != 'workflow_dispatch' || inputs.publish_target != 'none' || github.event.repository.private == false
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/release/*
 
       - name: Attest the SBOM to the wheel
+        if: github.event_name != 'workflow_dispatch' || inputs.publish_target != 'none' || github.event.repository.private == false
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/release/*.whl

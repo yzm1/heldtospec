@@ -55,7 +55,9 @@ Run the `Release candidate` workflow from the candidate commit with
 `publish_target=none` for a build-only rehearsal, or use `testpypi` to
 rehearse publication. The workflow compares two normalized builds
 byte-for-byte, installs the wheel, verifies the CLI and schema contracts, and
-generates checksums, a runtime SBOM, and provenance.
+generates checksums and a runtime SBOM. GitHub skips provenance only for a
+build-only rehearsal on a private repository. Publishing runs require
+attestations.
 
 After the rehearsal passes, create and push the immutable `v<version>` tag
 for the verified commit. Dispatch the workflow from that tag with

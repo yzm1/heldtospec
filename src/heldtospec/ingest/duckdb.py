@@ -163,7 +163,7 @@ def read_duckdb(
         try:
             if sql:
                 # Execute provided query
-                df = con.sql(sql).pl()  # Returns Polars DataFrame
+                df: pl.DataFrame = con.sql(sql).pl()
             else:
                 # No table/query specified - read first table
                 tables = con.execute("SHOW TABLES").fetchall()

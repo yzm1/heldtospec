@@ -8,7 +8,6 @@ import polars as pl
 import pytest
 import yaml
 
-
 _DECLARED_DTYPES: dict[str, "pl.DataType"] = {
     "int": pl.Int64(),
     "float": pl.Float64(),
