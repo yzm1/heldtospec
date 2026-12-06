@@ -1,3 +1,4 @@
+# Requires Python 3.11+ for patched transitive dependencies.
 # Apache Airflow dependencies
 
 # Airflow
@@ -8,6 +9,9 @@
 # `import_string()` against the related XCom bypass. 3.3.2 fixes three
 # additional advisories reported against 3.3.1.
 apache-airflow==3.3.2
+# Minimum patched versions for dependencies selected by the orchestrator.
+apache-airflow-providers-smtp>=3.2.2
+dnspython>=2.9.2
 
 # Install HeldToSpec from the repository root after this file:
 # pip install -e ../../..

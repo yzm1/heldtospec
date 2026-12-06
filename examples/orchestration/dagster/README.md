@@ -10,26 +10,17 @@ These examples demonstrate how to use HeldToSpec for data quality validation wit
 
 ## Prerequisites
 
-- Python 3.10+
-- Dagster 1.5+
+- Python 3.11+
+- Dagster 1.13.1
 - HeldToSpec 0.3.0+
 
 ## Installation
-
-### Option 1: install from requirements.txt
 
 ```bash
 cd examples/orchestration/dagster
 pip install -r requirements.txt
 
 # Install HeldToSpec from repository root (for local development)
-pip install -e ../../..
-```
-
-### Option 2: install dependencies individually
-
-```bash
-pip install dagster==1.6.0 dagster-webserver==1.6.0
 pip install -e ../../..
 ```
 
@@ -447,7 +438,7 @@ dagster/
 2. **Customize validation**: Add tasks specific to your data quality requirements
 3. **Add scheduling**: Use Dagster schedules for automated runs
 4. **Integrate sensors**: React to upstream data changes
-5. **Add asset checks**: Use Dagster 1.5+ asset checks feature
+5. **Add asset checks**: Use Dagster 1.13.1 asset checks feature
 
 ### Exploring Dagster features
 

@@ -16,26 +16,17 @@ This directory contains examples of integrating HeldToSpec with Prefect for data
 
 ## Prerequisites
 
-- Python 3.10+
+- Python 3.11+
 - Prefect 2.14.x
 - HeldToSpec 0.3.0+
 
 ## Installation
-
-### Option 1: install from requirements.txt
 
 ```bash
 cd examples/orchestration/prefect
 pip install -r requirements.txt
 
 # Install HeldToSpec from repository root (for local development)
-pip install -e ../../..
-```
-
-### Option 2: install dependencies individually
-
-```bash
-pip install "prefect>=2.14.0,<3"
 pip install -e ../../..
 ```
 

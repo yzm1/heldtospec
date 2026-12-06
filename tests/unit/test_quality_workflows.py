@@ -138,7 +138,9 @@ def test_dependency_audit_covers_every_shipped_project_and_keeps_evidence():
     assert "tools/export_dependency_audit_requirements.py" in commands
     assert "dependency-audit/requirements" in commands
     assert "dependency-audit/requirements/*.txt" in commands
-    assert "pip-audit" in commands
+    assert "-m pip_audit" in commands
+    assert "--dry-run --ignore-installed --report" in commands
+    assert "--no-deps --disable-pip" in commands
     assert "--strict" in commands
     assert "--format=json" in commands
     assert "dependency-audit/reports/${label}.json" in commands
@@ -349,6 +351,7 @@ def test_ci_executables_are_exactly_pinned():
 
     assert pins == {
         "diff-cover==10.5.1",
+        "filelock==4.3.3",
         "pip-audit==2.10.1",
         "pytest-cov==7.1.0",
     }

@@ -1,5 +1,8 @@
+# Requires Python 3.11+ for patched transitive dependencies.
 # Prefect version series used by the example commands and APIs
 prefect>=2.14.0,<3
+# Minimum patched versions for dependencies selected by the orchestrator.
+dnspython>=2.9.2
 
 # Install HeldToSpec from the repository root after this file:
 # pip install -e ../../..

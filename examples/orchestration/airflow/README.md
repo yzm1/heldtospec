@@ -4,19 +4,15 @@ This directory contains examples of integrating HeldToSpec with Apache Airflow f
 
 ## Prerequisites
 
-- Python 3.10+
-- Apache Airflow 2.5+
-- HeldToSpec 0.3.x
+- Python 3.11+
+- Apache Airflow 3.3.2
+- HeldToSpec 0.4.x
 
 ## Installation
 
 ```bash
-# Install Airflow and HeldToSpec from the repository checkout
-pip install apache-airflow
-pip install -e ../../..
-
-# Or use requirements.txt
 pip install -r requirements.txt
+pip install -e ../../..
 ```
 
 ## Setup
