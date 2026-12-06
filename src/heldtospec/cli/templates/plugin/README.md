@@ -2,7 +2,7 @@
 
 A minimal example demonstrating how to create a HeldToSpec plugin package.
 
-**Target HeldToSpec series:** 0.3.x
+**Target HeldToSpec series:** 0.4.x
 
 > **📖 Documentation:** See the [HeldToSpec plugin compatibility guide](https://github.com/yzm1/heldtospec/blob/main/docs/PLUGIN_API_VERSIONING.md) for the versioning strategy.
 
@@ -17,7 +17,7 @@ This plugin package shows how to:
 ## Requirements
 
 - Python 3.10+
-- HeldToSpec 0.3.x
+- HeldToSpec 0.4.x
 
 ```toml
 # Pin to specific HeldToSpec minor version for stability

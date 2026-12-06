@@ -122,7 +122,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e .
+      - run: python -m pip install heldtospec==0.4.0
       - run: heldtospec -c config/ci_validation.yaml --validate-config
       - run: heldtospec -c config/ci_validation.yaml
 ```

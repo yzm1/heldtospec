@@ -205,7 +205,6 @@ nav:
       - Brand Guide: BRAND.md
       - Contributing: https://github.com/yzm1/heldtospec/blob/main/CONTRIBUTING.md
       - Development Setup: DEVELOPMENT.md
-      - Testing Strategy: TESTING_STRATEGY.md
       - Maintenance Policy: MAINTENANCE.md
       - Releasing: RELEASING.md
       - Incident Response: INCIDENT_RESPONSE.md
@@ -221,6 +220,9 @@ nav:
       - Changelog: https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md
 
 # Validation
+exclude_docs: |
+  TESTING_STRATEGY.md
+
 strict: true
 validation:
   # ADRs and supplemental guides are linked from index pages without making

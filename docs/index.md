@@ -23,9 +23,8 @@ it through the Python API. The surrounding pipeline does not need to be written
 in Python.
 
 !!! note "Pre-1.0 project"
-    HeldToSpec is under active development and has not been published as a
-    public package release. Install it from a source checkout and expect
-    compatibility changes to be documented in the changelog.
+    HeldToSpec is pre-1.0. See [GitHub Releases](https://github.com/yzm1/heldtospec/releases)
+    for available versions and the changelog for compatibility changes.
 
 ## The gap HeldToSpec fills
 
@@ -57,19 +56,25 @@ for their distinct schemas and enforcement semantics.
 ## Quick start
 
 ```bash
-git clone https://github.com/yzm1/heldtospec.git
-cd heldtospec
-pip install -e .
+python -m pip install heldtospec
 ```
 
-Create `config.yaml`:
+Create `data.csv` in your current directory.
+
+```csv
+id,name
+1,Ada
+2,Grace
+```
+
+Create `config.yaml` beside it.
 
 ```yaml
 sources:
   - name: example_data
     files:
       - alias: main
-        path: examples/infer/data.csv
+        path: data.csv
 
 validate:
   - name: required_values

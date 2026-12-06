@@ -81,21 +81,9 @@ validate:  # Define validation checks (aliases: analysis_tasks)
 heldtospec -c config.yaml
 ```
 
-**Output:**
-
-```
-# Analysis Results
-
-| task_name     | metric                   | value  | ...
-|---------------|--------------------------|--------|...
-| basic_quality | row_count                | 4      | ... (once for the slice)
-| basic_quality | column_null_percentage   | 0.0    | ... (for 'id')
-| basic_quality | column_mean              | 2.5    | ... (for 'id')
-| basic_quality | column_null_percentage   | 0.0    | ... (for 'name')
-| basic_quality | column_mean              | None   | ... (for 'name')
-| basic_quality | column_null_percentage   | 25.0   | ... (for 'score')
-| basic_quality | column_mean              | 91.33  | ... (for 'score')
-```
+The table reports one row count of `4`. For the `score` column it reports
+`25.0%` nulls and a mean of about `91.33`. The other columns have no nulls.
+Use `--format json` for the individual records.
 
 Metric input shape controls dispatch. In this mixed `each_column` task,
 `row_count` consumes the complete slice once while the two column metrics run
@@ -158,7 +146,7 @@ HeldToSpec supports:
 - Local files: `path: data.csv`, `path: data.parquet`
 - HTTP: `path: https://example.com/data.csv`
 - S3: `path: s3://bucket/data.parquet` after installing the S3 extra with
-  `pip install -e ".[s3]"` and configuring credentials for the environment
+  `python -m pip install "heldtospec[s3]"` and configuring credentials for the environment
 
 The source `path` syntax is otherwise the same for local and remote files.
 

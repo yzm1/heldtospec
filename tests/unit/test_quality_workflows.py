@@ -375,6 +375,14 @@ def test_release_publishing_is_manual_protected_and_uses_verified_files():
         assert f"verify_index_release.py {target} dist" in _run_text(preflight)
         if target == "pypi":
             assert "verify-testpypi" in preflight["needs"]
+            commands = _run_text(preflight)
+            assert "required_reviewers" in commands
+            assert "deployment-branch-policies" in commands
+            assert '.type == "tag"' in commands
+            assert "head_sha" in commands
+            for platform in ("windows-latest", "macos-latest"):
+                for version in ("3.10", "3.14"):
+                    assert f"Test {platform} Python {version}" in commands
 
         publish = workflow["jobs"][f"publish-{target}"]
         assert publish["needs"] == ["build", f"preflight-{target}"]

@@ -102,7 +102,9 @@ Use this list with the build and CI links for the exact release commit.
 Register pending publishers separately on TestPyPI and PyPI for the
 `heldtospec` project. Use owner `yzm1`, repository `heldtospec`, workflow
 `release.yml`, and the matching `testpypi` or `pypi` environment. Configure
-the production environment to accept version tags and require a reviewer.
+the production environment with a required reviewer and a **Tag** rule of
+`v*` or the exact release tag. Production preflight checks these settings
+and requires successful Windows and macOS endpoint jobs for the release SHA.
 Confirm these settings again if the repository moves.
 
 For recovery, rerun only failed jobs in the original workflow while the

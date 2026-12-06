@@ -220,7 +220,7 @@ def _rich_wizard() -> dict | None:
             "column_uniqueness_percentage, column_min, column_max, column_mean[/dim]"
         )
         console.print(
-            "[dim]Run 'heldtospec list-metrics' to see all available metrics.[/dim]\n"
+            "[dim]Run 'heldtospec --list-metrics' to see all available metrics.[/dim]\n"
         )
 
         while True:

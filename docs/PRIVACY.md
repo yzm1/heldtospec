@@ -18,7 +18,7 @@ network-backed feature, including:
 - webhook, Slack, Teams, email/SMTP, S3, or Prometheus PushGateway outputs;
 - the `research_source_url_validity` network metric;
 - `heldtospec-llm`'s `OpenAIProvider`, which sends the text it is given to
-  OpenAI. That package is published from this repository but installed
+  OpenAI. That extension is available from the source checkout and installed
   separately - no extra, including `heldtospec[all]`, pulls it in - and no
   registered metric uses it. Despite the name, `reasoning_quality_assessment_llm`
   contacts nothing; it scores text length locally. The provider only sends data

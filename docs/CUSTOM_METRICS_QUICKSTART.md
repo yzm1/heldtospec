@@ -74,10 +74,11 @@ validate:
         min: 100
 ```
 
-From `my-project/`, run:
+From `my-project/`, launch HeldToSpec as a Python module so Python can import
+`my_metrics` from the current directory.
 
 ```bash
-heldtospec -c config.yaml
+python -m heldtospec -c config.yaml
 ```
 
 The metric returns about `66.67`, so the threshold fails and the command exits

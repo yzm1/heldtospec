@@ -111,7 +111,7 @@ individual metric description before choosing a threshold.
 | `json_parseable` | Validity | Checks if strings are valid JSON. |
 | `join_cardinality` | Integrity | Detects whether a relationship is 1:1, 1:N, N:1, or N:M. |
 | `judge_expert_score_consistency` | Research | Consistency of judge vs expert scores. |
-| `ks_test` | Advanced | Kolmogorov-Smirnov distance between two numeric columns. |
+| `ks_test` | Advanced | Kolmogorov-Smirnov distance between two numeric columns. Requires `heldtospec[stats]`. |
 | `late_arriving_data` | Completeness | Checks for late data. |
 | `leading_trailing_whitespace` | Validity | Checks for whitespace issues. |
 | `lookup_coverage` | Integrity | Percentage of parent values referenced. |

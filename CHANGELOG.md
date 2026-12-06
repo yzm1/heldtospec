@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 HeldToSpec follows **Semantic Versioning** (SemVer 2.0.0):
 - **0.x.y**: Pre-1.0 development versions; minor versions may contain documented breaking changes
-- **0.4.0**: Current package version under development
+- **0.4.0**: First public release series
 - **MAJOR.x.y**: Incompatible API changes
 - **x.MINOR.y**: Backward-compatible functionality additions
 - **x.y.PATCH**: Backward-compatible bug fixes

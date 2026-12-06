@@ -27,6 +27,7 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
+python -m pip install -e packages/heldtospec-stats -e packages/heldtospec-ml -e packages/heldtospec-llm
 ```
 
 The development extra includes the test, lint, type-check, documentation, and

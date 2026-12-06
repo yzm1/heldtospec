@@ -3,9 +3,7 @@
 Which techniques earn their place here, ranked by the failure modes observed
 in this project rather than by a taxonomy.
 
-The published copy of this map is at
-<https://claude.ai/code/artifact/3ce81ef2-37d2-4914-a39f-28005efac0b6>. This
-file is the copy of record; if the two disagree, this one is right.
+This maintainer record documents the basis for the mutation baselines.
 
 ## How this was derived, and how the first version was wrong
 
@@ -1190,7 +1188,7 @@ baseline records it so the check is possible at all.
 
 ## The checkers, audited against themselves
 
-`docs/OBLIGATION_SURVEY.md` records this repository's **V2** as *Unassessed*:
+The initial audit recorded the release tools as unassessed:
 eight tools sit in `tools/`, they gate the build, and whether each one can
 actually fail had never been checked. Teeth-checking at authoring time is a
 habit here; seeding a violation against the checkers that already ship is the
@@ -1202,7 +1200,7 @@ it cannot read, and watched.
 | Tool | Fails on a seeded violation | Enumerates | Says when it could not look |
 |---|---|---|---|
 | `check_maintainability.py` | yes -- a 201-line function | `file:line`, per offender | yes -- `cannot inspect file: invalid syntax` |
-| `check_todos.py` | yes -- a seeded `# TODO` | `file:line`, per offender | **no, until this pass** |
+| `check_todos.py` | yes -- a seeded `# TODO` | `file:line`, per offender | No before the seeded check |
 | `check_coverage.py` | yes -- against a real report and an impossible minimum | overall, core-line, core-branch | yes -- exit 2 and `coverage report error:`, distinct from a verdict |
 | `verify_release_readiness.py` | yes -- a dirty checkout | collects into a list; twelve conditions | not separately tested; fail-closed by construction |
 | `check_mutation_baseline.py` | yes -- teeth-checked in its own test | per entry, with `--list` | yes -- `unreadable` is its own state |
@@ -1282,7 +1280,7 @@ or max_ts is None` over a single column, whose two operands are the same
 predicate written twice; and `len(filtered) < len(in_range)`, where the case
 the mutant adds is a `select` of the list the frame already has.
 
-The fixtures were chosen against a pattern in four of this session's own
+The fixtures were chosen against a pattern in four previously measured
 tests, each of which passed while holding nothing because the fixture
 collapsed the distinction under test: a duration starting at zero, where
 `end - start` and `end + start` agree; a metric name that appears nowhere, so

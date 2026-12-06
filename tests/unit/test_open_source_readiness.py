@@ -1,5 +1,6 @@
 """Regression checks for repository-owned open-source community metadata."""
 
+import re
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -72,7 +73,9 @@ def test_required_community_files_are_present_and_linked():
 
     for relative in COMMUNITY_FILES:
         assert (REPO_ROOT / relative).is_file(), f"missing {relative}"
-        assert f"]({relative})" in readme, f"README.md does not link to {relative}"
+        assert (
+            f"](https://github.com/yzm1/heldtospec/blob/main/{relative})" in readme
+        ), f"README.md does not link to {relative}"
 
 
 def test_citation_matches_package_identity():
@@ -262,11 +265,20 @@ def test_scope_privacy_and_maintenance_guides_are_publicly_linked():
 
     for relative in PUBLIC_GUIDES:
         assert (REPO_ROOT / relative).is_file(), f"missing {relative}"
-        assert f"]({relative})" in readme, f"README.md does not link to {relative}"
+        assert (
+            f"](https://github.com/yzm1/heldtospec/blob/main/{relative})" in readme
+        ), f"README.md does not link to {relative}"
         assert Path(relative).name in mkdocs, f"mkdocs.yml does not publish {relative}"
 
     assert "lightning-fast" not in readme.lower()
     assert "](https://github.com/yzm1/heldtospec/releases)" in readme
+
+
+def test_package_readme_links_and_images_work_outside_the_repository():
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    targets = re.findall(r'\]\(([^)]+)\)|(?:href|src)="([^"]+)"', readme)
+    assert targets
+    assert all((markdown or html).startswith("https://") for markdown, html in targets)
 
 
 def test_documentation_config_has_canonical_public_url_and_no_tracking():

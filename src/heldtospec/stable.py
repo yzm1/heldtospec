@@ -11,7 +11,7 @@ The stable API is designed for:
 
 API Versioning:
 - STABLE_API_VERSION = "1.0" - Current stable API version
-- Compatible with HeldToSpec 0.3.x and future 0.x releases
+- See docs/API_VERSIONING.md for compatibility commitments
 - Breaking changes will only occur in major version bumps (1.0, 2.0, etc.)
 
 Example:

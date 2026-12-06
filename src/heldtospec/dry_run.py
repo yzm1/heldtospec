@@ -294,7 +294,7 @@ class DryRunExecutor:
                                 code=ValidationErrorCode.UNKNOWN_METRIC,
                                 message=f"Unknown metric type '{metric_name}' in task '{task.name}'",
                                 context={"task": task.name, "metric": metric_name},
-                                suggestion="Check available metrics with `heldtospec list-metrics`",
+                                suggestion="Check available metrics with `heldtospec --list-metrics`",
                             )
                         )
 

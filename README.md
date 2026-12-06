@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/brand/heldtospec-mark.svg" width="96" alt="HeldToSpec logo">
+  <img src="https://raw.githubusercontent.com/yzm1/heldtospec/main/docs/assets/brand/heldtospec-mark.svg" width="96" alt="HeldToSpec logo">
 </p>
 
 <h1 align="center">HeldToSpec</h1>
@@ -29,7 +29,7 @@ service to operate.
 
 > HeldToSpec is pre-1.0. The public release covers the core CLI and Python
 > library. See [GitHub Releases](https://github.com/yzm1/heldtospec/releases)
-> for published versions and the [changelog](CHANGELOG.md) for compatibility changes.
+> for published versions and the [changelog](https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md) for compatibility changes.
 
 ---
 
@@ -80,7 +80,7 @@ This spec requires every checked column to contain no null values. The default
 table explains what HeldToSpec measured; a threshold violation and the process
 exit code express the overall pass/fail decision.
 
-Follow [Getting Started](docs/GETTING_STARTED.md) for source installation and a failing check. See [the documentation site](https://yzm1.github.io/heldtospec/) for the full guide.
+Follow [Getting Started](https://github.com/yzm1/heldtospec/blob/main/docs/GETTING_STARTED.md) for source installation and a failing check. See [the documentation site](https://yzm1.github.io/heldtospec/) for the full guide.
 
 ---
 
@@ -100,7 +100,7 @@ needs. HeldToSpec focuses on that enforcement layer:
 
 “Spec” has two concrete forms in HeldToSpec. A **validation configuration**
 defines an executable metric-and-threshold pipeline. A [**data
-contract**](docs/CONTRACTS.md) defines dataset schema, constraints, ownership,
+contract**](https://github.com/yzm1/heldtospec/blob/main/docs/CONTRACTS.md) defines dataset schema, constraints, ownership,
 consumers, and selected service-level checks, then maps supported declarations
 to executable validation. They are separate artifacts for separate workflows;
 both are reviewable YAML.
@@ -123,9 +123,9 @@ and Python extension points match your workflow. It is not a transformation
 engine, catalog, scheduler, distributed compute engine, or continuous stream
 processor.
 
-See [Choosing HeldToSpec](docs/CHOOSING_HELDTOSPEC.md) for the tradeoffs, alternative
+See [Choosing HeldToSpec](https://github.com/yzm1/heldtospec/blob/main/docs/CHOOSING_HELDTOSPEC.md) for the tradeoffs, alternative
 operating models, and current limitations. Benchmark claims are scoped by the
-[published methodology and machine-readable baselines](benchmarks/README.md),
+[published methodology and machine-readable baselines](https://github.com/yzm1/heldtospec/blob/main/benchmarks/README.md),
 not presented as guarantees for every dataset or host.
 
 ## Supported environment
@@ -134,7 +134,7 @@ HeldToSpec supports Python 3.10 through 3.14. Linux is the primary CI platform;
 Windows and macOS endpoint jobs run manually while the repository is private
 and automatically once it is public. Optional connectors require their
 documented extras and external services. See the
-[maintenance policy](docs/MAINTENANCE.md) for version and deprecation rules.
+[maintenance policy](https://github.com/yzm1/heldtospec/blob/main/docs/MAINTENANCE.md) for version and deprecation rules.
 
 ---
 
@@ -149,31 +149,31 @@ documented extras and external services. See the
   ConnectorX.
 
 Some sources require optional dependencies. See the [configuration
-reference](docs/CONFIG_REFERENCE.md#sources) for exact fields, extras, path
+reference](https://github.com/yzm1/heldtospec/blob/main/docs/CONFIG_REFERENCE.md#sources) for exact fields, extras, path
 resolution, and execution limits.
 
 ## Documentation
 
-- [Getting Started](docs/GETTING_STARTED.md): Setup and first steps
-- [Choosing HeldToSpec](docs/CHOOSING_HELDTOSPEC.md): Fit, non-goals, tradeoffs, and alternatives
-- [Examples](docs/examples.md): Runnable scenarios with prerequisites and expected outcomes
-- [Brand Guide](docs/BRAND.md): Positioning, voice, naming, logo assets, and color
-- [Configuration Reference](docs/CONFIG_REFERENCE.md): Complete YAML schema
-- [Built-in Metrics](docs/METRICS.md): Complete list of built-in metrics
-- [Custom Metrics Quick Start](docs/CUSTOM_METRICS_QUICKSTART.md): Write and load a project metric
-- [Performance Guide](docs/PERFORMANCE.md): Optimization tips
-- [Benchmark Methodology](benchmarks/README.md): Workloads, baselines, and regression rules
-- [Privacy and Network Access](docs/PRIVACY.md): Telemetry policy and opt-in network behavior
-- [Maintenance Policy](docs/MAINTENANCE.md): Supported versions and deprecation policy
-- [Development and Architecture](docs/DEVELOPMENT.md): Runtime design and contributor workflow
-- [Plugin System](docs/plugins.md): Custom data loaders
-- [Debugging Guide](docs/DEBUGGING.md): Troubleshooting common issues
+- [Getting Started](https://github.com/yzm1/heldtospec/blob/main/docs/GETTING_STARTED.md): Setup and first steps
+- [Choosing HeldToSpec](https://github.com/yzm1/heldtospec/blob/main/docs/CHOOSING_HELDTOSPEC.md): Fit, non-goals, tradeoffs, and alternatives
+- [Examples](https://github.com/yzm1/heldtospec/blob/main/docs/examples.md): Runnable scenarios with prerequisites and expected outcomes
+- [Brand Guide](https://github.com/yzm1/heldtospec/blob/main/docs/BRAND.md): Positioning, voice, naming, logo assets, and color
+- [Configuration Reference](https://github.com/yzm1/heldtospec/blob/main/docs/CONFIG_REFERENCE.md): Complete YAML schema
+- [Built-in Metrics](https://github.com/yzm1/heldtospec/blob/main/docs/METRICS.md): Complete list of built-in metrics
+- [Custom Metrics Quick Start](https://github.com/yzm1/heldtospec/blob/main/docs/CUSTOM_METRICS_QUICKSTART.md): Write and load a project metric
+- [Performance Guide](https://github.com/yzm1/heldtospec/blob/main/docs/PERFORMANCE.md): Optimization tips
+- [Benchmark Methodology](https://github.com/yzm1/heldtospec/blob/main/benchmarks/README.md): Workloads, baselines, and regression rules
+- [Privacy and Network Access](https://github.com/yzm1/heldtospec/blob/main/docs/PRIVACY.md): Telemetry policy and opt-in network behavior
+- [Maintenance Policy](https://github.com/yzm1/heldtospec/blob/main/docs/MAINTENANCE.md): Supported versions and deprecation policy
+- [Development and Architecture](https://github.com/yzm1/heldtospec/blob/main/docs/DEVELOPMENT.md): Runtime design and contributor workflow
+- [Plugin System](https://github.com/yzm1/heldtospec/blob/main/docs/plugins.md): Custom data loaders
+- [Debugging Guide](https://github.com/yzm1/heldtospec/blob/main/docs/DEBUGGING.md): Troubleshooting common issues
 
 ---
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the full
+Contributions are welcome. Read [CONTRIBUTING.md](https://github.com/yzm1/heldtospec/blob/main/CONTRIBUTING.md) for the full
 development setup, required checks, compatibility expectations, and pull-request
 process.
 
@@ -183,12 +183,12 @@ We use **Ruff** for formatting and linting.
 
 ## Community and project policies
 
-- [Support](SUPPORT.md)
-- [Contributing](CONTRIBUTING.md)
-- [Governance](GOVERNANCE.md)
-- [Code of Conduct](CODE_OF_CONDUCT.md)
-- [Security](SECURITY.md)
-- [Citation](CITATION.cff)
+- [Support](https://github.com/yzm1/heldtospec/blob/main/SUPPORT.md)
+- [Contributing](https://github.com/yzm1/heldtospec/blob/main/CONTRIBUTING.md)
+- [Governance](https://github.com/yzm1/heldtospec/blob/main/GOVERNANCE.md)
+- [Code of Conduct](https://github.com/yzm1/heldtospec/blob/main/CODE_OF_CONDUCT.md)
+- [Security](https://github.com/yzm1/heldtospec/blob/main/SECURITY.md)
+- [Citation](https://github.com/yzm1/heldtospec/blob/main/CITATION.cff)
 
 ---
 
@@ -203,6 +203,6 @@ We use **Ruff** for formatting and linting.
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE) for details.
+Apache License 2.0. See [LICENSE](https://github.com/yzm1/heldtospec/blob/main/LICENSE) for details.
 
 *© 2025-2026 — HeldToSpec project.*

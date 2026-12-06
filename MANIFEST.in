@@ -24,6 +24,7 @@ prune examples/data/runs
 
 # Documentation and brand assets
 recursive-include docs *.md *.txt *.html *.svg *.png *.json
+exclude docs/TESTING_STRATEGY.md
 
 # The plugin scaffold is package data, including its own tests. Keep this
 # directive before the global exclusions so local bytecode can never leak into

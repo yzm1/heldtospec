@@ -1,6 +1,6 @@
 # HeldToSpec feature list
 
-A comprehensive overview of the features available in HeldToSpec v0.3.0. These
+A comprehensive overview of the features available in HeldToSpec v0.4.0. These
 capabilities support one operating model: define a reviewable validation spec,
 enforce it from any batch pipeline that can launch a process—or through the
 Python API—and emit an automation-ready decision.
@@ -151,7 +151,7 @@ include:
 ### Config format
 | Feature | Description |
 |---------|-------------|
-| **YAML v0.2** | Current config schema version (independent of package v0.3.0) |
+| **YAML v0.2** | Current config schema version (independent of the package version) |
 | **Version Migration** | Automatic migration from v0.1 → v0.2 |
 | **Config Inheritance** | Merge multiple config files |
 | **Aliasing** | Legacy keys supported via aliases |
@@ -347,36 +347,14 @@ class MyOutput(OutputTarget):
 ## Installation options
 
 ```bash
-# Core from a source checkout
-pip install -e .
-
-# With ML metrics
-pip install -e packages/heldtospec-ml
-
-# With LLM metrics
-pip install -e packages/heldtospec-llm
-
-# With database support
-pip install -e ".[db]"
-
-# With Excel support
-pip install -e ".[excel]"
-
-# All optional features in the core distribution
-pip install -e ".[all]"
+python -m pip install heldtospec
+python -m pip install "heldtospec[db,excel]"
 ```
 
----
-
-## Version history
-
-| Version | Status | Notes |
-|---------|--------|-------|
-| v0.3.0 | Current | Scope refactor, documentation updates |
-| v0.2.0 | Previous | Config v0.2, cross-table references |
-| v0.1.0 | Legacy | Initial release |
-
----
+See [Getting Started](GETTING_STARTED.md#optional-packages) for the
+source-only statistics, ML, and LLM extensions. See the
+[changelog](https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md)
+for version history.
 
 ## See also
 

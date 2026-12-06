@@ -938,7 +938,6 @@ def test_current_docs_do_not_advertise_removed_configuration_hooks() -> None:
         r"\bHELDTOSPEC_(?:METRIC_PATH|STREAMING)\b"
         r"|\bdata_view_strategy\b"
         r"|\b(?:gcs|az)://"
-        r"|\bpip install [\"']?heldtospec(?:\[|\s|[\"'])"
     )
     matches = []
     for path in _current_markdown_files():

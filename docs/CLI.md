@@ -94,7 +94,7 @@ their own options; use `heldtospec <command> --help` for those.
 | Command | Purpose | Representative usage |
 |---------|---------|----------------------|
 | `init` | Create a config interactively or from a template. | `heldtospec init --non-interactive --template basic -o heldtospec.yaml` |
-| `contract` | Lint, initialize, verify, or document data contracts. | `heldtospec contract verify contract.yaml data.parquet` |
+| `contract` | Lint, initialize, verify, prove, or document data contracts. | `heldtospec contract verify contract.yaml data.parquet` |
 | `watch` | Learn baselines, inspect status, or detect anomalies. | `heldtospec watch learn --history-dir .heldtospec/runs` |
 | `lineage` | Render lineage, calculate impact/dependencies, or validate the graph. | `heldtospec lineage show -c config.yaml --format mermaid` |
 | `generate` | Generate synthetic data from one or more configs. | `heldtospec generate -c config.yaml --rows 1000` |
@@ -173,6 +173,9 @@ heldtospec -c config.yaml --format junit --out test-results.xml
 | `7` | Plugin loading or registration error. |
 | `8` | Timeout. |
 | `9` | Cancellation by the user or a signal. |
+
+The signal handler can also exit with `130` when Ctrl+C interrupts the process
+before it can return a normal result.
 
 `--plan` and `--validate-config` do not use this table. Both exit `0` when
 they find nothing wrong and `1` when they do, whatever the kind of problem —

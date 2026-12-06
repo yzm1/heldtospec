@@ -205,7 +205,7 @@ def _validate_task_metrics(task: AnalysisTask, issues: list[ValidationIssue]) ->
                     context={"task": task.name, "metric": metric_name},
                     suggestion=f"Did you mean: {', '.join(suggestions)}?"
                     if suggestions
-                    else "Check 'heldtospec list-metrics' for available metrics.",
+                    else "Check 'heldtospec --list-metrics' for available metrics.",
                 )
             )
             valid = False
