@@ -1,8 +1,9 @@
 # Examples
 
 The repository ships runnable configurations for common HeldToSpec workflows.
-Run the commands on this page from the repository root after installing the
-project with `pip install -e .`.
+Install HeldToSpec with `python -m pip install heldtospec`. The examples read
+files from the repository, so run the commands on this page from the root of a
+clone of the repository.
 
 An exit code of `0` means the data met the configured thresholds. Exit code `3`
 means the example found an intentional quality violation; it does not mean the
@@ -53,11 +54,12 @@ heldtospec -c examples/ex_cross_format_join.yaml
 
 ### Load a custom metric module
 
-The repository is installed in editable mode, so the configuration can import
-`examples.custom_metrics.metrics` and register its metrics:
+The configuration imports `examples.custom_metrics.metrics` to register its
+metrics. The `heldtospec` command does not import from the current directory,
+so put the repository root on `PYTHONPATH`:
 
 ```bash
-heldtospec -c examples/ex_custom_metrics.yaml
+PYTHONPATH=. heldtospec -c examples/ex_custom_metrics.yaml
 ```
 
 [View the configuration](https://github.com/yzm1/heldtospec/blob/main/examples/ex_custom_metrics.yaml)

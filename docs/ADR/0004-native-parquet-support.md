@@ -24,7 +24,3 @@ We will add native support for Parquet files in the `ingest` module. This will b
 ### Negative
 - Adds a dependency on `pyarrow` (via Polars).
 - Requires testing for Parquet-specific edge cases.
-
-## References
-
-- Roadmap v1.0, Phase 1.1

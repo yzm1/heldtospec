@@ -27,7 +27,3 @@ The project standardizes the CLI on `argparse`.
 
 ### Negative
 - Requires strict adherence to the spec during development.
-
-## References
-
-- Roadmap v1.0, Phase 5.2

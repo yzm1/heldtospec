@@ -4,6 +4,7 @@ from pathlib import Path
 import polars as pl
 from rich.console import Console
 
+from heldtospec.cli.errors import redact_for_display
 from heldtospec.cli.profile_renderer import render_profile
 from heldtospec.errors import ExitCode
 from heldtospec.profile.core import profile_table
@@ -70,5 +71,5 @@ def handle_profile_command(args: argparse.Namespace) -> int:
         return ExitCode.SUCCESS
 
     except Exception as e:
-        console.print(f"[bold red]Error:[/bold red] {e}")
+        console.print(f"[bold red]Error:[/bold red] {redact_for_display(e)}")
         return ExitCode.DATA_ERROR

@@ -72,7 +72,10 @@ def test_required_community_files_are_present_and_linked():
 
     for relative in COMMUNITY_FILES:
         assert (REPO_ROOT / relative).is_file(), f"missing {relative}"
-        assert f"]({relative})" in readme, f"README.md does not link to {relative}"
+        # README is also the PyPI long description, where relative links
+        # break, so it links the GitHub copy.
+        link = f"](https://github.com/yzm1/heldtospec/blob/main/{relative})"
+        assert link in readme, f"README.md does not link to {relative}"
 
 
 def test_citation_matches_package_identity():
@@ -262,7 +265,8 @@ def test_scope_privacy_and_maintenance_guides_are_publicly_linked():
 
     for relative in PUBLIC_GUIDES:
         assert (REPO_ROOT / relative).is_file(), f"missing {relative}"
-        assert f"]({relative})" in readme, f"README.md does not link to {relative}"
+        link = f"](https://yzm1.github.io/heldtospec/{Path(relative).stem}/)"
+        assert link in readme, f"README.md does not link to {relative}"
         assert Path(relative).name in mkdocs, f"mkdocs.yml does not publish {relative}"
 
     assert "lightning-fast" not in readme.lower()

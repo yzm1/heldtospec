@@ -2,10 +2,16 @@
 
 ## Supported versions
 
-HeldToSpec is pre-1.0 and currently under active development. Before the first
-tagged release, only the latest commit on `main` is supported. After releases
-begin, security fixes will target `main` and the latest published minor release.
-Older minor releases are supported only at the maintainers' discretion.
+HeldToSpec is pre-1.0. Security fixes target `main` and the latest published
+minor release line.
+
+| Version | Supported |
+| ------- | --------- |
+| 0.4.x   | Yes       |
+| < 0.4   | Never published |
+
+When a newer minor line ships, fixes to older lines are at the maintainer's
+discretion.
 
 If you need a fix for an older release, include that context in a private report
 so the maintainers can evaluate it.
@@ -94,6 +100,24 @@ will publish an advisory and release notes describing the impact and resolution
 without exposing unnecessary exploit details.
 
 Thank you for helping keep HeldToSpec and its users safe.
+
+## Supply chain
+
+How the published packages are built, and what you can verify yourself:
+
+- **Trusted publishing.** PyPI uploads use GitHub's OpenID Connect identity
+  from `.github/workflows/release.yml`; no long-lived package-index token
+  exists.
+- **Reproducible builds.** Every release is built twice and the two builds are
+  compared byte for byte before anything is published.
+- **Provenance and SBOM.** Release files have GitHub build-provenance
+  attestations, and the wheel has an attested CycloneDX software bill of
+  materials, also attached to the GitHub release with SHA-256 checksums.
+  Check a download with `gh attestation verify <file> --repo yzm1/heldtospec`.
+- **Pinned automation.** Every GitHub Action is pinned to a full commit SHA,
+  and each workflow job requests only the permissions it uses.
+- **Continuous checks.** CI runs Bandit over the source, `pip-audit` over the
+  dependency set on every supported Python version, and CodeQL code scanning.
 
 ## Repository secret scanning
 

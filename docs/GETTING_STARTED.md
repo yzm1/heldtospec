@@ -17,8 +17,7 @@ does not need to use Python. Polars powers supported lazy and columnar paths.
 
 ## Install HeldToSpec
 
-Use a virtual environment and install the core distribution from PyPI once
-the release is published.
+Use a virtual environment and install the core distribution from PyPI.
 
 ```bash
 python -m pip install heldtospec
@@ -81,20 +80,21 @@ validate:  # Define validation checks (aliases: analysis_tasks)
 heldtospec -c config.yaml
 ```
 
-**Output:**
+**Output** (progress logs go to standard error; `duration_ms` varies by run):
 
 ```
-# Analysis Results
-
-| task_name     | metric                   | value  | ...
-|---------------|--------------------------|--------|...
-| basic_quality | row_count                | 4      | ... (once for the slice)
-| basic_quality | column_null_percentage   | 0.0    | ... (for 'id')
-| basic_quality | column_mean              | 2.5    | ... (for 'id')
-| basic_quality | column_null_percentage   | 0.0    | ... (for 'name')
-| basic_quality | column_mean              | None   | ... (for 'name')
-| basic_quality | column_null_percentage   | 25.0   | ... (for 'score')
-| basic_quality | column_mean              | 91.33  | ... (for 'score')
+                                             Validation Results
+┏━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━┓
+┃ task_name     ┃ metric                 ┃ column ┃ value             ┃ dataset ┃ scope       ┃ duration_ms ┃
+┡━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━━━┩
+│ basic_quality │ row_count              │        │ 4.0               │ my_data │ each_column │ 2.291       │
+│ basic_quality │ column_mean            │ name   │                   │ my_data │ each_column │ 0.524       │
+│ basic_quality │ column_null_percentage │ id     │ 0.0               │ my_data │ each_column │ 10.44       │
+│ basic_quality │ column_mean            │ id     │ 2.5               │ my_data │ each_column │ 10.44       │
+│ basic_quality │ column_null_percentage │ name   │ 0.0               │ my_data │ each_column │ 10.44       │
+│ basic_quality │ column_null_percentage │ score  │ 25.0              │ my_data │ each_column │ 10.44       │
+│ basic_quality │ column_mean            │ score  │ 91.33333333333333 │ my_data │ each_column │ 10.44       │
+└───────────────┴────────────────────────┴────────┴───────────────────┴─────────┴─────────────┴─────────────┘
 ```
 
 Metric input shape controls dispatch. In this mixed `each_column` task,
@@ -158,7 +158,8 @@ HeldToSpec supports:
 - Local files: `path: data.csv`, `path: data.parquet`
 - HTTP: `path: https://example.com/data.csv`
 - S3: `path: s3://bucket/data.parquet` after installing the S3 extra with
-  `pip install -e ".[s3]"` and configuring credentials for the environment
+  `python -m pip install "heldtospec[s3]"` and configuring credentials for the
+  environment
 
 The source `path` syntax is otherwise the same for local and remote files.
 
@@ -172,19 +173,24 @@ heldtospec -c config.yaml --validate-config
 
 ## Optional packages
 
-HeldToSpec has separate statistics, ML, and LLM metric packages under `packages/`. They are
-not yet published to PyPI, so install them from a source checkout:
+The ML and LLM metric packages under `packages/` are not published to PyPI.
+Install them from a source checkout of the repository:
 
 ```bash
-pip install -e packages/heldtospec-stats
-pip install -e packages/heldtospec-ml
-pip install -e packages/heldtospec-llm
+python -m pip install ./packages/heldtospec-ml
+python -m pip install ./packages/heldtospec-llm
 ```
 
-Install `pip install -e "packages/heldtospec-llm[openai]"` when you also need
-the optional OpenAI provider utilities. Without these packages, their metrics
-are absent from the registry, and a configuration naming one reports the
-missing metric before it runs.
+Run `python -m pip install "./packages/heldtospec-llm[openai]"` when you
+also need the optional OpenAI provider utilities. Without these packages, their
+metrics are absent from the registry, and a configuration naming one reports
+the missing metric before it runs.
+
+The statistical checks `ks_test` and `population_stability_index` are part of
+core. `ks_test` needs SciPy, which the `stats` extra installs:
+`python -m pip install "heldtospec[stats]"`. The `packages/heldtospec-stats`
+package only keeps its historical Python classes importable for code that
+instantiated them directly.
 
 ## Optional shell completion
 

@@ -2,7 +2,7 @@
 
 **Status**: Accepted (implemented; aligned 2026-08-25)
 **Date**: 2026-01-10  
-**Deciders**: A2, A3  
+**Deciders**: maintainer  
 **Technical Story**: Add DuckDB as a supported local file-based data source
 
 ## Context

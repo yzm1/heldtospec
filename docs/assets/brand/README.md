@@ -73,5 +73,6 @@ Change both dimensions together for other square exports. Render social art at
 exactly 1280×640. Review any regenerated set against
 `heldtospec-asset-preview.png` before publishing it.
 
-The superseded pre-production mark is retained in `legacy/` for provenance and
-must not be used in new material.
+`legacy/heldtospec-mark-v1.svg` is the first version of the mark, used until the
+responsive logo family replaced it. It stays for design history; do not use it
+in new material.

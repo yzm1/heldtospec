@@ -74,11 +74,16 @@ validate:
         min: 100
 ```
 
-From `my-project/`, run:
+The `heldtospec` command does not import modules from the current directory, so
+put `my-project/` on the import path. From `my-project/`, run:
 
 ```bash
-heldtospec -c config.yaml
+PYTHONPATH=. heldtospec -c config.yaml
 ```
+
+On Windows, or anywhere setting `PYTHONPATH` is awkward, run
+`python -m heldtospec -c config.yaml` instead; `python -m` puts the current
+directory on the import path.
 
 The metric returns about `66.67`, so the threshold fails and the command exits
 with the documented validation-failure code. Change the missing ID to `2` and
@@ -91,13 +96,14 @@ configuration:
 
 ```python
 import polars as pl
+import pytest
 
 from my_metrics import required_id_rate
 
 
 def test_required_id_rate():
     frame = pl.LazyFrame({"id": [1, None, 3]})
-    assert required_id_rate(frame) == 200 / 3
+    assert required_id_rate(frame) == pytest.approx(200 / 3)
 ```
 
 Then add one integration test that calls `heldtospec.validate(...)` with a

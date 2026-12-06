@@ -4,7 +4,12 @@ Date: 2024-05-22
 
 ## Status
 
-Accepted
+Superseded in part by [ADR-0029](0029-rename-view-strategies-to-scope.md).
+
+Note (0.4.0): ADR-0029 replaced these names with `each_column`, `per_group`,
+`table`, `column_range` and `correlation`. `columns` and `aggregate` remain as
+legacy aliases; the short `agg` and `corr` aliases proposed below were never
+registered.
 
 ## Context
 
@@ -28,7 +33,3 @@ We will implement an alias system to support both the new names and backward com
 ### Negative
 - Requires maintaining a mapping of aliases.
 - Need to deprecate old names eventually.
-
-## References
-
-- Roadmap v1.0, Phase 4.3

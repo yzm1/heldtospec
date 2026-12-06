@@ -12,16 +12,17 @@ These examples demonstrate how to use HeldToSpec for data quality validation wit
 
 - Python 3.11+
 - Dagster 1.13.1
-- HeldToSpec 0.3.0+
+- HeldToSpec 0.4.0+
 
 ## Installation
 
 ```bash
 cd examples/orchestration/dagster
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+python -m pip install heldtospec
 
-# Install HeldToSpec from repository root (for local development)
-pip install -e ../../..
+# Contributors working in a checkout can install the repository instead:
+# python -m pip install -e ../../..
 ```
 
 ## Running the examples
@@ -35,8 +36,8 @@ dagster dev
 
 This will:
 1. Start the Dagster web server
-2. Load all assets from the repository
-3. Open the UI at http://localhost:3000
+2. Load all assets from `repository.py`, which `workspace.yaml` points it at
+3. Serve the UI at http://localhost:3000
 
 ### Materialize assets
 
@@ -393,14 +394,17 @@ dagster dev
 **Solution:**
 ```bash
 # Ensure HeldToSpec is installed
-pip install -e ../../..  # From repository root
+python -m pip install heldtospec
 
 ```
 
 ### Issue: config files not found
 
 **Solution:**
-The code uses relative paths. Ensure you run `dagster dev` from the `dagster/` directory:
+The assets locate their configs themselves. The data paths inside
+the configs (`data/orders.csv`, `data/customers.csv`) resolve against the working
+directory, and `dagster dev` looks for `workspace.yaml` there too. Run
+`dagster dev` from the `dagster/` directory:
 ```bash
 cd examples/orchestration/dagster
 dagster dev
@@ -418,6 +422,7 @@ dagster/
 ├── README.md                           # This file
 ├── requirements.txt                    # Python dependencies
 ├── repository.py                       # Dagster repository definition
+├── workspace.yaml                      # Tells `dagster dev` to load repository.py
 ├── assets/
 │   ├── __init__.py                    # Asset exports
 │   ├── simple_validation.py           # Basic validation example

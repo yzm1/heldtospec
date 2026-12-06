@@ -11,8 +11,11 @@ This directory contains examples of integrating HeldToSpec with Apache Airflow f
 ## Installation
 
 ```bash
-pip install -r requirements.txt
-pip install -e ../../..
+python -m pip install -r requirements.txt
+python -m pip install heldtospec
+
+# Contributors working in a checkout can install the repository instead:
+# python -m pip install -e ../../..
 ```
 
 ## Setup
@@ -25,18 +28,18 @@ export AIRFLOW_HOME=$(pwd)
 
 # Initialize Airflow database
 airflow db migrate
-
-# Create admin user
-airflow users create \
-    --username admin \
-    --firstname Admin \
-    --lastname User \
-    --role Admin \
-    --email admin@example.com \
-    --password admin
 ```
 
+There is no user to create. Airflow 3's default simple auth manager defines an
+`admin` user and generates its password. `airflow standalone` prints it at
+startup, and Airflow saves it in
+`$AIRFLOW_HOME/simple_auth_manager_passwords.json.generated`.
+
 ### 2. Configure DAGs directory
+
+With `AIRFLOW_HOME=$(pwd)` as above, Airflow already reads `dags/` here.
+The validation configs read `data/...` relative to the working directory, so
+start Airflow from the directory that holds `data/`.
 
 Option A: Copy DAGs to Airflow's default location:
 ```bash
@@ -64,8 +67,11 @@ airflow standalone
 # Terminal 1: Start scheduler
 airflow scheduler
 
-# Terminal 2: Start webserver
-airflow webserver --port 8080
+# Terminal 2: Start the DAG processor
+airflow dag-processor
+
+# Terminal 3: Start the API server (serves the UI)
+airflow api-server --port 8080
 ```
 
 Access UI at: http://localhost:8080
@@ -212,8 +218,8 @@ config_path = "/opt/airflow/config/orders_validation.yaml"
 # Check installed packages
 pip list | grep heldtospec
 
-# Install the repository checkout if missing (from this example directory)
-pip install -e ../../..
+# Install it if missing
+python -m pip install heldtospec
 ```
 
 ### Issue: task fails but validation log is unclear
@@ -232,11 +238,11 @@ Polars results DataFrame itself.
 ## Advanced patterns
 
 ### Dynamic config selection
-Choose config based on execution date or other parameters:
+Choose config based on the logical date or other parameters:
 ```python
 def validate_with_dynamic_config(**context):
-    execution_date = context["execution_date"]
-    env = "prod" if execution_date.day % 2 == 0 else "staging"
+    logical_date = context["logical_date"]
+    env = "prod" if logical_date.day % 2 == 0 else "staging"
     config_path = f"config/orders_{env}.yaml"
     results = validate(config_path)
     # ...
@@ -278,7 +284,6 @@ this directory demonstrate that supported integration pattern.
 
 - **Dagster Integration**: `examples/orchestration/dagster/`
 - **Prefect Integration**: `examples/orchestration/prefect/`
-- **dbt Integration**: `examples/integration/dbt/`
 
 ## References
 

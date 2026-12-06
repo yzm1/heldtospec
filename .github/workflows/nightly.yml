@@ -15,8 +15,49 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    name: Decide whether tonight's run is worth its minutes
+    # A schedule fires whether or not anything changed. This one once failed
+    # 101 nights running on the same commit, billing every job each time.
+    # So a scheduled run does real work only when the
+    # repository is public (where hosted runners are free) and main has a
+    # commit the last nightly has not seen. A manual dispatch always runs.
+    # Checked here as well as below, so that on a private repository the
+    # schedule starts no runner at all, not even this one.
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 50
+          persist-credentials: false
+
+      - name: Decide
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            run=true
+          elif [[ "$PRIVATE" == true ]]; then
+            run=false
+            echo "Skipped: scheduled runs are off while the repository is private." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ -n "$(git log -1 --since='25 hours ago' --format=%H)" ]]; then
+            run=true
+          else
+            run=false
+            echo "Skipped: no commit on main since the last nightly." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   optional-and-property:
     name: Optional connectors and property suite
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -43,6 +84,8 @@ jobs:
 
   streaming-memory:
     name: Large streaming memory bound
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -62,7 +105,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous_run=$(gh run list --workflow nightly.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          # The newest unexpired history artifact, not the newest run in which
+          # every job passed: one failing job anywhere in the workflow would
+          # otherwise cut every benchmark off from its history.
+          previous_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=nightly-streaming-memory&per_page=20" --jq '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty')
           if [[ -n "$previous_run" ]]; then
             mkdir -p previous-streaming
             if ! gh run download "$previous_run" --name nightly-streaming-memory --dir previous-streaming; then
@@ -109,6 +155,8 @@ jobs:
 
   comprehensive-benchmarks:
     name: Comprehensive benchmark families
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -128,7 +176,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous_run=$(gh run list --workflow nightly.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          # The newest unexpired history artifact, not the newest run in which
+          # every job passed: one failing job anywhere in the workflow would
+          # otherwise cut every benchmark off from its history.
+          previous_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=nightly-comprehensive-benchmarks&per_page=20" --jq '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty')
           if [[ -n "$previous_run" ]]; then
             mkdir -p previous-comprehensive
             if ! gh run download "$previous_run" --name nightly-comprehensive-benchmarks --dir previous-comprehensive; then
@@ -182,6 +233,8 @@ jobs:
 
   connector-benchmarks:
     name: Local connector benchmarks
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -201,7 +254,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous_run=$(gh run list --workflow nightly.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          # The newest unexpired history artifact, not the newest run in which
+          # every job passed: one failing job anywhere in the workflow would
+          # otherwise cut every benchmark off from its history.
+          previous_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=nightly-connector-benchmarks&per_page=20" --jq '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty')
           if [[ -n "$previous_run" ]]; then
             mkdir -p previous-connectors
             if ! gh run download "$previous_run" --name nightly-connector-benchmarks --dir previous-connectors; then
@@ -246,11 +302,15 @@ jobs:
   benchmark-notification:
     name: Benchmark regression notification
     needs:
+      - gate
       - streaming-memory
       - comprehensive-benchmarks
       - connector-benchmarks
-    if: always() && github.event_name == 'schedule'
+    # Gated too: when the gate skips the benchmarks, their result is
+    # "skipped", which this step would otherwise report as a regression.
+    if: always() && github.event_name == 'schedule' && needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Open, update, or resolve the benchmark alert
         env:

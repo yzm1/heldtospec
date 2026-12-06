@@ -14,8 +14,8 @@ The `features.csv` file contains 30 customer feature records with intentional da
 |-------|--------|-------------|
 | **Missing credit_score** | F008 | Null value in numeric feature |
 | **Invalid credit_score** | F017 | -50 (impossible FICO score, valid range: 300-850) |
-| **Inactive high-value** | F009 | is_active=0 but has recent transactions |
-| **New customers** | F017, F009 | Very recent account_age with low engagement |
+| **Inactive but transacting** | F009 | is_active=0 but 8 transactions in the last 30 days |
+| **Newest accounts** | F017, F009 | Youngest accounts in the set (155 and 180 days) with low engagement |
 
 ## Validation checks
 

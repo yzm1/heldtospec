@@ -196,7 +196,9 @@ class DryRunExecutor:
             paths = []
             for f in ds.files:
                 if hasattr(f, "path"):
-                    paths.append(f.path)
+                    # A remote path can carry credentials too
+                    # (`https://user:pass@host/data.csv`).
+                    paths.append(redact_text(f.path))
                 elif hasattr(f, "connection_uri"):
                     # The plan is printed to a terminal and pasted into bug
                     # reports; a connection URI carries its password inline.
@@ -294,7 +296,7 @@ class DryRunExecutor:
                                 code=ValidationErrorCode.UNKNOWN_METRIC,
                                 message=f"Unknown metric type '{metric_name}' in task '{task.name}'",
                                 context={"task": task.name, "metric": metric_name},
-                                suggestion="Check available metrics with `heldtospec list-metrics`",
+                                suggestion="Check available metrics with `heldtospec --list-metrics`",
                             )
                         )
 

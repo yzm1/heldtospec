@@ -66,7 +66,12 @@ NEEDS_A_PLUGIN = {"ex_custom_outputs.yaml"}
 #: the contract against the soundness register committed beside it.
 CONTRACTS = {"contracts/orders.yaml"}
 
-EXCLUDED = PARTIALS | DATA_FILES | NEEDS_ENV | NEEDS_A_PLUGIN | CONTRACTS
+#: Dagster's workspace file: tells `dagster dev` to load repository.py.
+ORCHESTRATOR_FILES = {"orchestration/dagster/workspace.yaml"}
+
+EXCLUDED = (
+    PARTIALS | DATA_FILES | NEEDS_ENV | NEEDS_A_PLUGIN | CONTRACTS | ORCHESTRATOR_FILES
+)
 
 
 def _candidates() -> list[str]:
@@ -134,7 +139,7 @@ def test_custom_outputs_example_is_valid_once_imported():
 
     script = (
         "import sys; sys.path.insert(0, 'examples')\n"
-        "import custom_outputs.webhook  # registers example_webhook\n"
+        "import custom_outputs.webhook  # registers demo_webhook\n"
         "import custom_outputs.slack    # registers example_slack\n"
         "from heldtospec.config.loader import load_configs_from_paths\n"
         "from heldtospec.validator import validate_outputs\n"

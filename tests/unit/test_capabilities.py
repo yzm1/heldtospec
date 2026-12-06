@@ -57,29 +57,41 @@ def test_docs_capability_table_matches_enum():
 
 
 def test_capability_error_message_is_deterministic():
-    """The same mismatch must render identically every time.
+    """The same mismatch must render identically in every process.
 
-    Sets iterate in a per-process order, so building a message straight from a
-    set produced a different string on each run.
+    Sets iterate in a per-process order, so a message built straight from a
+    set changed from run to run. Every list in the message is sorted.
     """
-    from heldtospec.validation.capabilities import (  # noqa: PLC0415
-        validate_metric_capabilities,
-    )
+    from heldtospec import registry  # noqa: PLC0415
+    from heldtospec.config import AnalysisTask  # noqa: PLC0415
+    from heldtospec.errors import ConfigError  # noqa: PLC0415
+    from heldtospec.metric_result import MetricResult  # noqa: PLC0415
+    from heldtospec.validator import validate_metric_capabilities  # noqa: PLC0415
 
     required = {
         ScopeCapability.ITERATES_OVER_COLUMNS,
         ScopeCapability.ACCEPTS_DATASOURCE_GROUPING,
         ScopeCapability.PROVIDES_AGGREGATE_SLICE,
     }
+    saved = registry._REGISTRY.copy()
+    try:
 
-    class _Metric:
-        requires_capabilities = required
+        @registry.register(capabilities=required)
+        def needs_three_capabilities(df):
+            return MetricResult(value=1)
 
-    messages = set()
-    for _ in range(25):
-        try:
-            validate_metric_capabilities(_Metric(), set())
-        except Exception as e:  # noqa: BLE001 - shape varies, only text matters
-            messages.add(str(e))
-    # Either it does not raise (fine), or it always raises the same text.
-    assert len(messages) <= 1, f"error text varies between runs: {messages}"
+        task = AnalysisTask(
+            name="t",
+            dataset="d",
+            default_metrics=["needs_three_capabilities"],
+            view="columns",
+        )
+        with pytest.raises(ConfigError) as raised:
+            validate_metric_capabilities(task, set())
+    finally:
+        registry._REGISTRY.clear()
+        registry._REGISTRY.update(saved)
+
+    names = sorted(c.name for c in required)
+    assert f"needs capabilities {names}" in str(raised.value)
+    assert f"(Missing: {names})" in str(raised.value)

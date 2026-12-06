@@ -11,21 +11,25 @@ Features:
 - Multiple file format support (Parquet, CSV, JSON)
 
 Usage:
-    # S3 paths in your config
-    analysis_tasks:
+    # S3 and GCS paths in your config
+    sources:
+      - name: s3_data
+        files:
+          - alias: events
+            path: s3://my-bucket/data/*.parquet
+      - name: gcs_data
+        files:
+          - alias: events
+            path: gs://my-bucket/data/*.csv
+
+    validate:
       - name: validate_s3_data
-        dataset:
-          type: file
-          path: s3://my-bucket/data/*.parquet
+        dataset: s3_data
         scope: table
         checks:
           - row_count
-
-    # GCS paths
       - name: validate_gcs_data
-        dataset:
-          type: file
-          path: gs://my-bucket/data/*.csv
+        dataset: gcs_data
         scope: table
         checks:
           - row_count
@@ -205,20 +209,25 @@ if __name__ == "__main__":
     print("Example Configuration:")
     print("-" * 50)
     print("""
-analysis_tasks:
+sources:
+  - name: s3_data
+    files:
+      - alias: events
+        path: s3://my-bucket/data/2024/*.parquet
+  - name: gcs_data
+    files:
+      - alias: events
+        path: gs://my-bucket/data/*.csv
+
+validate:
   - name: validate_s3_data
-    dataset:
-      type: file
-      path: s3://my-bucket/data/2024/*.parquet
+    dataset: s3_data
     scope: table
     checks:
       - row_count
-      - column_count
 
   - name: validate_gcs_data
-    dataset:
-      type: file
-      path: gs://my-bucket/data/*.csv
+    dataset: gcs_data
     scope: table
     checks:
       - row_count

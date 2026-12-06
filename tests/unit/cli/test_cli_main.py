@@ -7,14 +7,14 @@ import pytest
 
 from heldtospec.capabilities import MetricInputMode, ScopeCapability
 from heldtospec.cli.config_loader import load_configs_from_paths
-from heldtospec.cli.introspection import (
-    validate_metric_capabilities as _validate_metric_capabilities,
-)
 from heldtospec.cli.main import main
 from heldtospec.cli.runner import run_pipeline
 from heldtospec.config import AnalysisTask, DataSourceDefinition, FileSource, RootConfig
 from heldtospec.errors import ConfigError, ExitCode
 from heldtospec.registry import MetricMetadata
+from heldtospec.validator import (
+    validate_metric_capabilities as _validate_metric_capabilities,
+)
 
 # --- load_configs_from_paths tests ---
 
@@ -161,24 +161,22 @@ def test_validate_metric_capabilities_rejects_missing(isolated_registry):
         default_metrics=["needs_columns_strict"],
         view="columns",
     )
-    with pytest.raises(ConfigError, match="not fully provided by scope"):
+    with pytest.raises(ConfigError, match="not provided by scope"):
         _validate_metric_capabilities(task, set())
 
 
-def test_validate_metric_capabilities_rejects_unknown_metric(isolated_registry):
-    """An unknown metric must fail from here.
+def test_validate_metric_capabilities_leaves_an_unknown_metric_to_its_own_check(
+    isolated_registry,
+):
+    """An unknown name is not this check's to report.
 
-    Unlike validator.py, which swallows this because a dedicated existence
-    check runs beside it, this path has no companion check - so swallowing it
-    silently stopped configs naming a nonexistent metric from failing at all.
+    `validate_analysis_task` runs a dedicated existence check beside this one,
+    and its error lists the available metrics, which is what a typo needs.
     """
-    from heldtospec.errors import ConfigError
-
     task = AnalysisTask(
         name="t1", dataset="d1", default_metrics=["not_registered"], view="columns"
     )
-    with pytest.raises(ConfigError, match="not_registered"):
-        _validate_metric_capabilities(task, set())
+    _validate_metric_capabilities(task, set())  # must not raise
 
 
 # --- main() tests ---

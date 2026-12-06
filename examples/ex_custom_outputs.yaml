@@ -7,7 +7,7 @@
 #
 #   python examples/custom_outputs/run_example.py
 #
-# Running `heldtospec -c` on this file directly rejects `example_webhook` as an
+# Running `heldtospec -c` on this file directly rejects `demo_webhook` as an
 # unknown output type, which is correct: nothing has registered it.
 
 version: "0.2"
@@ -32,7 +32,7 @@ outputs:
 
   # Defined in examples/custom_outputs/webhook.py, registered only when
   # that module is imported.
-  - type: example_webhook
+  - type: demo_webhook
     url: "https://httpbin.org/post" # Echo service for testing
 
 

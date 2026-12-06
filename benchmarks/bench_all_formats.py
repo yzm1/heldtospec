@@ -6,8 +6,10 @@ Tests ingest speed at various scales from 10K to 10M rows.
 
 from __future__ import annotations
 
+import argparse
 import gc
 import json
+import statistics
 import sys
 import time
 from dataclasses import dataclass
@@ -18,8 +20,9 @@ import polars as pl
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
-from heldtospec.config import FileSource
-from heldtospec.ingest import list_supported_extensions, load_source
+from workloads import _source_for_format, _write_toml, _write_xlsx, _write_xml
+
+from heldtospec.ingest import clear_file_cache, list_supported_extensions, load_source
 
 
 @dataclass
@@ -30,7 +33,6 @@ class BenchmarkResult:
     load_time_sec: float
     rows_per_sec: float
     mb_per_sec: float
-    memory_mb: float = 0.0
     error: str | None = None
 
 
@@ -66,13 +68,8 @@ def _write_format(df: pl.DataFrame, path: Path, fmt: str) -> None:
         df.write_ipc(path)
     elif fmt in ("jsonl", "ndjson"):
         df.write_ndjson(path)
-    elif fmt in ("xlsx", "xls"):
-        try:
-            import xlsxwriter as _xlsxwriter  # noqa: F401 - availability check
-
-            df.write_excel(path)
-        except ImportError as exc:
-            raise ImportError("xlsxwriter required for Excel output") from exc
+    elif fmt == "xlsx":
+        _write_xlsx(df, path)
     elif fmt == "avro":
         try:
             import fastavro
@@ -97,22 +94,12 @@ def _write_format(df: pl.DataFrame, path: Path, fmt: str) -> None:
         except ImportError as exc:
             raise ImportError("fastavro required for Avro output") from exc
     elif fmt == "toml":
-        import toml
-
-        data = {"records": df.to_dicts()}
-        with open(path, "w") as f:
-            toml.dump(data, f)
+        # Same writers as the nightly profile: nulls become a
+        # scalar placeholder, because TOML has no null and an empty XML
+        # element loads as an empty struct.
+        _write_toml(df, path)
     elif fmt == "xml":
-        # Simple XML format
-        with open(path, "w") as f:
-            f.write('<?xml version="1.0"?>\n<records>\n')
-            for row in df.to_dicts():
-                f.write("  <record>\n")
-                for k, v in row.items():
-                    val = "" if v is None else str(v)
-                    f.write(f"    <{k}>{val}</{k}>\n")
-                f.write("  </record>\n")
-            f.write("</records>\n")
+        _write_xml(df, path)
     else:
         raise ValueError(f"Unsupported format for write: {fmt}")
 
@@ -120,7 +107,9 @@ def _write_format(df: pl.DataFrame, path: Path, fmt: str) -> None:
 def ensure_data(rows: int, fmt: str, out_dir: Path) -> Path:
     """Ensure benchmark data exists for given format and row count."""
     ext = fmt if fmt.startswith(".") else f".{fmt}"
-    file_path = out_dir / f"bench_{rows}{ext}"
+    # `formats_` rather than `bench_`: older runs left unreadable XML files
+    # under the `bench_` name, and existing files are reused.
+    file_path = out_dir / f"formats_{rows}{ext}"
 
     if not file_path.exists():
         print(f"  Generating {file_path.name}...", end=" ", flush=True)
@@ -132,25 +121,26 @@ def ensure_data(rows: int, fmt: str, out_dir: Path) -> Path:
     return file_path
 
 
-def bench_load(file_path: Path, iterations: int = 3) -> tuple[float, float]:
-    """Benchmark file loading, return (min_time, memory_mb)."""
-    import resource
-
+def bench_load(file_path: Path, fmt: str, rows: int, iterations: int = 3) -> float:
+    """Benchmark file loading and return the median time."""
     times = []
-    fs = FileSource(path=str(file_path), alias="bench_source")
+    fs = _source_for_format(file_path, fmt)
 
     for _ in range(iterations):
+        # Eager loaders (Avro, Excel, XML, TOML) are memoised; without this
+        # every iteration after the first would time a cache hit.
+        clear_file_cache()
         gc.collect()
         start = time.perf_counter()
         lf = load_source(fs)
-        lf.collect()
+        height = lf.collect().height
         end = time.perf_counter()
+        if height != rows:
+            raise RuntimeError(f"loaded {height} rows; expected {rows}")
 
         times.append(end - start)
 
-    gc.collect()
-    mem_final = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
-    return min(times), mem_final
+    return statistics.median(times)
 
 
 def run_benchmarks(
@@ -174,7 +164,7 @@ def run_benchmarks(
                     end=" ",
                     flush=True,
                 )
-                load_time, mem_mb = bench_load(path, iterations)
+                load_time = bench_load(path, fmt, rows, iterations)
                 rows_per_sec = rows / load_time
                 mb_per_sec = file_size_mb / load_time
 
@@ -188,7 +178,6 @@ def run_benchmarks(
                         load_time_sec=load_time,
                         rows_per_sec=rows_per_sec,
                         mb_per_sec=mb_per_sec,
-                        memory_mb=mem_mb,
                     )
                 )
             except Exception as e:
@@ -214,7 +203,7 @@ def print_results_table(results: list[BenchmarkResult]) -> None:
     print("BENCHMARK RESULTS SUMMARY")
     print("=" * 90)
     print(
-        f"{'Format':<10} | {'Rows':<12} | {'Size (MB)':<10} | {'Time (s)':<10} | {'Rows/s':<12} | {'MB/s':<8}"
+        f"{'Format':<10} | {'Rows':<12} | {'Size (MB)':<10} | {'Median (s)':<10} | {'Rows/s':<12} | {'MB/s':<8}"
     )
     print("-" * 90)
 
@@ -239,7 +228,6 @@ def save_results_json(results: list[BenchmarkResult], path: Path) -> None:
                 "load_time_sec": r.load_time_sec,
                 "rows_per_sec": r.rows_per_sec,
                 "mb_per_sec": r.mb_per_sec,
-                "memory_mb": r.memory_mb,
                 "error": r.error,
             }
             for r in results
@@ -250,8 +238,21 @@ def save_results_json(results: list[BenchmarkResult], path: Path) -> None:
     print(f"\nResults saved to {path}")
 
 
-def main():
-    out_dir = Path("benchmarks/data")
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--data-dir",
+        type=Path,
+        default=Path("benchmarks/data"),
+        help="Directory for generated inputs and the JSON report (default: benchmarks/data)",
+    )
+    parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="Use 10,000 rows for every format instead of the full size ladder",
+    )
+    args = parser.parse_args()
+    out_dir = args.data_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # Core formats to benchmark (fast formats)
@@ -267,6 +268,8 @@ def main():
     large_sizes = [10_000, 100_000, 1_000_000, 10_000_000]
     medium_sizes = [10_000, 100_000, 500_000]
     small_sizes = [10_000, 50_000]  # For XML/TOML which are very slow
+    if args.quick:
+        large_sizes = medium_sizes = small_sizes = [10_000]
 
     all_results = []
 
@@ -287,6 +290,10 @@ def main():
     print_results_table(all_results)
     save_results_json(all_results, out_dir / "benchmark_results_all_formats.json")
 
+    failed = [r for r in all_results if r.error]
+    if failed:
+        print(f"\n{len(failed)} format/size combination(s) failed.", file=sys.stderr)
+        return 1
     return 0
 
 

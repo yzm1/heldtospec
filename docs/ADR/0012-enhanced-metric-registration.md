@@ -23,7 +23,3 @@ We will enhance the `@register` decorator to accept an optional `description` pa
 
 ### Negative
 - Slightly more verbose registration syntax if descriptions are used.
-
-## References
-
-- PLAN_register_decorator_description.md

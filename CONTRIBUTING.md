@@ -27,10 +27,13 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
+python -m pip install -e packages/heldtospec-llm -e packages/heldtospec-ml -e packages/heldtospec-stats
 ```
 
 The development extra includes the test, lint, type-check, documentation, and
 artifact-build dependencies plus the optional backends exercised by the suite.
+The second install adds the three extension packages, which the gate below
+tests and type-checks.
 
 ## Required checks
 
@@ -241,7 +244,7 @@ python -m heldtospec -c examples/ex_basic.yaml --validate-config
 
 - `src/heldtospec/`: core package, CLI, built-in metrics, scopes, and integrations
 - `packages/`: optional `heldtospec-ml`, `heldtospec-llm`, and `heldtospec-stats` packages
-- `tests/`: unit, integration, end-to-end, property, and feature tests
+- `tests/`: unit, integration, end-to-end, and property tests, plus per-area suites such as `cli/`, `contracts/`, and `metrics/`
 - `examples/`: executable configurations and extension examples
 - `docs/`: published guides, API reference, and architecture decisions
 - `benchmarks/`: reproducible performance workloads and regression tooling

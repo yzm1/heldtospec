@@ -2,7 +2,8 @@
 
 This document is a reference for the metrics built into HeldToSpec itself,
 organised by category. It does **not** cover the optional packages under
-`packages/`, which register metrics of their own once installed:
+`packages/`, which register metrics of their own once installed. They are not
+published to PyPI and install only from a clone of the repository.
 
 | Package | Metrics it adds |
 |---|---|
@@ -111,7 +112,7 @@ individual metric description before choosing a threshold.
 | `json_parseable` | Validity | Checks if strings are valid JSON. |
 | `join_cardinality` | Integrity | Detects whether a relationship is 1:1, 1:N, N:1, or N:M. |
 | `judge_expert_score_consistency` | Research | Consistency of judge vs expert scores. |
-| `ks_test` | Advanced | Kolmogorov-Smirnov distance between two numeric columns. |
+| `ks_test` | Advanced | Kolmogorov-Smirnov distance between two numeric columns. Requires `heldtospec[stats]` (SciPy). |
 | `late_arriving_data` | Completeness | Checks for late data. |
 | `leading_trailing_whitespace` | Validity | Checks for whitespace issues. |
 | `lookup_coverage` | Integrity | Percentage of parent values referenced. |
@@ -274,6 +275,7 @@ Metrics for statistical analysis, anomalies, and drift.
 - **`pearson_r`**: Calculates predictor-to-target Pearson correlation.
 - **`population_stability_index`**: Measures distribution shift between two columns.
 - **`ks_test`**: Calculates the two-sample Kolmogorov-Smirnov statistic.
+  Requires SciPy: `python -m pip install "heldtospec[stats]"`.
 - **`value_anomaly_zscore`**: Z-Score based anomaly detection.
 - **`volume_anomaly`**: Compares row count with a configured baseline.
 - **`zero_variance_check`**: Checks if a column is constant.

@@ -13,14 +13,18 @@ flat form for that reason -- except `bench_metrics.py`, which mixed the two:
 be run at all, and nothing noticed, because no test imports these and CI only
 invokes `ci_runner.py`.
 
-A guarded import is fine and is why the rule is about unguarded ones:
-`bench_sink_vs_write.py` wraps its package-form import in `try/except
-ImportError` with a working fallback, so it runs either way.
+A guarded import is allowed by the rule below, but a guard can hide a broken
+import: `bench_sink_vs_write.py` once wrapped `from benchmarks.memory_utils
+import monitor_memory` -- a name that never existed -- in `try/except
+ImportError`, so it always fell back to tracemalloc, which cannot see Polars'
+native allocations, and printed "Peak Memory: 0.00 MB". The last test pins
+that every name a benchmark imports from `memory_utils` exists there.
 """
 
 from __future__ import annotations
 
 import ast
+import importlib.util
 from pathlib import Path
 
 import pytest
@@ -79,3 +83,48 @@ def test_a_benchmark_does_not_import_its_own_package_unguarded(script: Path):
         "guard it with try/except ImportError and a fallback:\n  "
         + "\n  ".join(offenders)
     )
+
+
+def _memory_utils_names() -> set[str]:
+    spec = importlib.util.spec_from_file_location(
+        "benchmark_memory_utils", BENCHMARKS / "memory_utils.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return set(vars(module))
+
+
+@pytest.mark.parametrize("script", _scripts(), ids=lambda p: p.name)
+def test_every_memory_utils_import_exists(script: Path):
+    tree = ast.parse(script.read_text(encoding="utf-8"))
+    available = _memory_utils_names()
+
+    missing = [
+        f"line {node.lineno}: {alias.name}"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
+        and (node.module or "").split(".")[-1] == "memory_utils"
+        for alias in node.names
+        if alias.name not in available
+    ]
+
+    assert not missing, (
+        f"{script.name} imports names that memory_utils.py does not define:\n  "
+        + "\n  ".join(missing)
+    )
+
+
+def test_sink_benchmark_measures_rss_rather_than_tracemalloc():
+    """Polars allocates natively; only process RSS sees its write buffers."""
+    source = (BENCHMARKS / "bench_sink_vs_write.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+
+    imported = {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module == "memory_utils"
+        for alias in node.names
+    }
+    assert "MemoryTracker" in imported
+    assert "tracemalloc" not in source

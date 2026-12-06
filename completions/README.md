@@ -57,7 +57,7 @@ cp heldtospec.fish ~/.config/fish/completions/
 
 These completion scripts provide:
 
-- **Command completion**: All heldtospec subcommands (run, validate, profile, diff, etc.)
+- **Command completion**: All heldtospec subcommands (init, contract, profile, diff, etc.)
 - **Option completion**: Common flags like --config, --format, --out
 - **File completion**: Automatic .yaml/.yml file completion for --config
 - **Format completion**: Available output formats for --format

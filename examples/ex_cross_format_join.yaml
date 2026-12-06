@@ -55,7 +55,7 @@ validate:
         metrics: [column_null_percentage, column_cardinality]
     thresholds:
       column_null_percentage:
-        max: 0.05 # Expect 95%+ join success rate
+        max: 5.0 # Percent (0-100 scale): expect 95%+ join success rate
 
   # Task 3: Aggregate analysis by user
   - name: per_user_analysis

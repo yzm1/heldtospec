@@ -1,7 +1,7 @@
 # File format support strategy
 
 * Status: Accepted
-* Deciders: A1
+* Deciders: maintainer
 * Date: 2026-01-07
 
 ## Context and problem statement

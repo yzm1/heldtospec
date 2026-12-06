@@ -95,9 +95,7 @@ def test_default_report_covers_every_public_documentation_surface():
         "docs/api/core.md",
         "docs/CLI.md",
         "docs/CONFIG_REFERENCE.md",
-        "docs/TESTING_STRATEGY.md",
         "docs/llms.txt",
-        "src/heldtospec/README.md",
         "tests/e2e/README.md",
     ):
         assert Path(page) in pages

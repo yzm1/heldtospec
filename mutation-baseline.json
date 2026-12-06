@@ -99,10 +99,10 @@
       "src/heldtospec/contracts/clauses.py": "095721241202dedcdaabb1967336d8dc19c83858e09496fde229721059b38dd4",
       "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
       "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
+      "tests/contracts/test_which_promises_reach_the_runner.py": "b65278d555164f2b69c46abd0618b173555147a54ea0d180d06aeb732d6dd89f"
     },
     "killed": 26,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/contracts/clauses.py",
     "mutants": 26,
     "reach": [
@@ -118,10 +118,10 @@
       "src/heldtospec/contracts/prove/odcs.py": "76bd17df20d3a7e52674e70ffbbe9db30faa8c43638364f5294259e495b0fe3f",
       "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
       "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
+      "tests/contracts/test_which_promises_reach_the_runner.py": "b65278d555164f2b69c46abd0618b173555147a54ea0d180d06aeb732d6dd89f"
     },
     "killed": 32,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/contracts/prove/odcs.py",
     "mutants": 33,
     "reach": [
@@ -143,10 +143,10 @@
       "src/heldtospec/contracts/prove/operators.py": "7e27454b92981d0b91c8cc07ed0f0e2412ff866badf87fa0c1688ffaa3a885aa",
       "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
       "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
+      "tests/contracts/test_which_promises_reach_the_runner.py": "b65278d555164f2b69c46abd0618b173555147a54ea0d180d06aeb732d6dd89f"
     },
     "killed": 41,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/contracts/prove/operators.py",
     "mutants": 53,
     "reach": [
@@ -223,10 +223,10 @@
       "src/heldtospec/contracts/prove/register.py": "556dc836c22f199b9fa367e9178ebb7f745c4c8ad1a19a1deae1a817e1bddeb0",
       "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
       "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
+      "tests/contracts/test_which_promises_reach_the_runner.py": "b65278d555164f2b69c46abd0618b173555147a54ea0d180d06aeb732d6dd89f"
     },
     "killed": 21,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/contracts/prove/register.py",
     "mutants": 22,
     "reach": [
@@ -248,10 +248,10 @@
       "src/heldtospec/contracts/prove/witness.py": "43268380cbf4f4dcac36459ba8e0a0c077f9a72b644d1242164b8dca5316ee09",
       "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
       "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
+      "tests/contracts/test_which_promises_reach_the_runner.py": "b65278d555164f2b69c46abd0618b173555147a54ea0d180d06aeb732d6dd89f"
     },
     "killed": 30,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/contracts/prove/witness.py",
     "mutants": 38,
     "reach": [

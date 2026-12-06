@@ -1,13 +1,11 @@
 # Example: Custom metrics integration
 #
-# Run (from repo root):
-#   heldtospec -c examples/ex_custom_metrics.yaml
+# Run (from repo root, so `examples.custom_metrics` is importable):
+#   PYTHONPATH=. heldtospec -c examples/ex_custom_metrics.yaml
+#   # or: python -m heldtospec -c examples/ex_custom_metrics.yaml
 #
 # This example demonstrates how to load a custom metric module.
 # The custom metric 'always_pass' is defined in examples/custom_metrics/metrics.py
-#
-# NOTE: Custom metrics require proper Python module setup.
-# For this example to work, ensure examples/custom_metrics/ is importable.
 
 sources:
   - name: custom_metric_ds
@@ -26,5 +24,5 @@ validate:
       # Use built-in metrics as fallback for demo
       - row_count
       - column_null_percentage
-      # Custom metric (requires proper module loading):
-      # - always_pass
+      # Custom metric from examples/custom_metrics/metrics.py:
+      - always_pass

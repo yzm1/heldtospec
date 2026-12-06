@@ -18,8 +18,8 @@ network-backed feature, including:
 - webhook, Slack, Teams, email/SMTP, S3, or Prometheus PushGateway outputs;
 - the `research_source_url_validity` network metric;
 - `heldtospec-llm`'s `OpenAIProvider`, which sends the text it is given to
-  OpenAI. That package is published from this repository but installed
-  separately - no extra, including `heldtospec[all]`, pulls it in - and no
+  OpenAI. That package lives in this repository but not on PyPI. You
+  install it separately from a clone - no extra, including `heldtospec[all]`, pulls it in - and no
   registered metric uses it. Despite the name, `reasoning_quality_assessment_llm`
   contacts nothing; it scores text length locally. The provider only sends data
   when you construct it yourself in your own code;
@@ -48,6 +48,7 @@ permission to commit secrets or place them in untrusted logs. See
 ## Documentation site
 
 The checked-in MkDocs configuration does not enable analytics or remote web
-fonts. A future documentation host may retain ordinary HTTP request metadata
-under that host's own privacy terms; any additional tracking must be documented
+fonts. GitHub Pages hosts the documentation at
+<https://yzm1.github.io/heldtospec/>. GitHub may retain ordinary HTTP request
+metadata under its own privacy terms; any additional tracking must be documented
 before it is enabled.

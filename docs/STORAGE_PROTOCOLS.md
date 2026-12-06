@@ -5,11 +5,11 @@ HeldToSpec accepts local paths and the remote URI schemes `s3://`, `gs://`,
 the matching optional dependency for object storage:
 
 ```bash
-pip install -e ".[s3]"     # Amazon S3 and S3-compatible storage
-pip install -e ".[gcs]"    # Google Cloud Storage
-pip install -e ".[azure]"  # Azure Blob / Data Lake Storage
+python -m pip install "heldtospec[s3]"     # Amazon S3 and S3-compatible storage
+python -m pip install "heldtospec[gcs]"    # Google Cloud Storage
+python -m pip install "heldtospec[azure]"  # Azure Blob / Data Lake Storage
 # or all three
-pip install -e ".[cloud]"
+python -m pip install "heldtospec[cloud]"
 ```
 
 ## Configuration shape

@@ -16,18 +16,19 @@ This directory contains examples of integrating HeldToSpec with Prefect for data
 
 ## Prerequisites
 
-- Python 3.11+
+- Python 3.11, 3.12 or 3.13 (Prefect 2 fails at import on Python 3.14)
 - Prefect 2.14.x
-- HeldToSpec 0.3.0+
+- HeldToSpec 0.4.0+
 
 ## Installation
 
 ```bash
 cd examples/orchestration/prefect
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+python -m pip install heldtospec
 
-# Install HeldToSpec from repository root (for local development)
-pip install -e ../../..
+# Contributors working in a checkout can install the repository instead:
+# python -m pip install -e ../../..
 ```
 
 ### Verify installation
@@ -55,7 +56,7 @@ Extracting data from data/orders_raw.csv
 Transforming data...
 Running HeldToSpec validation with config: config/orders_validation.yaml
 Validation status: PASSED
-Total metrics evaluated: 5
+Total metrics evaluated: 4
 Loading data from data/orders.csv
 Pipeline completed successfully: loaded
 ```
@@ -415,6 +416,13 @@ load_data()  # Runs immediately
 val_result = validate_data(config)
 load_data(val_result)  # Waits for validation
 ```
+
+### First run fails with `TimeoutError`
+
+**Symptoms**: The first `python flows/...` run ends in a `TimeoutError` from `asgi_lifespan`  
+**Solution**: Run it again. Without a server, Prefect 2 starts a temporary local
+API and creates its database on first use. On a slow disk that can take longer
+than Prefect's fixed 30-second startup limit. Later runs reuse the database.
 
 ## Next steps
 

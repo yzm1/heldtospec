@@ -1,6 +1,6 @@
 # HeldToSpec feature list
 
-A comprehensive overview of the features available in HeldToSpec v0.3.0. These
+A comprehensive overview of the features available in HeldToSpec 0.4.0. These
 capabilities support one operating model: define a reviewable validation spec,
 enforce it from any batch pipeline that can launch a process—or through the
 Python API—and emit an automation-ready decision.
@@ -136,13 +136,18 @@ include:
 - `population_stability_index`, `ks_test` – Detect distribution drift
 - `volume_anomaly`, `value_anomaly_zscore` – Detect anomalous volume or values
 
-### Correlation and optional ML metrics
+### Correlation
 - `pearson_r` – Pearson correlation coefficient
-- `linreg_r2` – Linear regression R² from the optional `heldtospec-ml` package
 
-### Optional LLM metrics
-- `reasoning_quality_assessment_llm` – Length-based reasoning-quality heuristic
-- `reasoning_consistency_heuristic` – Flags uncertainty language paired with high scores
+### Metrics from the extension packages
+
+These are not built in. They come from the `heldtospec-ml` and
+`heldtospec-llm` packages under `packages/`. Those packages are not published
+to PyPI and install only from a clone of the repository.
+
+- `linreg_r2` – Linear regression R² (`heldtospec-ml`)
+- `reasoning_quality_assessment_llm` – Length-based reasoning-quality heuristic (`heldtospec-llm`)
+- `reasoning_consistency_heuristic` – Flags uncertainty language paired with high scores (`heldtospec-llm`)
 
 ---
 
@@ -151,7 +156,7 @@ include:
 ### Config format
 | Feature | Description |
 |---------|-------------|
-| **YAML v0.2** | Current config schema version (independent of package v0.3.0) |
+| **YAML v0.2** | Current config schema version (independent of package 0.4.0) |
 | **Version Migration** | Automatic migration from v0.1 → v0.2 |
 | **Config Inheritance** | Merge multiple config files |
 | **Aliasing** | Legacy keys supported via aliases |
@@ -347,23 +352,21 @@ class MyOutput(OutputTarget):
 ## Installation options
 
 ```bash
-# Core from a source checkout
-pip install -e .
-
-# With ML metrics
-pip install -e packages/heldtospec-ml
-
-# With LLM metrics
-pip install -e packages/heldtospec-llm
+# Core
+python -m pip install heldtospec
 
 # With database support
-pip install -e ".[db]"
+python -m pip install "heldtospec[db]"
 
 # With Excel support
-pip install -e ".[excel]"
+python -m pip install "heldtospec[excel]"
 
 # All optional features in the core distribution
-pip install -e ".[all]"
+python -m pip install "heldtospec[all]"
+
+# ML and LLM metrics: not on PyPI; install from a clone of the repository
+python -m pip install ./packages/heldtospec-ml
+python -m pip install ./packages/heldtospec-llm
 ```
 
 ---
@@ -372,9 +375,7 @@ pip install -e ".[all]"
 
 | Version | Status | Notes |
 |---------|--------|-------|
-| v0.3.0 | Current | Scope refactor, documentation updates |
-| v0.2.0 | Previous | Config v0.2, cross-table references |
-| v0.1.0 | Legacy | Initial release |
+| 0.4.0 | Current | First public release |
 
 ---
 

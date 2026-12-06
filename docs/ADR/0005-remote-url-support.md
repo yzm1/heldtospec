@@ -24,7 +24,3 @@ We will support `http://`, `https://`, and `s3://` schemes in file paths. This w
 - Handling credentials becomes a concern (see ADR 0006).
 - Network latency can affect pipeline performance.
 - Additional dependencies (`fsspec`, `s3fs`, etc.) may be required for specific protocols.
-
-## References
-
-- Roadmap v1.0, Phase 1.2

@@ -17,7 +17,7 @@ the compiler forgets cannot hide behind the compiler's own account of itself.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import polars as pl
 import pytest
@@ -913,7 +913,9 @@ class TestTheWitnessKeepsThePromisesItsGeneratorMakes:
 
         newest = witness["seen_at"].max()
         oldest = witness["seen_at"].min()
-        now = datetime.now()
+        # The witness dates rows in naive UTC; compare in the same clock, or
+        # this fails on any machine whose clock is not set to UTC.
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
 
         assert newest <= now, "the witness is dated into the future"
         assert oldest < newest, "every row shares one timestamp"
@@ -1074,7 +1076,10 @@ class TestACounterexampleActuallyViolatesItsClause:
             raw = str(spec["max_age"])
             limit = timedelta(seconds=int(raw[:-1]) * units[raw[-1]])
             newest = frame[spec["timestamp_column"]].max()
-            return (datetime.now() - newest) > limit
+            # Naive UTC, as the witness writes and the freshness metric reads.
+            # Local time made this oracle pass a too-short aging east of UTC.
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
+            return (now - newest) > limit
         raise AssertionError(f"no independent oracle for {kind.value}")
 
     def test_every_counterexample_breaks_the_promise_it_names(self):

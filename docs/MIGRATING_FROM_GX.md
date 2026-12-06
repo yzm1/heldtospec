@@ -31,6 +31,8 @@ The current converter maps these GX expectation types:
 | `expect_column_values_to_not_be_null` | `column_null_percentage` |
 | `expect_column_values_to_be_null` | `column_null_percentage` |
 | `expect_column_values_to_be_unique` | `column_uniqueness_percentage` |
+| `expect_column_values_to_match_regex` | `regex_match` |
+| `expect_column_values_to_not_match_regex` | `regex_match` |
 | `expect_column_values_to_be_in_set` | `enum_check` |
 | `expect_column_values_to_be_between` | `range_check` |
 | `expect_table_row_count_to_be_between` | `row_count` |

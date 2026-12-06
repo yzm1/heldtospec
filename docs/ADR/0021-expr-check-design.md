@@ -19,27 +19,31 @@ These are one-off checks that don't warrant a registered metric.
 
 Support inline Polars expressions via an `expr:` field in analysis tasks.
 
+Note (0.4.0): the shipped `expr_check` does not evaluate Python-syntax Polars
+expressions. It parses the string with Polars' SQL expression parser,
+`pl.sql_expr`, so expressions are written as SQL (`price > 0 AND price < 10000`),
+not as `pl.col(...)` calls. The examples below show the implemented syntax; the
+original proposal evaluated Python expression strings with a restricted
+`eval`; nobody built that version.
+
 ### Syntax
 
 ```yaml
-checks:
+validate:
   - name: price_sanity
     dataset: orders
     scope: table
-    expr: (pl.col("price") > 0) & (pl.col("price") < 10000)
-  
+    expr: price > 0 AND price < 10000
+
   - name: total_calculation
     dataset: orders
-    scope: each_row  # New scope for row-level checks
-    expr: pl.col("quantity") * pl.col("unit_price") == pl.col("total")
-  
+    scope: each_row
+    expr: quantity * unit_price = total
+
   - name: status_consistency
     dataset: users
     scope: table
-    expr: |
-      (pl.col("status") == "active").or_(
-        pl.col("end_date").is_not_null()
-      )
+    expr: status = 'active' OR end_date IS NOT NULL
 ```
 
 ### Implementation
@@ -57,49 +61,33 @@ if self.expr:
 
 ### Expression evaluation
 
-```python
-@register_metric(category="validation")
-def expr_check(df: pl.LazyFrame, expression: str) -> MetricResult:
-    """Evaluates a Polars expression and checks if all rows pass."""
-    # Parse expression string to Polars Expr
-    # This uses a safe eval with only pl.* functions allowed
-    expr = parse_polars_expr(expression)
-    
-    result = df.select(expr.alias("__check__")).collect()
-    passed = result["__check__"].all()
-    failed_count = (~result["__check__"]).sum()
-    
-    return MetricResult(
-        name="expr_check",
-        passed=passed,
-        value={"expression": expression, "failed_rows": failed_count},
-    )
-```
-
-### Security: safe expression parsing
-
-Expressions are parsed in a restricted namespace:
-- Only `pl.col()`, `pl.lit()`, and Polars expression methods allowed
-- No `eval()`, `exec()`, `import`, `__builtins__`
-- No arbitrary Python code execution
+`expr_check` lives in `src/heldtospec/metrics/validity/constraints.py` and is
+registered with `@register`. In outline:
 
 ```python
-ALLOWED_NAMES = {
-    "pl": pl,
-    "col": pl.col,
-    "lit": pl.lit,
-    "when": pl.when,
-    "count": pl.count,
-    # ... other safe Polars functions
-}
-
-
-def parse_polars_expr(expr_str: str) -> pl.Expr:
-    """Safely parse a Polars expression string."""
-    # Use ast.parse to validate syntax
-    # Evaluate in restricted namespace
-    return eval(expr_str, {"__builtins__": {}}, ALLOWED_NAMES)
+@register(category=MetricCategory.VALIDITY, input_mode=MetricInputMode.SLICE)
+def expr_check(df: pl.LazyFrame, expression: str, mode: str = "auto") -> MetricResult:
+    try:
+        expr = pl.sql_expr(expression)
+    except Exception as e:
+        return MetricResult(value=None, error=f"Invalid expression syntax: {e}")
+    # mode="boolean": value is the percentage of rows where the expression
+    # is True, with passed/total/null_count in `details`.
+    # mode="scalar": value is the single value the expression computes.
+    # mode="auto": boolean for a boolean column, scalar for an aggregate.
+    ...
 ```
+
+The metric does not return a pass/fail flag. Its `value` is checked against
+thresholds like any other metric; in boolean mode,
+`thresholds: {expr_check: {min: 100}}` requires every row to pass.
+
+### Security
+
+Expressions go through Polars' SQL expression parser rather than Python
+evaluation. That does not make a configuration safe to run untrusted: a
+configuration can still read sources, load plugins and write outputs. See
+[Security](../SECURITY.md) for the trust model.
 
 ## Consequences
 
@@ -121,5 +109,4 @@ def parse_polars_expr(expr_str: str) -> pl.Expr:
 
 ## References
 
-- Task Tracker 10.2: Add expr: Check
 - Polars expression API: https://pola.rs/docs/python/

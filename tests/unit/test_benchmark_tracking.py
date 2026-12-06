@@ -167,3 +167,38 @@ def test_soak_runner_writes_a_standard_gated_report(
         "soak_rss_growth",
         "soak_fd_growth",
     }
+
+
+def test_a_regressing_run_is_kept_but_never_becomes_the_baseline(
+    tmp_path: Path,
+) -> None:
+    """The nightly reads the newest history artifact, which may come from a
+    run that failed. That run's measurements are evidence, not a new normal:
+    the next run must still be compared with the last one that passed."""
+
+    def record(value: float, previous: Path | None, out: Path) -> int:
+        args = [
+            "--current",
+            str(_report(tmp_path / f"{out.stem}-report.json", value)),
+            "--history",
+            str(out),
+            "--summary",
+            str(tmp_path / f"{out.stem}.md"),
+            "--tolerance-percent",
+            "25",
+        ]
+        if previous is not None:
+            args += ["--previous-history", str(previous)]
+        return benchmark_history.main(args)
+
+    good, bad, still_bad = (
+        tmp_path / n for n in ("good.json", "bad.json", "again.json")
+    )
+    assert record(1.0, None, good) == 0
+    assert record(1.5, good, bad) == 1
+    # Against the regressed run, 1.5 would pass. Against the last good run,
+    # it is still a 50% regression.
+    assert record(1.5, bad, still_bad) == 1
+
+    runs = json.loads(still_bad.read_text(encoding="utf-8"))["runs"]
+    assert [run["gate"] for run in runs] == ["passed", "failed", "failed"]

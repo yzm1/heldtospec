@@ -8,6 +8,7 @@ import polars as pl
 import yaml
 from rich.console import Console
 
+from heldtospec.cli.errors import redact_for_display
 from heldtospec.errors import ExitCode
 from heldtospec.infer import InferenceStrategy, SchemaInferer, generate_config
 
@@ -64,7 +65,9 @@ def handle_infer_command(args: Namespace) -> int:
     try:
         df = _load_dataframe(path)
     except Exception as e:
-        console.print(f"[bold red]Error loading data:[/bold red] {e}")
+        console.print(
+            f"[bold red]Error loading data:[/bold red] {redact_for_display(e)}"
+        )
         return ExitCode.DATA_ERROR
 
     with console.status("[bold green]Inferring schema..."):
@@ -99,7 +102,9 @@ def handle_infer_command(args: Namespace) -> int:
         try:
             out_path.write_text(full_output, encoding="utf-8")
         except OSError as e:
-            console.print(f"[bold red]Could not write config:[/bold red] {e}")
+            console.print(
+                f"[bold red]Could not write config:[/bold red] {redact_for_display(e)}"
+            )
             return ExitCode.UNEXPECTED_ERROR
         console.print(f"[green]Config written to {out_path}[/green]")
     else:

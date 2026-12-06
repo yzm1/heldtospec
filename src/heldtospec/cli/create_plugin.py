@@ -10,6 +10,8 @@ from typing import Any
 
 from rich.console import Console
 
+from heldtospec.cli.errors import redact_for_display
+
 logger = logging.getLogger(__name__)
 
 
@@ -174,12 +176,16 @@ def create_plugin(plugin_name: str, output_dir: str | None = None) -> int:
         # No such file or directory: '/proc/nope'" -- everything the traceback
         # said, without inviting a bug report. The detail stays available at
         # debug level.
-        console.print(f"[bold red]Error creating plugin:[/bold red] {e}")
+        console.print(
+            f"[bold red]Error creating plugin:[/bold red] {redact_for_display(e)}"
+        )
         logger.debug("Plugin creation failed", exc_info=True)
         return 1
 
     except Exception as e:
-        console.print(f"[bold red]Error creating plugin:[/bold red] {e}")
+        console.print(
+            f"[bold red]Error creating plugin:[/bold red] {redact_for_display(e)}"
+        )
         logger.exception("Plugin creation failed")
         return 1
 

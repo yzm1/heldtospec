@@ -8,6 +8,7 @@ import polars as pl
 import yaml
 from rich.console import Console
 
+from heldtospec.cli.errors import redact_for_display
 from heldtospec.contracts.generator import generate_contract
 from heldtospec.errors import ExitCode
 from heldtospec.infer import InferenceStrategy, SchemaInferer
@@ -54,7 +55,9 @@ def handle_contract_init(args: Namespace) -> int:
     try:
         df = _load_dataframe(path)
     except Exception as e:
-        console.print(f"[bold red]Error loading data:[/bold red] {e}")
+        console.print(
+            f"[bold red]Error loading data:[/bold red] {redact_for_display(e)}"
+        )
         return ExitCode.DATA_ERROR
 
     with console.status("[bold green]Inferring contract..."):
@@ -70,7 +73,9 @@ def handle_contract_init(args: Namespace) -> int:
         try:
             Path(args.output).write_text(yaml_str, encoding="utf-8")
         except OSError as e:
-            console.print(f"[bold red]Could not write contract:[/bold red] {e}")
+            console.print(
+                f"[bold red]Could not write contract:[/bold red] {redact_for_display(e)}"
+            )
             return ExitCode.UNEXPECTED_ERROR
         console.print(f"[green]Contract written to {args.output}[/green]")
     else:

@@ -11,12 +11,12 @@ plugin.
 
 ## Current compatibility range
 
-The repository's plugin template targets the HeldToSpec 0.3 minor series:
+The repository's plugin template targets the HeldToSpec 0.4 minor series:
 
 ```toml
 [project]
 dependencies = [
-    "heldtospec>=0.3.0,<0.4.0",
+    "heldtospec>=0.4.0,<0.5.0",
 ]
 ```
 
@@ -55,7 +55,7 @@ range in a new release:
 
 ```toml
 dependencies = [
-    "heldtospec>=0.3.0,<0.5.0",
+    "heldtospec>=0.4.0,<0.6.0",
 ]
 ```
 
@@ -64,15 +64,13 @@ plugin's runtime behavior.
 
 ## Compatibility test matrix
 
-A package can derive a small CI matrix from the dependency range. Until a
-HeldToSpec release is available from a package index, install the corresponding
-source checkout or a wheel built from it before installing the plugin. For
+A package can derive a small CI matrix from the dependency range. For
 example, a workflow that has prepared versioned wheels as artifacts can run:
 
 ```yaml
 strategy:
   matrix:
-    heldtospec-wheel: ["heldtospec-0.3.0-py3-none-any.whl", "heldtospec-0.4.0-py3-none-any.whl"]
+    heldtospec-wheel: ["heldtospec-0.4.0-py3-none-any.whl"]
 
 steps:
   - uses: actions/download-artifact@v4
@@ -104,10 +102,10 @@ from importlib.metadata import version
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
-SUPPORTED = SpecifierSet(">=0.3.0,<0.4.0")
+SUPPORTED = SpecifierSet(">=0.4.0,<0.5.0")
 
 if Version(version("heldtospec")) not in SUPPORTED:
-    raise RuntimeError("This plugin requires HeldToSpec >=0.3.0,<0.4.0")
+    raise RuntimeError("This plugin requires HeldToSpec >=0.4.0,<0.5.0")
 ```
 
 This handles pre-releases and multi-digit version components correctly.

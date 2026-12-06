@@ -31,7 +31,3 @@ The v1.0 scope explicitly excludes these features:
 
 ### Negative
 - Some users may find the tool less "all-in-one".
-
-## References
-
-- Roadmap v1.0, Appendix B

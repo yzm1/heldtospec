@@ -9,13 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 HeldToSpec follows **Semantic Versioning** (SemVer 2.0.0):
 - **0.x.y**: Pre-1.0 development versions; minor versions may contain documented breaking changes
-- **0.4.0**: Current package version under development
+- **0.4.0**: First public release
 - **MAJOR.x.y**: Incompatible API changes
 - **x.MINOR.y**: Backward-compatible functionality additions
 - **x.y.PATCH**: Backward-compatible bug fixes
 
-Versions 0.1.0 through 0.3.0 were internal development milestones. Version
-0.4.0 is the first candidate for public distribution. See
+Versions 0.1.0 through 0.3.0 were internal development milestones and were
+never published; their notes are kept at the end of this file for history.
+Version 0.4.0 is the first public release. See
 [GitHub Releases](https://github.com/yzm1/heldtospec/releases) for publication
 status and verification evidence.
 
@@ -78,8 +79,6 @@ status and verification evidence.
 - Blocking performance checks compare the base and proposed commits on the
   same runner, dependency environment, generated inputs, and filesystem rather
   than treating a machine-specific snapshot as a portable performance budget.
-- Obsolete implementation plans and internal audit transcripts were removed;
-  the repository now ships only current guides and accepted decision records.
 
 ### Fixed
 
@@ -108,7 +107,7 @@ status and verification evidence.
   other.
 - A piped results table no longer truncates. Rich guesses 80 columns without a
   terminal — which is CI — and `row_count` rendered as `row_cou…`.
-- A default run no longer lists all 86 registered metric names on stderr,
+- A default run no longer lists every registered metric name on stderr,
   which was two thirds of everything it printed. The names moved to `-v`.
 - The remote pre-flight no longer walks cloud credential chains. It cost 85
   seconds on `abfs://` and 24 seconds on `gs://` before every read. HeldToSpec now skips it on
@@ -136,8 +135,17 @@ status and verification evidence.
 
 - Secrets and credential-bearing URLs are redacted by default in logs and
   output failures, and untrusted values are escaped at renderer boundaries.
-- Dependency auditing and CodeQL are blocking CI gates; release artifacts carry
-  checksums, an SBOM, and build provenance attestations.
+- Dependency auditing is a blocking CI gate and CodeQL scans the code; release
+  artifacts carry checksums, an SBOM, and build provenance attestations.
+- Credentials in a source URL no longer reach the terminal. Redaction covered
+  log records only, so a failed load of `https://user:pass@host/data.csv`
+  printed the password three times in the error panel, and `--plan` printed
+  it for file sources (database URIs were already masked). Error panels,
+  subcommand error messages and plan steps are now redacted unless
+  `--no-redact-secrets` is given.
+- The container image runs as an unprivileged user, installs the package
+  without a compiler or the source tree, and builds from an allowlisted
+  context, so a local `.env`, virtualenv or Git history cannot enter it.
 - Replaced the AGPL-licensed `exrex` core dependency with BSD-licensed `rstr`
   for deterministic regex-based synthetic data generation.
 - `regex_match` no longer hangs on a catastrophically backtracking pattern.
@@ -166,7 +174,7 @@ status and verification evidence.
   content is written so results never exist on disk under looser permissions.
   The umask default is unchanged.
 
-## [0.3.0] - 2026-01-10
+## 0.3.0 - 2026-01-10 (internal milestone, not published)
 
 ### Added
 - **Slack Output Plugin**: New `SlackOutput` capability for sending validation alerts to Slack channels via webhooks.
@@ -191,7 +199,7 @@ status and verification evidence.
 - Column ordering in output (task_name now consistently first)
 - Repository cleanup: removed stale benchmark artifacts and loose git objects
 
-## [0.2.0] - 2026-01-07
+## 0.2.0 - 2026-01-07 (internal milestone, not published)
 
 ### Added
 - GitHub Actions CI pipeline with multi-version Python testing (3.10-3.13)
@@ -245,10 +253,10 @@ status and verification evidence.
 - **Import Paths**: `from heldtospec.view_strategies import ...` is deprecated. Use `from heldtospec.views.strategies import ...` instead.
 - **Builder Module**: Interactive builder (`heldtospec --build-config`) temporarily disabled pending refactoring.
 
-## [0.1.0] - 2025-06-10
+## 0.1.0 - 2025-06-10 (internal milestone, not published)
 
 ### Added
-- Initial release
+- First internal development milestone
 - YAML-based configuration for data quality pipelines
 - Polars-powered lazy evaluation
 - Built-in metrics: null percentage, uniqueness, mean, stability

@@ -420,7 +420,7 @@ DuckDB is an embedded OLAP database that's useful for local analytics and multi-
 
 **Installation:**
 ```bash
-pip install -e ".[duckdb]"
+python -m pip install "heldtospec[duckdb]"
 ```
 
 **Basic table read:**
@@ -514,7 +514,7 @@ materialization behavior.
 
 Requires `heldtospec[db]` installation:
 ```bash
-pip install -e ".[db]"
+python -m pip install "heldtospec[db]"
 ```
 
 Supported via connection URIs:

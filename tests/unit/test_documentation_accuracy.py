@@ -938,7 +938,11 @@ def test_current_docs_do_not_advertise_removed_configuration_hooks() -> None:
         r"\bHELDTOSPEC_(?:METRIC_PATH|STREAMING)\b"
         r"|\bdata_view_strategy\b"
         r"|\b(?:gcs|az)://"
-        r"|\bpip install [\"']?heldtospec(?:\[|\s|[\"'])"
+        # `pip install heldtospec[...]` was banned while nothing was published.
+        # 0.4.0 is on PyPI, so it is now the documented user install. The
+        # extension packages are still source-only, so their index form stays
+        # banned.
+        r"|\bpip install [\"']?heldtospec-(?:ml|llm|stats)\b"
     )
     matches = []
     for path in _current_markdown_files():

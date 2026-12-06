@@ -18,12 +18,36 @@ from heldtospec.errors import (
     TimeoutExpiredError,
 )
 from heldtospec.observability.types import LogFormat
+from heldtospec.redaction import redact_text
 
 if TYPE_CHECKING:
     from heldtospec.evaluator import ThresholdViolation
 
 console = Console(stderr=True)
 logger = logging.getLogger("heldtospec")
+
+#: Whether text printed straight to the console is redacted. The logging
+#: filter only sees log records; an error panel or a `console.print` of an
+#: exception never becomes one, so a source URL such as
+#: `https://user:pass@host/data.csv` reached stderr verbatim in the error
+#: panel of every failed run. The CLI sets this from `--redact-secrets`.
+_redact_display = True
+
+
+def set_display_redaction(enabled: bool) -> None:
+    """Apply `--redact-secrets` / `--no-redact-secrets` to console output."""
+    global _redact_display
+    _redact_display = enabled
+
+
+def redact_for_display(value: object) -> str:
+    """Return `str(value)` with credentials masked, unless redaction is off.
+
+    Redact before rendering, never after: Rich wraps long lines inside a
+    panel, so a URL can be split across two lines and no longer match.
+    """
+    text = str(value)
+    return redact_text(text) if _redact_display else text
 
 
 @dataclass
@@ -67,11 +91,11 @@ def print_error(error: HeldToSpecUserError | str | Exception) -> None:
     #
     # A traceback about markup in place of the error the user needed to read.
     # Styling stays; only the interpolation changes.
-    body = Text(error.message)
+    body = Text(redact_for_display(error.message))
 
     if error.location:
         body.append("\n\nLocation: ", style="dim")
-        body.append(error.location, style="dim")
+        body.append(redact_for_display(error.location), style="dim")
 
     if error.suggestion:
         # Rendered verbatim. This used to hardcode "Did you mean: <s>?", which
@@ -83,7 +107,7 @@ def print_error(error: HeldToSpecUserError | str | Exception) -> None:
         # The typo-correction phrasing now lives with the caller that knows it
         # is a typo correction (`format_metric_error`).
         body.append("\n\n💡 ", style="cyan")
-        body.append(error.suggestion, style="cyan")
+        body.append(redact_for_display(error.suggestion), style="cyan")
 
     if error.available_options and len(error.available_options) <= 10:
         body.append("\n\nAvailable options: ", style="dim")

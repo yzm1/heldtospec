@@ -1,24 +1,36 @@
-.PHONY: install install-dev test lint format typecheck prove clean
+.PHONY: install install-dev test lint format typecheck check prove clean
+
+# Each target runs what the matching CI job runs (.github/workflows/ci.yml),
+# so a green `make check` predicts a green Lint, Type Check and Test job.
 
 install:
 	python -m pip install -e .
 
 install-dev:
 	python -m pip install -e ".[dev]"
+	python -m pip install -e packages/heldtospec-llm -e packages/heldtospec-ml -e packages/heldtospec-stats
 
 test:
-	python -m pytest tests/
+	python -m pytest tests/ -W error -n auto --dist loadfile
+	python -m pytest packages/*/tests -W error -q
 
+# The readiness step takes --allow-dirty: CI runs it on a clean checkout, and
+# locally the tree is usually mid-change, which is not what it is checking.
 lint:
 	python -m ruff check .
 	python -m ruff format --check .
+	python -m bandit -c pyproject.toml -r src/ packages/*/src -q
+	python tools/check_maintainability.py
+	python tools/verify_release_readiness.py --allow-dirty
 
 format:
 	python -m ruff format .
 	python -m ruff check --fix .
 
 typecheck:
-	python -m mypy src/
+	python -m mypy src/ packages/*/src/
+
+check: lint typecheck test
 
 # Regenerate the soundness register for the worked contract. The gate that
 # holds it -- `tests/contracts/test_the_shipped_contract_stays_defended.py` --

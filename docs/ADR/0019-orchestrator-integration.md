@@ -102,6 +102,5 @@ maintained in [Orchestrator Integration](../ORCHESTRATORS.md).
 
 ## References
 
-- Task Tracker 11.2: Workflow Orchestrator Packages
 - ADR-0016: Package Split Strategy
 - [Current orchestrator guide](../ORCHESTRATORS.md)

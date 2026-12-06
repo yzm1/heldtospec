@@ -17,6 +17,11 @@ We will implement a unified column filtering mechanism within the `view_strategi
 - Regex patterns (e.g., `^score_.*$`).
 - Exclusion lists.
 
+Note (0.4.0): the `view_strategies` module no longer exists; ADR-0029 renamed
+view strategies to scopes. The filter lives in the shared `Scope` base class.
+A task sets it with `scope_options.columns` and `scope_options.exclude_columns`,
+each taking column names or regex patterns.
+
 ## Consequences
 
 ### Positive
@@ -26,7 +31,3 @@ We will implement a unified column filtering mechanism within the `view_strategi
 ### Negative
 - Increases complexity of the view strategy implementation.
 - Regex can be error-prone for users if not carefully tested.
-
-## References
-
-- Roadmap v1.0, Phase 4.2

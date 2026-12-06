@@ -2,16 +2,19 @@
 """
 Benchmark for Glob Loading vs Sequential Loading.
 
-This benchmark compares the performance of loading multiple files using a glob pattern
-versus explicitly iterating and concatenating them. This tests Phase 22.16 optimizations.
+This benchmark compares reading every row of multiple files using a glob pattern
+versus explicitly iterating and concatenating them, plus HeldToSpec's glob ingest.
 """
 
 from __future__ import annotations
 
+import argparse
+import logging
 import shutil
+import statistics
 import tempfile
 import time
-from contextlib import suppress
+from collections.abc import Callable
 from pathlib import Path
 
 import polars as pl
@@ -47,94 +50,86 @@ def generate_multi_file_dataset(
         df.write_parquet(out_path)
 
 
-def bench_native_glob(glob_pattern: str) -> float:
+def _timed_read(read: Callable[[], pl.LazyFrame], expected_rows: int) -> float:
+    """Collect every row and check the count, returning the elapsed time."""
     start_time = time.perf_counter()
-    lf = pl.scan_parquet(glob_pattern)
-    _ = lf.collect_schema()
-    end_time = time.perf_counter()
-    return end_time - start_time
+    height = read().collect().height
+    elapsed = time.perf_counter() - start_time
+    if height != expected_rows:
+        raise RuntimeError(f"read {height} rows; expected {expected_rows}")
+    return elapsed
 
 
-def bench_native_sequential(files: list[str]) -> float:
-    start_time = time.perf_counter()
-    lfs = [pl.scan_parquet(f) for f in files]
-    lf = pl.concat(lfs)
-    _ = lf.collect_schema()
-    end_time = time.perf_counter()
-    return end_time - start_time
+def _median_read(
+    read: Callable[[], pl.LazyFrame], expected_rows: int, iterations: int
+) -> float:
+    _timed_read(read, expected_rows)  # warm-up: OS file cache, imports
+    return statistics.median(
+        _timed_read(read, expected_rows) for _ in range(iterations)
+    )
 
 
-def bench_heldtospec_ingest(glob_pattern: str) -> float:
-    start_time = time.perf_counter()
-    # Corrected: Added alias, removed format
+def run_scenario(
+    data_dir: Path, num_files: int, rows_per_file: int, iterations: int
+) -> None:
+    total = num_files * rows_per_file
+    generate_multi_file_dataset(data_dir, num_files, rows_per_file)
+    glob_pattern = str(data_dir / "*.parquet")
+    files = sorted(str(p) for p in data_dir.glob("*.parquet"))
+
+    print(
+        f"\n--- Full read, median of {iterations} "
+        f"({num_files} files, {total:,} rows total) ---"
+    )
+    t_glob = _median_read(lambda: pl.scan_parquet(glob_pattern), total, iterations)
+    print(f"Polars Native Glob:       {t_glob:.6f} s")
+
+    t_seq = _median_read(
+        lambda: pl.concat([pl.scan_parquet(f) for f in files]), total, iterations
+    )
+    print(f"Polars Sequential concat: {t_seq:.6f} s")
+
     source = FileSource(alias="bench_source", path=glob_pattern)
-    lf = load_source(source)
-    _ = lf.collect_schema()
-    end_time = time.perf_counter()
-    return end_time - start_time
+    t_heldtospec = _median_read(lambda: load_source(source), total, iterations)
+    print(f"HeldToSpec Ingest (Glob): {t_heldtospec:.6f} s")
+
+    print(f"Sequential / glob time:   {t_seq / t_glob:.2f}x")
+    print(f"HeldToSpec / Polars glob: {t_heldtospec / t_glob:.2f}x")
+    shutil.rmtree(data_dir)
 
 
-def main():
-    # Setup
+def main() -> int:
+    logging.getLogger("heldtospec").setLevel(logging.ERROR)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--iterations",
+        type=int,
+        default=5,
+        help="Measured reads per method, after one warm-up (default: 5)",
+    )
+    args = parser.parse_args()
+    if args.iterations < 1:
+        parser.error("--iterations must be at least 1")
+
+    # HeldToSpec memoises loaded sources by path, so each scenario gets its
+    # own directory: reusing one glob for different files would read through
+    # the first scenario's cached scan.
     with tempfile.TemporaryDirectory() as tmp_dir:
-        tmp_path = Path(tmp_dir)
-        data_dir = tmp_path / "glob_data"
-
-        # Scenario 1: 50 files, 10k rows each (500k total)
-        generate_multi_file_dataset(data_dir, num_files=50, rows_per_file=10_000)
-
-        glob_pattern = str(data_dir / "*.parquet")
-        files = sorted([str(p) for p in data_dir.glob("*.parquet")])
-
-        print("\n--- Benchmark Results (50 files, 500k rows total) ---")
-
-        # Native Glob
-        t_glob = bench_native_glob(glob_pattern)
-        print(f"Polars Native Glob:   {t_glob:.6f} s")
-
-        # Native Sequential
-        t_seq = bench_native_sequential(files)
-        print(f"Polars Sequential:    {t_seq:.6f} s")
-
-        # HeldToSpec Ingest (Warmup)
-        with suppress(Exception):
-            _ = bench_heldtospec_ingest(glob_pattern)
-
-        # HeldToSpec Ingest (Measured)
-        t_heldtospec = bench_heldtospec_ingest(glob_pattern)
-        print(f"HeldToSpec Ingest (Glob): {t_heldtospec:.6f} s (Warm)")
-
-        speedup = t_seq / t_glob if t_glob > 0 else 0
-        print(f"Speedup (Glob vs Seq): {speedup:.2f}x")
-
-        if t_heldtospec > t_seq:
-            print(
-                "WARNING: HeldToSpec Ingest is slower than sequential concat! Check optimization."
-            )
-        elif abs(t_heldtospec - t_glob) < 0.1 or t_heldtospec < t_seq:
-            print("SUCCESS: HeldToSpec Ingest performance matches valid glob usage.")
-
-        # Scenario 2: 200 files (Larger metadata overhead)
-        shutil.rmtree(data_dir)
-
-        print("\n--- Benchmark Results (200 files, 200k rows total) ---")
-        generate_multi_file_dataset(data_dir, num_files=200, rows_per_file=1000)
-
-        glob_pattern = str(data_dir / "*.parquet")
-        files = sorted([str(p) for p in data_dir.glob("*.parquet")])
-
-        t_glob = bench_native_glob(glob_pattern)
-        print(f"Polars Native Glob:   {t_glob:.6f} s")
-
-        t_seq = bench_native_sequential(files)
-        print(f"Polars Sequential:    {t_seq:.6f} s")
-
-        t_heldtospec = bench_heldtospec_ingest(glob_pattern)
-        print(f"HeldToSpec Ingest (Glob): {t_heldtospec:.6f} s")
-
-        speedup = t_seq / t_glob if t_glob > 0 else 0
-        print(f"Speedup (Glob vs Seq): {speedup:.2f}x")
+        run_scenario(
+            Path(tmp_dir) / "glob_50",
+            num_files=50,
+            rows_per_file=10_000,
+            iterations=args.iterations,
+        )
+        # Many small files: larger metadata overhead
+        run_scenario(
+            Path(tmp_dir) / "glob_200",
+            num_files=200,
+            rows_per_file=1000,
+            iterations=args.iterations,
+        )
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

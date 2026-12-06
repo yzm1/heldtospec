@@ -7,6 +7,7 @@ from rich.panel import Panel
 
 from heldtospec.api import ValidationResult
 from heldtospec.cli.contract_init import handle_contract_init
+from heldtospec.cli.errors import redact_for_display
 from heldtospec.contracts.docs_generator import generate_markdown
 from heldtospec.contracts.mapper import (
     ClauseFinding,
@@ -233,7 +234,11 @@ def verify_contract(
     try:
         contract_file = load_contract(contract_path)
     except ConfigError as e:
-        console.print(Panel(f"[red]Contract load failed:[/red] {e}", style="red"))
+        console.print(
+            Panel(
+                f"[red]Contract load failed:[/red] {redact_for_display(e)}", style="red"
+            )
+        )
         return ExitCode.CONFIG_ERROR
     except FileNotFoundError as e:
         # `lint` and `docs` gained this handler when a missing contract was
@@ -350,7 +355,10 @@ def verify_contract(
 
     except Exception as e:
         console.print(
-            Panel(f"[red]Verification execution failed:[/red] {e}", style="red")
+            Panel(
+                f"[red]Verification execution failed:[/red] {redact_for_display(e)}",
+                style="red",
+            )
         )
         return ExitCode.UNEXPECTED_ERROR
 
@@ -472,7 +480,11 @@ def prove_contract_cli(
         contract_file = load_contract(contract_path)
     except (ConfigError, FileNotFoundError) as e:
         console.print(
-            Panel(f"[red]✗ {e}[/red]", title="Contract Prove Error", border_style="red")
+            Panel(
+                f"[red]✗ {redact_for_display(e)}[/red]",
+                title="Contract Prove Error",
+                border_style="red",
+            )
         )
         return ExitCode.CONFIG_ERROR
 
@@ -695,7 +707,7 @@ def handle_contract_command(args: Any) -> int:
         try:
             references = _parse_references(getattr(args, "reference", []) or [])
         except ValueError as e:
-            console.print(f"[red]✗ {e}[/red]")
+            console.print(f"[red]✗ {redact_for_display(e)}[/red]")
             return ExitCode.CONFIG_ERROR
         return verify_contract(
             args.contract_path,
@@ -707,7 +719,7 @@ def handle_contract_command(args: Any) -> int:
         try:
             references = _parse_references(getattr(args, "reference", []) or [])
         except ValueError as e:
-            console.print(f"[red]✗ {e}[/red]")
+            console.print(f"[red]✗ {redact_for_display(e)}[/red]")
             return ExitCode.CONFIG_ERROR
         return prove_contract_cli(
             args.contract_path,

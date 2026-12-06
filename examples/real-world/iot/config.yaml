@@ -172,10 +172,12 @@ analysis_tasks:
         min: 100.0
 
   # ============================================
-  # ZERO VARIANCE DETECTION (Stuck Sensors)
+  # ZERO VARIANCE DETECTION
   # ============================================
+  # column_stddev is computed over the whole column, across all sensors, so
+  # this flags a flat temperature column but not one stuck sensor (SENS007).
   - name: temperature_variance
-    description: "Temperature should have some variance (detect stuck sensors)"
+    description: "Temperature should have some variance across all readings"
     dataset: sensors
     scope: each_column
     column_metrics:

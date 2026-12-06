@@ -18,8 +18,7 @@ support window changes.
 
 ## Version support
 
-Before the first tagged release, only the latest commit on `main` is supported.
-After releases begin, fixes target `main` and the latest published minor line;
+Fixes target `main` and the latest published minor line, currently 0.4.x;
 backports to older minors are discretionary. The
 [security policy](https://github.com/yzm1/heldtospec/blob/main/SECURITY.md) defines
 how to report vulnerabilities and how supported security versions are handled.

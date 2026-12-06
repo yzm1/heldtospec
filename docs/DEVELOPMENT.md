@@ -15,6 +15,8 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
+python -m pip install -e packages/heldtospec-llm -e packages/heldtospec-ml -e packages/heldtospec-stats
+python -m pip install -r requirements/quality-tools.txt   # CI-pinned Boundver, Bandit, mypy, Ruff
 ```
 
 ## Common commands
@@ -39,7 +41,8 @@ python -m twine check dist/*
 ```
 
 The Makefile provides equivalent convenience targets: `make install-dev`,
-`make test`, `make lint`, `make format`, `make typecheck`, and `make check`.
+`make test`, `make lint`, `make format`, `make typecheck`, and `make check`, which
+runs lint, type check and tests the way CI does.
 
 ## Repository structure
 
@@ -54,7 +57,7 @@ heldtospec/
 │   ├── scopes/             # Data slicing strategies
 │   └── validation/         # Configuration diagnostics
 ├── packages/               # Optional ML, LLM, and statistics distributions
-├── tests/                  # Unit, integration, e2e, property, and feature tests
+├── tests/                  # Unit, integration, e2e, property, and per-area tests
 ├── examples/               # Executable configs and extension examples
 ├── docs/                   # Guides, API reference, and ADRs
 └── benchmarks/             # Performance workloads and regression tools

@@ -24,8 +24,8 @@ heldtospec infer data/orders.parquet --strictness strict -o strict.yaml
 | Mode | Completeness for an observed non-null column | Numeric/string range | Candidate uniqueness |
 |---|---|---|---|
 | `strict` | Maximum 0% nulls | Observed bounds | Observed percentage (100% when fully unique) |
-| `moderate` (default) | Maximum 1% nulls | 10% buffer around observed range | Minimum 99% |
-| `relaxed` | No inferred null-percentage check | 20% buffer around observed range | Minimum 99% |
+| `moderate` (default) | Maximum 1% nulls | 10% buffer around observed range | Minimum 99% when fully unique, otherwise the observed percentage |
+| `relaxed` | No inferred null-percentage check | 20% buffer around observed range | Minimum 99% when fully unique, otherwise the observed percentage |
 
 For integer columns, buffered numeric bounds are converted to integers.
 Pattern and allowed-value checks remain exact in all three modes, so remove or
@@ -40,8 +40,9 @@ Depending on the observed columns, the output can contain:
 - `column_uniqueness_percentage` for columns more than 99% unique;
 - `range_check` for numeric columns;
 - `string_length_range` for strings;
-- `regex_match` when all sampled non-null strings match a recognized pattern;
-  and
+- `regex_match` when at least 99.9% of sampled non-null strings match a
+  recognized pattern (the generated check requires 100%, so remove it if the
+  sample itself has non-matching values); and
 - `allowed_values` for low-cardinality columns.
 
 Pattern inference recognizes UUID, ISO date/timestamp, email, integer-string,

@@ -87,8 +87,10 @@ Plugins work with the existing `FileSource` or `DatabaseSource` configuration mo
 ## Built-in plugins
 
 HeldToSpec comes with built-in plugins for:
--   CSV, Parquet, JSON, Arrow, Avro (via `GenericFilePlugin` and `loaders`)
+-   CSV, TSV, Parquet, JSON, JSONL/NDJSON, Arrow/Feather, Avro, Excel, Delta
+    Lake, and Apache Iceberg (via `GenericFilePlugin` and `loaders`)
 -   JSON (specialized handling)
 -   YAML, TOML, XML
 -   SQLite
+-   DuckDB
 -   SQL databases (via ConnectorX)

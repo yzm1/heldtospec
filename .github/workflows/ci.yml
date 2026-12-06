@@ -22,7 +22,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        # Every supported Python on pushes to main, and on pull requests once
+        # the repository is public (hosted runners are free there). While it
+        # is private, a pull request tests the two ends of the range: this job
+        # is about 100 of a CI run's ~170 billed minutes, and a bug that shows
+        # on 3.12 but on neither 3.10 nor 3.14 is rare enough to be caught by
+        # the full run on main instead.
+        python-version: ${{ fromJSON(github.event_name == 'pull_request' && github.event.repository.private && '["3.10", "3.14"]' || '["3.10", "3.11", "3.12", "3.13", "3.14"]') }}
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

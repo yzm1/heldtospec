@@ -1,9 +1,12 @@
 version: 2
+# Monthly, not weekly: every Dependabot pull request runs the full CI
+# workflow, about 170 billed minutes while the repository is private.
+# Security updates do not wait for this schedule.
 updates:
   - package-ecosystem: pip
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       python-dependencies:
         patterns: ["*"]
@@ -11,7 +14,14 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       github-actions:
         patterns: ["*"]
+
+  # The documented container image's base. Tag updates only; the Dockerfile is
+  # not digest-pinned.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly

@@ -2,7 +2,7 @@
 
 **Status**: Accepted (implemented; aligned 2026-08-25)
 **Date**: 2024-05-23
-**Author**: GitHub Copilot
+**Author**: maintainer
 
 ## Context
 

@@ -10,7 +10,8 @@ from heldtospec.log import logger
 class RestApiPlugin:
     """
     A custom data source plugin that fetches JSON data from a REST API.
-    It handles paths starting with 'http://' or 'https://' and ending with '.json-api'.
+    It handles any path ending with '.json-api': an http:// or https:// URL with
+    that marker appended, which it strips before fetching.
 
     Example config:
       files:

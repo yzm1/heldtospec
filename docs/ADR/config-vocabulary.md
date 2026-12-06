@@ -1,8 +1,8 @@
 # ADR: unify configuration vocabulary
 
-**Status**: Proposed
+**Status**: Accepted
 **Date**: 2024-05-23
-**Author**: A1
+**Author**: maintainer
 
 ## Context
 
@@ -29,12 +29,16 @@ We will rename the top-level sections and key fields in the configuration YAML t
 
 - Rename `default_metrics` -> `checks`.
   - Rationale: "Checks" is a common term in data quality (Great Expectations, Soda). It implies both boolean validation and metric calculation.
-- Keep `column_metrics` for now, but consider `columns` as a shorthand (Task 10.4.5).
+- Keep `column_metrics` for now, but consider `columns` as a shorthand.
 
 ### 3. Backward compatibility
 
 - The old keys (`data_sources`, `analysis_tasks`, `default_metrics`) will remain supported as aliases for at least one major version.
-- A migration tool (`heldtospec migrate-config`) will be provided to update existing YAML files.
+- A migration tool (`heldtospec migrate config`) will be provided to update existing YAML files.
+
+Note (0.4.0): `heldtospec migrate config` (also available as the
+`--migrate-config` flag) upgrades older config schema versions. It does not
+rename these keys; the old spellings are still accepted as aliases.
 
 ### Example comparison
 

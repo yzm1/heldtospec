@@ -69,3 +69,34 @@ def test_the_step_is_still_diagnosable(plan):
     assert "dbhost.internal:5432/analytics" in rendered
     assert "postgres://" in rendered
     assert "load_db" in rendered
+
+
+#: A file source can carry credentials in its URL as well. Only database URIs
+#: were redacted, so `--plan` printed this one verbatim.
+FILE_PASSWORD = "FILELEAK456"
+FILE_URL = f"https://alice:{FILE_PASSWORD}@files.internal:8443/exports/orders.csv"
+
+
+def test_a_password_in_a_file_url_is_not_in_the_plan():
+    config = RootConfig.model_validate(
+        {
+            "sources": [
+                {"name": "remote", "files": [{"alias": "a", "path": FILE_URL}]},
+            ],
+            "validate": [
+                {
+                    "name": "t",
+                    "dataset": "remote",
+                    "scope": "table",
+                    "checks": ["row_count"],
+                }
+            ],
+        }
+    )
+    executor = DryRunExecutor(
+        config, DryRunConfig(level=DryRunLevel.PLAN, check_source_paths=False)
+    )
+    rendered = _rendered(executor.create_plan())
+
+    assert FILE_PASSWORD not in rendered
+    assert "files.internal:8443/exports/orders.csv" in rendered

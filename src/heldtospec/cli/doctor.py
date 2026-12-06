@@ -11,6 +11,8 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from heldtospec.cli.errors import redact_for_display
+
 from .. import __version__
 from ..errors import _CREDENTIAL_KEYS, ConfigError, ExitCode
 from .config_loader import load_configs_from_paths
@@ -244,10 +246,14 @@ def check_config(
         return False
 
     except ConfigError as e:
-        console.print(f"[bold red]❌ Configuration invalid:[/bold red] {e}")
+        console.print(
+            f"[bold red]❌ Configuration invalid:[/bold red] {redact_for_display(e)}"
+        )
         return True
     except Exception as e:
-        console.print(f"[bold red]❌ Unexpected error loading config:[/bold red] {e}")
+        console.print(
+            f"[bold red]❌ Unexpected error loading config:[/bold red] {redact_for_display(e)}"
+        )
         return True
 
 

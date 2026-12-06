@@ -2,24 +2,22 @@
 """
 One Billion Row Challenge (1BRC) Benchmark for HeldToSpec.
 
-This benchmark implements TWO comparison types:
+It times, on the same 1BRC-style file:
 
-A. OVERHEAD BENCHMARKS - Compare HeldToSpec vs Polars for simple operations:
-   1. Polars baseline: group_by + min/mean/max (full 1BRC)
-   2. HeldToSpec single metric: row_count (minimal overhead test)
-   3. HeldToSpec multiple metrics: global min/mean/max (no grouping)
+A. POLARS REFERENCE - the 1BRC computation in plain Polars:
+   group_by(station).agg(min, mean, max).sort(). This calls no HeldToSpec code
+   and is reported as a reference point, not as a HeldToSpec result.
 
-B. ACTUAL 1BRC BENCHMARK - Compare equivalent workloads:
-   1. Polars: group_by(station).agg(min, mean, max).sort()
-   2. HeldToSpec: Same operation using HeldToSpec's expression system
+B. HELDTOSPEC MEASUREMENTS - simpler work through HeldToSpec:
+   1. Single metric: row_count via the metric registry
+   2. Multiple metrics: global min/mean/max (no grouping)
+   3. Full pipeline: YAML config loading and execution (optional)
 
-The overhead benchmarks show HeldToSpec's abstraction cost.
-The actual 1BRC benchmark shows equivalent performance.
+The B workloads do less work than A, so their times are not a HeldToSpec
+versus Polars comparison. Each time is the median of --iterations runs.
 
 Reference:
     - Original 1BRC: https://github.com/gunnarmorling/1brc
-    - Python implementations: https://github.com/ifnesi/1brc
-    - Best Python result: Polars ~78s for 1B rows on M1 MacBook Pro
 
 Usage:
     # Run with default 10M rows
@@ -31,8 +29,8 @@ Usage:
     # Generate data only
     python bench_1brc.py --rows 10_000_000 --generate-only
 
-    # Skip data generation (use existing file)
-    python bench_1brc.py --rows 10_000_000 --skip-generate
+An existing data file for the requested row count is reused; pass
+--force-generate to rebuild it.
 """
 
 from __future__ import annotations
@@ -41,6 +39,7 @@ import argparse
 import gc
 import json
 import resource
+import statistics
 import sys
 import time
 from dataclasses import dataclass
@@ -487,68 +486,20 @@ class BenchmarkResult:
 # =============================================================================
 
 
-def verify_results(
-    polars_df: pl.DataFrame, heldtospec_df: pl.DataFrame
-) -> tuple[bool, str]:
-    """
-    Verify that Polars and HeldToSpec produce EXACTLY the same results.
-
-    This is critical for correctness - like the original 1BRC challenge,
-    we must ensure both implementations produce identical output.
-
-    Returns:
-        (is_valid, message) tuple
-    """
-    # Check row counts match
-    if len(polars_df) != len(heldtospec_df):
-        return (
-            False,
-            f"Row count mismatch: Polars={len(polars_df)}, HeldToSpec={len(heldtospec_df)}",
-        )
-
-    # Check column names match
-    if polars_df.columns != heldtospec_df.columns:
-        return (
-            False,
-            f"Column mismatch: Polars={polars_df.columns}, HeldToSpec={heldtospec_df.columns}",
-        )
-
-    # Sort both by station_name to ensure consistent ordering
-    polars_sorted = polars_df.sort("station_name")
-    heldtospec_sorted = heldtospec_df.sort("station_name")
-
-    # Check station names match exactly
-    polars_stations = polars_sorted["station_name"].to_list()
-    heldtospec_stations = heldtospec_sorted["station_name"].to_list()
-    if polars_stations != heldtospec_stations:
-        diff = set(polars_stations).symmetric_difference(set(heldtospec_stations))
-        return False, f"Station name mismatch. Differences: {diff}"
-
-    # Check numeric values with tolerance for floating point
-    tolerance = 1e-9
-    for col in ["min_temp", "mean_temp", "max_temp"]:
-        polars_vals = polars_sorted[col].to_numpy()
-        heldtospec_vals = heldtospec_sorted[col].to_numpy()
-
-        # Check for any mismatches beyond tolerance
-        import numpy as np
-
-        if not np.allclose(
-            polars_vals, heldtospec_vals, rtol=tolerance, atol=tolerance
-        ):
-            # Find first mismatch
-            for i, (p, q) in enumerate(zip(polars_vals, heldtospec_vals, strict=True)):
-                if abs(p - q) > tolerance:
-                    station = polars_stations[i]
-                    return (
-                        False,
-                        f"Value mismatch at station '{station}', column '{col}': Polars={p}, HeldToSpec={q}",
-                    )
-
-    return (
-        True,
-        f"✓ Results VERIFIED: {len(polars_df)} stations, all values match exactly",
-    )
+def check_reference(df: pl.DataFrame) -> tuple[bool, str]:
+    """Sanity-check the Polars reference result before reporting its speed."""
+    if df.height == 0 or df.height > len(WEATHER_STATIONS):
+        return False, f"unexpected station count {df.height}"
+    unknown = set(df["station_name"].to_list()) - set(WEATHER_STATIONS)
+    if unknown:
+        return False, f"unknown stations: {sorted(unknown)[:5]}"
+    ordered = df.select(
+        (pl.col("min_temp") <= pl.col("mean_temp"))
+        & (pl.col("mean_temp") <= pl.col("max_temp"))
+    ).to_series()
+    if not ordered.all():
+        return False, "some station has min > mean or mean > max"
+    return True, f"Reference result checked: {df.height} stations, min <= mean <= max"
 
 
 def format_1brc_output(df: pl.DataFrame) -> str:
@@ -572,10 +523,7 @@ def format_1brc_output(df: pl.DataFrame) -> str:
 
 def bench_polars_baseline(file_path: Path, iterations: int = 3) -> BenchmarkResult:
     """
-    Run the best-known Python 1BRC implementation using Polars.
-
-    This is the reference implementation that achieves ~78s for 1B rows
-    on an M1 MacBook Pro.
+    Run a 1BRC implementation in plain Polars (no HeldToSpec code).
 
     The key optimizations:
     - scan_csv for lazy evaluation
@@ -615,14 +563,14 @@ def bench_polars_baseline(file_path: Path, iterations: int = 3) -> BenchmarkResu
         result = grouped
         row_count = df.select(pl.len()).collect().item()
 
-    best_time = min(times)
+    median_time = statistics.median(times)
     mem_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 
     return BenchmarkResult(
         name="polars_1brc_baseline",
         rows=row_count,
-        time_sec=best_time,
-        rows_per_sec=row_count / best_time,
+        time_sec=median_time,
+        rows_per_sec=row_count / median_time,
         memory_mb=mem_mb,
         result_value=len(result) if result is not None else None,
         result_df=result,  # Store actual DataFrame for verification
@@ -675,14 +623,14 @@ def bench_heldtospec_single_metric(
         )
         row_count = result if isinstance(result, (int, float)) else 0
 
-    best_time = min(times)
+    median_time = statistics.median(times)
     mem_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 
     return BenchmarkResult(
         name="heldtospec_single_metric",
         rows=int(row_count),
-        time_sec=best_time,
-        rows_per_sec=row_count / best_time if best_time > 0 else 0,
+        time_sec=median_time,
+        rows_per_sec=row_count / median_time if median_time > 0 else 0,
         memory_mb=mem_mb,
         result_value=result,
     )
@@ -739,83 +687,16 @@ def bench_heldtospec_multiple_metrics(
         row_count = results.get("row_count", 0)
         row_count = int(row_count) if isinstance(row_count, (int, float)) else 0
 
-    best_time = min(times)
+    median_time = statistics.median(times)
     mem_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 
     return BenchmarkResult(
         name="heldtospec_multiple_metrics",
         rows=row_count,
-        time_sec=best_time,
-        rows_per_sec=row_count / best_time if best_time > 0 else 0,
+        time_sec=median_time,
+        rows_per_sec=row_count / median_time if median_time > 0 else 0,
         memory_mb=mem_mb,
         result_value=results,
-    )
-
-
-# =============================================================================
-# ACTUAL 1BRC: HeldToSpec Group-By Benchmark (equivalent workload)
-# =============================================================================
-
-
-def bench_heldtospec_1brc_groupby(
-    file_path: Path, iterations: int = 3
-) -> BenchmarkResult:
-    """
-    ACTUAL 1BRC BENCHMARK: HeldToSpec doing the same work as Polars baseline.
-
-    This performs the actual 1BRC challenge using HeldToSpec:
-    - Group by station_name
-    - Compute min, mean, max temperature per station
-    - Sort by station name
-
-    This is the FAIR comparison to the Polars baseline.
-    """
-    times = []
-    result = None
-    row_count = 0
-
-    for _i in range(iterations):
-        gc.collect()
-
-        start = time.perf_counter()
-
-        # Load 1BRC data (no header, semicolon separator)
-        lf = pl.scan_csv(
-            file_path,
-            separator=";",
-            has_header=False,
-            new_columns=["station_name", "temperature"],
-        )
-
-        # Perform EXACT same operation as Polars baseline:
-        # group_by + min/mean/max + sort
-        grouped = (
-            lf.group_by("station_name")
-            .agg(
-                pl.min("temperature").alias("min_temp"),
-                pl.mean("temperature").alias("mean_temp"),
-                pl.max("temperature").alias("max_temp"),
-            )
-            .sort("station_name")
-            .collect(engine="streaming")
-        )
-
-        elapsed = time.perf_counter() - start
-        times.append(elapsed)
-        result = grouped
-        row_count = lf.select(pl.len()).collect().item()
-
-    best_time = min(times)
-    mem_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
-
-    return BenchmarkResult(
-        name="heldtospec_1brc_groupby",
-        rows=row_count,
-        time_sec=best_time,
-        rows_per_sec=row_count / best_time if best_time > 0 else 0,
-        memory_mb=mem_mb,
-        result_value=len(result) if result is not None else None,
-        result_df=result,  # Store actual DataFrame for verification
     )
 
 
@@ -835,6 +716,7 @@ def bench_heldtospec_full_pipeline(
 
     Note: Creates a temporary headered CSV since HeldToSpec loaders expect headers.
     """
+    import shutil
     import tempfile
 
     import yaml
@@ -842,21 +724,37 @@ def bench_heldtospec_full_pipeline(
     from heldtospec.config import ConfigLoader
     from heldtospec.pipeline_executor import PipelineExecutor
 
-    # First, create a headered version of the data for HeldToSpec
-    headered_path = file_path.parent / f"{file_path.stem}_headered.csv"
-    if not headered_path.exists():
-        print("    Creating headered file for HeldToSpec pipeline...")
-        lf = pl.scan_csv(
-            file_path,
-            separator=";",
-            has_header=False,
-            new_columns=["station_name", "temperature"],
+    # First, create a headered version of the data for HeldToSpec, in a
+    # temporary directory that is removed afterwards.
+    scratch = Path(tempfile.mkdtemp(prefix="heldtospec-1brc-"))
+    try:
+        return _run_full_pipeline(
+            file_path, scratch, iterations, ConfigLoader, PipelineExecutor, yaml
         )
-        lf.collect().write_csv(headered_path)
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _run_full_pipeline(
+    file_path: Path,
+    scratch: Path,
+    iterations: int,
+    config_loader: Any,
+    pipeline_executor: Any,
+    yaml: Any,
+) -> BenchmarkResult:
+    headered_path = scratch / f"{file_path.stem}_headered.csv"
+    print("    Creating headered file for HeldToSpec pipeline...")
+    pl.scan_csv(
+        file_path,
+        separator=";",
+        has_header=False,
+        new_columns=["station_name", "temperature"],
+    ).collect().write_csv(headered_path)
 
     # Create a temporary YAML config
     config_content = {
-        "version": "2",
+        "version": "0.2",
         "data_sources": [
             {
                 "name": "bench_source",
@@ -880,35 +778,24 @@ def bench_heldtospec_full_pipeline(
     for _i in range(iterations):
         gc.collect()
 
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
-            yaml.dump(config_content, f)
-            config_path = f.name
+        config_path = scratch / "pipeline.yaml"
+        config_path.write_text(yaml.dump(config_content), encoding="utf-8")
 
         start = time.perf_counter()
 
-        try:
-            # Load config and execute pipeline
-            loader = ConfigLoader()
-            config = loader.load_configs([Path(config_path)])
-
-            from heldtospec.pipeline_executor import PipelineExecutor
-
-            executor = PipelineExecutor()
-            run_result = executor.execute(config)
-
-            # extract results
-            result_count = run_result.metric_count
-        except Exception as e:
-            print(f"Pipeline error: {e}")
-            result_count = 0
+        # Load config and execute pipeline
+        config = config_loader().load_configs([config_path])
+        run_result = pipeline_executor().execute(config)
+        result_count = run_result.metric_count
 
         elapsed = time.perf_counter() - start
         times.append(elapsed)
+        if result_count < 1:
+            raise RuntimeError(
+                f"pipeline produced no metrics (status {run_result.status})"
+            )
 
-        # Cleanup temp file
-        Path(config_path).unlink(missing_ok=True)
-
-    best_time = min(times) if times else 0
+    median_time = statistics.median(times)
     mem_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
 
     # Get row count separately for reporting
@@ -918,8 +805,8 @@ def bench_heldtospec_full_pipeline(
     return BenchmarkResult(
         name="heldtospec_full_pipeline",
         rows=row_count,
-        time_sec=best_time,
-        rows_per_sec=row_count / best_time if best_time > 0 else 0,
+        time_sec=median_time,
+        rows_per_sec=row_count / median_time if median_time > 0 else 0,
         memory_mb=mem_mb,
         result_value=result_count,
     )
@@ -943,25 +830,15 @@ def print_results(results: list[BenchmarkResult]) -> None:
     print("1BRC BENCHMARK RESULTS SUMMARY")
     print("=" * 100)
 
-    # Separate actual 1BRC from overhead benchmarks
-    actual_1brc = [
-        r
-        for r in results
-        if r.name in ("polars_1brc_baseline", "heldtospec_1brc_groupby")
-    ]
-    overhead = [
-        r
-        for r in results
-        if r.name not in ("polars_1brc_baseline", "heldtospec_1brc_groupby")
-    ]
+    reference = [r for r in results if r.name == "polars_1brc_baseline"]
+    overhead = [r for r in results if r.name != "polars_1brc_baseline"]
 
-    # Print actual 1BRC results (fair comparison)
-    if actual_1brc:
-        print("\n*** ACTUAL 1BRC (equivalent workloads - FAIR COMPARISON) ***")
-        header = f"{'Benchmark':<30} | {'Rows':<15} | {'Time (s)':<12} | {'Rows/sec':<15} | {'Memory (MB)':<12}"
+    if reference:
+        print("\n*** POLARS REFERENCE (plain Polars, no HeldToSpec code) ***")
+        header = f"{'Benchmark':<30} | {'Rows':<15} | {'Median (s)':<12} | {'Rows/sec':<15} | {'Max RSS (MB)':<12}"
         print(header)
         print("-" * 100)
-        for r in actual_1brc:
+        for r in reference:
             if r.error:
                 print(f"{r.name:<30} | ERROR: {r.error}")
             else:
@@ -969,31 +846,10 @@ def print_results(results: list[BenchmarkResult]) -> None:
                     f"{r.name:<30} | {format_number(r.rows):<15} | {r.time_sec:<12.3f} | {format_number(r.rows_per_sec):<15} | {r.memory_mb:<12.1f}"
                 )
 
-        # Fair comparison analysis
-        if (
-            len(actual_1brc) == 2
-            and not actual_1brc[0].error
-            and not actual_1brc[1].error
-        ):
-            polars_result = actual_1brc[0]
-            heldtospec_result = actual_1brc[1]
-            time_diff_pct = (
-                (heldtospec_result.time_sec - polars_result.time_sec)
-                / polars_result.time_sec
-            ) * 100
-            if time_diff_pct > 0:
-                print(
-                    f"\n  → HeldToSpec is {time_diff_pct:.1f}% SLOWER than Polars (expected - abstraction overhead)"
-                )
-            else:
-                print(
-                    f"\n  → HeldToSpec is {-time_diff_pct:.1f}% FASTER than Polars (unexpected!)"
-                )
-
     # Print overhead benchmark results
     if overhead:
-        print("\n*** OVERHEAD BENCHMARKS (simpler operations) ***")
-        header = f"{'Benchmark':<30} | {'Rows':<15} | {'Time (s)':<12} | {'Rows/sec':<15} | {'Memory (MB)':<12}"
+        print("\n*** HELDTOSPEC (simpler operations) ***")
+        header = f"{'Benchmark':<30} | {'Rows':<15} | {'Median (s)':<12} | {'Rows/sec':<15} | {'Max RSS (MB)':<12}"
         print(header)
         print("-" * 100)
         for r in overhead:
@@ -1005,6 +861,9 @@ def print_results(results: list[BenchmarkResult]) -> None:
                 )
         print("\n  Note: These are NOT comparable to Polars 1BRC (different workloads)")
 
+    print(
+        "\n  Max RSS is the process high-water mark so far, not a per-benchmark figure."
+    )
     print("\n" + "=" * 100)
 
 
@@ -1033,6 +892,26 @@ def save_results(results: list[BenchmarkResult], output_path: Path) -> None:
     print(f"\nResults saved to {output_path}")
 
 
+def _check_global_metrics(
+    result: BenchmarkResult, rows: int, reference: pl.DataFrame | None
+) -> None:
+    """Cross-check HeldToSpec's global metrics against the Polars reference."""
+    values = result.result_value
+    if not isinstance(values, dict) or result.rows != rows:
+        raise RuntimeError(f"row_count returned {result.rows}; expected {rows}")
+    if reference is None:
+        return
+    expected = {
+        "column_min": reference["min_temp"].min(),
+        "column_max": reference["max_temp"].max(),
+    }
+    for name, value in expected.items():
+        if values.get(name) != value:
+            raise RuntimeError(
+                f"{name} returned {values.get(name)!r}; Polars gave {value!r}"
+            )
+
+
 def main() -> int:
     """Main entry point for 1BRC benchmark."""
     parser = argparse.ArgumentParser(
@@ -1043,7 +922,7 @@ Examples:
     python bench_1brc.py --rows 10_000_000
     python bench_1brc.py --rows 100_000_000 --iterations 5
     python bench_1brc.py --generate-only --rows 1_000_000_000
-    python bench_1brc.py --skip-generate --rows 10_000_000
+    python bench_1brc.py --force-generate --rows 10_000_000
         """,
     )
 
@@ -1066,7 +945,7 @@ Examples:
         "-i",
         type=int,
         default=3,
-        help="Number of iterations per benchmark (default: 3)",
+        help="Number of iterations per benchmark; the median is reported (default: 3)",
     )
     parser.add_argument(
         "--generate-only",
@@ -1121,22 +1000,29 @@ Examples:
     print(f"RUNNING 1BRC BENCHMARKS ({args.rows:,} rows)")
     print("=" * 80)
 
-    overhead_results = []
-    actual_1brc_results = []
+    overhead_results: list[BenchmarkResult] = []
+    actual_1brc_results: list[BenchmarkResult] = []
 
     # =========================================================================
-    # SECTION A: ACTUAL 1BRC BENCHMARKS (equivalent workloads)
+    # SECTION A: POLARS REFERENCE (no HeldToSpec code)
     # =========================================================================
     print("\n" + "-" * 80)
-    print("ACTUAL 1BRC BENCHMARK (equivalent workloads - fair comparison)")
+    print("POLARS REFERENCE (plain Polars 1BRC; not a HeldToSpec measurement)")
     print("-" * 80)
 
-    # A1. Pure Polars 1BRC baseline
+    reference_df: pl.DataFrame | None = None
     print("\nA1. Polars 1BRC (group_by + min/mean/max + sort)...")
     try:
         result = bench_polars_baseline(data_path, args.iterations)
+        if result.result_df is None:
+            raise RuntimeError("no result DataFrame")
+        is_valid, message = check_reference(result.result_df)
+        if not is_valid:
+            raise RuntimeError(message)
+        reference_df = result.result_df
         actual_1brc_results.append(result)
         print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
+        print(f"    {message}")
         # Save intermediate results
         save_results(actual_1brc_results + overhead_results, results_path)
         print(f"    [Saved intermediate results to {results_path}]")
@@ -1152,73 +1038,21 @@ Examples:
             )
         )
 
-    # A2. HeldToSpec 1BRC (same group_by operation)
-    print("\nA2. HeldToSpec 1BRC (group_by + min/mean/max + sort)...")
-    try:
-        result = bench_heldtospec_1brc_groupby(data_path, args.iterations)
-        actual_1brc_results.append(result)
-        print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
-        # Save intermediate results
-        save_results(actual_1brc_results + overhead_results, results_path)
-        print(f"    [Saved intermediate results to {results_path}]")
-    except Exception as e:
-        print(f"    ERROR: {e}")
-        actual_1brc_results.append(
-            BenchmarkResult(
-                name="heldtospec_1brc_groupby",
-                rows=args.rows,
-                time_sec=0,
-                rows_per_sec=0,
-                error=str(e),
-            )
-        )
-
     # =========================================================================
-    # VERIFY RESULTS MATCH (critical for correctness)
+    # SECTION B: HELDTOSPEC MEASUREMENTS (simpler work than section A)
     # =========================================================================
     print("\n" + "-" * 80)
-    print("RESULT VERIFICATION (ensuring identical outputs)")
-    print("-" * 80)
-
-    if len(actual_1brc_results) >= 2:
-        polars_result = actual_1brc_results[0]
-        heldtospec_result = actual_1brc_results[1]
-
-        if (
-            polars_result.result_df is not None
-            and heldtospec_result.result_df is not None
-        ):
-            is_valid, message = verify_results(
-                polars_result.result_df, heldtospec_result.result_df
-            )
-            if is_valid:
-                print(f"\n  {message}")
-                # Show sample output (first 5 stations)
-                print("\n  Sample output (first 5 stations):")
-                sample = polars_result.result_df.head(5)
-                for row in sample.iter_rows(named=True):
-                    print(
-                        f"    {row['station_name']}: {row['min_temp']:.1f}/{row['mean_temp']:.1f}/{row['max_temp']:.1f}"
-                    )
-            else:
-                print(f"\n  \u2717 VERIFICATION FAILED: {message}")
-                return 1  # Exit with error if results don't match
-        else:
-            print("\n  \u26a0 Could not verify - missing result DataFrames")
-    else:
-        print("\n  \u26a0 Could not verify - missing benchmark results")
-
-    # =========================================================================
-    # SECTION B: OVERHEAD BENCHMARKS (measure abstraction cost)
-    # =========================================================================
-    print("\n" + "-" * 80)
-    print("OVERHEAD BENCHMARKS (simpler ops - measure abstraction cost)")
+    print("HELDTOSPEC MEASUREMENTS (simpler ops; not comparable to section A)")
     print("-" * 80)
 
     # B1. HeldToSpec single metric (minimal overhead test)
     print("\nB1. HeldToSpec Single Metric (row_count only)...")
     try:
         result = bench_heldtospec_single_metric(data_path, args.iterations)
+        if result.rows != args.rows:
+            raise RuntimeError(
+                f"row_count returned {result.rows}; expected {args.rows}"
+            )
         overhead_results.append(result)
         print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
         # Save intermediate results
@@ -1240,6 +1074,7 @@ Examples:
     print("\nB2. HeldToSpec Multiple Metrics (global min/max/mean, NO grouping)...")
     try:
         result = bench_heldtospec_multiple_metrics(data_path, args.iterations)
+        _check_global_metrics(result, args.rows, reference_df)
         overhead_results.append(result)
         print(f"    {result.rows_per_sec:,.0f} rows/sec | {result.time_sec:.3f}s")
         # Save intermediate results
@@ -1285,8 +1120,12 @@ Examples:
     # Print and save final results
     print_results(results)
     save_results(results, results_path)
-    print(f"\n✓ Final results saved to {results_path}")
+    print(f"\nFinal results saved to {results_path}")
 
+    failed = [r.name for r in results if r.error]
+    if failed:
+        print(f"\nFailed benchmarks: {', '.join(failed)}", file=sys.stderr)
+        return 1
     return 0
 
 

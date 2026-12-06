@@ -109,7 +109,7 @@ validate:
       - row_density
 ```
 
-That's it! HeldToSpec will discover and execute your metric automatically (see [Deployment](#deployment) for setup).
+Next, load it. List the module under `metric_packages` in the configuration (`my_metrics.custom` here), or install it as a package with an entry point. See [Deployment](#deployment) for both setups.
 
 ---
 
@@ -141,7 +141,7 @@ def column_entropy(df: pl.LazyFrame) -> float | None:
     value_counts = values.value_counts()
     probabilities = value_counts.select(pl.col("count") / values.len())
 
-    # Shannon entropy: -sum(p * log2(p))
+    # Shannon entropy in nats: -sum(p * ln(p))
     entropy = probabilities.select(
         (-pl.col("count") * pl.col("count").log()).sum()
     ).item()
@@ -402,7 +402,7 @@ def multi_column_validation(
     df: pl.LazyFrame, columns: list, allow_nulls: bool = False, max_violations: int = 0
 ) -> dict:
     """Validate multiple columns against constraints."""
-    # Implementation here
+    # Skeleton: the body is left out; this example shows the `@register` options.
     pass
 ```
 
@@ -754,8 +754,10 @@ metric_packages:
   - metrics
 ```
 
-Run HeldToSpec from the project root so `metrics` is importable, or install the
-project package first.
+The `heldtospec` command does not import from the current directory. From the
+project root, run `PYTHONPATH=. heldtospec -c config.yaml` or
+`python -m heldtospec -c config.yaml` so `metrics` is importable, or install
+the project package first.
 
 ---
 
@@ -1124,14 +1126,14 @@ def z_score_outliers(df: pl.LazyFrame, threshold: float = 3.0) -> dict:
 
     Examples:
         >>> df = pl.LazyFrame({"values": [1, 2, 3, 100]})
-        >>> result = z_score_outliers(df, threshold=2.0)
+        >>> result = z_score_outliers(df, threshold=1.0)
         >>> result["outlier_count"]
         1
     """
     if threshold < 0:
         raise ValueError(f"threshold must be non-negative, got {threshold}")
 
-    # Implementation...
+    # Skeleton: the computation is left out; this example shows the docstring.
 ```
 
 ---
@@ -1204,7 +1206,7 @@ class ColumnNullPercentage:
     name = "column_null_percentage"
 
     def __call__(self, df: pl.LazyFrame) -> MetricResult:
-        # Implementation
+        # Skeleton: the body is left out; this example shows the category.
         pass
 ```
 

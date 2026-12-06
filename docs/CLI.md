@@ -94,7 +94,7 @@ their own options; use `heldtospec <command> --help` for those.
 | Command | Purpose | Representative usage |
 |---------|---------|----------------------|
 | `init` | Create a config interactively or from a template. | `heldtospec init --non-interactive --template basic -o heldtospec.yaml` |
-| `contract` | Lint, initialize, verify, or document data contracts. | `heldtospec contract verify contract.yaml data.parquet` |
+| `contract` | Lint, initialize, verify, prove, or document data contracts. | `heldtospec contract verify contract.yaml data.parquet` |
 | `watch` | Learn baselines, inspect status, or detect anomalies. | `heldtospec watch learn --history-dir .heldtospec/runs` |
 | `lineage` | Render lineage, calculate impact/dependencies, or validate the graph. | `heldtospec lineage show -c config.yaml --format mermaid` |
 | `generate` | Generate synthetic data from one or more configs. | `heldtospec generate -c config.yaml --rows 1000` |
@@ -107,7 +107,7 @@ their own options; use `heldtospec <command> --help` for those.
 | `export-dbt` | Convert HeldToSpec checks to dbt `schema.yml`. | `heldtospec export-dbt -c config.yaml -o schema.yml` |
 | `doctor` | Diagnose the environment and optionally a config. | `heldtospec doctor -c config.yaml` |
 
-The `contract` command provides `lint`, `init`, `verify`, and `docs`; `watch`
+The `contract` command provides `lint`, `init`, `verify`, `prove`, and `docs`; `watch`
 provides `learn`, `status`, and `run`; `lineage` provides `show`, `impact`,
 `deps`, and `validate`; `migrate` provides `config` and `gx`; and `plugins`
 provides `list` and `entrypoints`.
@@ -122,12 +122,18 @@ subcommand prints the full list.
 | `generate` | `--seed <int>` | Seed for the random generators, making a run reproducible. Without it each run differs. |
 | `generate` | `--preview` | Print the data that would be produced instead of writing it. |
 | `diff` | `--schema-only` | Compare schemas and skip the aggregate statistics, which is faster on large inputs. |
+| `diff` | `--format <format>` | `console` (default) or `json`. |
 | `profile` | `--minimal` | Skip the expensive statistics — quantiles and cardinality — on wide or large frames. |
 | `infer` | `--strictness <level>` | How tight the inferred rules should be. Defaults to `moderate`. |
 | `export-dbt` | `--source <name>` | Emit only the named source rather than every one in the config. |
 | `export-dbt` | `--dbt-version <n>` | dbt schema version to target. Defaults to `2`. |
 | `create-plugin` | `--output-dir <path>` | Where to scaffold the project. Defaults to the current directory. |
 | `contract init` | `--name <name>` | Set the contract name instead of deriving it from the destination. |
+| `contract verify` | `--reference ALIAS=PATH` | Parent table for a foreign-key clause. Repeatable. |
+| `contract verify` | `--strict` | Fail if the contract declares a promise that compiles to no check. |
+| `contract prove` | `--register <path>` | Where the soundness register is written or read. Defaults to `soundness.json`. |
+| `contract prove` | `--check` | Compare against the committed register instead of rewriting it. Exits `3` on a lost defence, `4` if the register is stale. |
+| `contract prove` | `--reference ALIAS=PATH` | Parent table for a foreign-key clause. Repeatable. |
 | `watch learn` | `--min-samples <n>` | Require this many history samples before establishing a baseline. |
 | `watch run` | `--sensitivity <level>` | Select `low`, `medium`, or `high` anomaly sensitivity. |
 | `watch run` | `--algorithm <name>` | Select the `zscore`, `iqr`, or `mad` detector. |
@@ -173,6 +179,9 @@ heldtospec -c config.yaml --format junit --out test-results.xml
 | `7` | Plugin loading or registration error. |
 | `8` | Timeout. |
 | `9` | Cancellation by the user or a signal. |
+
+An interrupt before a run starts exits `130`, the shell's convention
+(128 + SIGINT), rather than `9`. So does a second Ctrl-C, which forces a quit.
 
 `--plan` and `--validate-config` do not use this table. Both exit `0` when
 they find nothing wrong and `1` when they do, whatever the kind of problem —
@@ -242,8 +251,8 @@ invocation before calling `heldtospec`.
 
 HeldToSpec keeps `2` for usage errors rather than remapping them onto
 `1` (Configuration error), because deviating from the convention would surprise
-every caller that already relies on it. Remapping is a defensible alternative and
-is recorded as a maintainer decision in the audit log rather than taken here.
+every caller that already relies on it. Remapping is a defensible alternative that
+HeldToSpec has not taken.
 
 The result also preserves the pre-action decision as `validation_exit_code`.
 For example, checks may pass with `validation_exit_code == 0` while a failed
@@ -345,7 +354,7 @@ Once enabled, shell completion provides:
 - **Subcommand completion**: Works with all subcommands
   ```bash
   heldtospec contract <Tab>
-  # Suggests: docs, init, lint, verify
+  # Suggests: docs, init, lint, prove, verify
   ```
 
 ### Troubleshooting

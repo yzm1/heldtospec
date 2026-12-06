@@ -4,7 +4,11 @@ Date: 2024-05-22
 
 ## Status
 
-Accepted
+Superseded. The deferral ended when interactive configuration shipped.
+
+Note (0.4.0): `heldtospec init` runs an interactive wizard (Rich prompts), and
+`heldtospec --build-config` runs a `questionary`-based builder. `questionary`
+is a core dependency.
 
 ## Context
 
@@ -14,7 +18,7 @@ significant complexity while the core configuration schema still changed.
 
 ## Decision
 
-We decided to remove the interactive builder from the v0.2 release scope. It will be re-introduced in a later version (targeted for v1.0 or Phase 5) using a robust library like `questionary`.
+We decided to remove the interactive builder from the v0.2 release scope. It will be re-introduced in a later version (targeted for v1.0) using a robust library like `questionary`.
 
 ## Consequences
 
@@ -26,7 +30,3 @@ We decided to remove the interactive builder from the v0.2 release scope. It wil
 ### Negative
 - New users must manually author YAML configuration files, which has a steeper learning curve.
 - Lack of a "quick start" wizard.
-
-## References
-
-- Roadmap v1.0, Phase 0.2

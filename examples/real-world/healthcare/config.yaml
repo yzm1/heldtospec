@@ -95,18 +95,7 @@ analysis_tasks:
       column_uniqueness_percentage:
         min: 100.0
 
-  # Check 6: Statistics for date-based freshness
-  - name: data_freshness
-    description: "Check data recency and date ranges"
-    dataset: patients
-    scope: each_column
-    column_metrics:
-      - cols: ["admission_date", "discharge_date"]
-        metrics:
-          - column_min
-          - column_max
-
-  # Check 7: Discharge must not precede admission. Missing discharge dates are
+  # Check 6: Discharge must not precede admission. Missing discharge dates are
   # allowed for patients who remain admitted; malformed ISO dates fail too.
   - name: admission_discharge_order
     description: Discharge is absent or on/after admission
@@ -120,7 +109,7 @@ analysis_tasks:
     thresholds:
       expr_check: {min: 100.0}
 
-  # Check 8: ICD-10-like diagnosis code shape
+  # Check 7: ICD-10-like diagnosis code shape
   - name: diagnosis_code_format
     description: Diagnosis codes use the expected ICD-10-like format
     dataset: patients

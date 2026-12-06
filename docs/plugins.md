@@ -55,8 +55,8 @@ def read_xyz(
 ".xyz" = "my_package.loaders:read_xyz"
 ```
 
-A path-only loader also works; HeldToSpec retries without the `columns`
-keyword when the loader does not support projection.
+A path-only loader also works. HeldToSpec inspects the loader's signature and,
+when it does not accept a `columns` keyword, calls it with the path alone.
 
 ## Data-source handlers
 
@@ -191,12 +191,17 @@ interrupts are re-raised only after every hook has received it.
 
 ```text
 heldtospec-my-plugin/
+├── README.md
 ├── pyproject.toml
-└── src/
-    └── heldtospec_my_plugin/
-        ├── __init__.py
-        ├── metrics.py
-        └── outputs.py
+├── src/
+│   └── heldtospec_my_plugin/
+│       ├── __init__.py
+│       ├── loaders.py
+│       ├── metrics.py
+│       └── outputs.py
+└── tests/
+    ├── __init__.py
+    └── test_metrics.py
 ```
 
 Generate the repository's working template with:
@@ -227,4 +232,6 @@ Core includes the registered file loaders listed in the
 [configuration reference](CONFIG_REFERENCE.md#supported-file-formats) and the
 built-in outputs listed in [Output Plugins](CUSTOM_OUTPUTS.md#built-in-outputs).
 Optional metric distributions in this repository are `heldtospec-ml`,
-`heldtospec-stats`, and `heldtospec-llm`.
+`heldtospec-stats`, and `heldtospec-llm`. They are not published to PyPI;
+install them from a clone of the repository, for example
+`python -m pip install ./packages/heldtospec-ml`.

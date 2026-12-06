@@ -1,4 +1,5 @@
-# Example: Basic column-level validation checks
+# Example: Basic column-level validation checks, plus a row-level rule
+# written as a SQL expression (expr_check, task 4)
 
 sources:
   - name: sales_data
@@ -45,3 +46,17 @@ validate:
     thresholds:
       column_null_percentage:
         max: 50.0
+
+  # 4. Row-level rule as a Polars SQL expression. In boolean mode the value is
+  #    the percentage of rows where the expression is true; null counts as false.
+  - name: value2_below_value1
+    dataset: sales_data
+    scope: table
+    checks:
+      - name: expr_check
+        parameters:
+          expression: "value2 IS NULL OR value2 < value1"
+          mode: boolean
+    thresholds:
+      expr_check:
+        min: 100.0

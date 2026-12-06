@@ -9,11 +9,15 @@ datasets to geographic bounding boxes. Useful for:
 - Territory-specific metrics
 
 Usage:
-    analysis_tasks:
+    sources:
+      - name: locations
+        files:
+          - alias: locations
+            path: data/locations.csv
+
+    validate:
       - name: validate_sf_bay_area
-        dataset:
-          type: file
-          path: data/locations.csv
+        dataset: locations
         scope: geo_bounding_box
         scope_options:
           lat_column: latitude
@@ -24,7 +28,6 @@ Usage:
           max_lon: -121.5
         checks:
           - row_count
-          - column_null_percentage
 
 Installation:
     No additional dependencies required (uses built-in Polars)
@@ -241,12 +244,20 @@ if __name__ == "__main__":
     print("Example Configuration:")
     print("-" * 50)
     print("""
-analysis_tasks:
+sources:
+  - name: locations
+    files:
+      - alias: locations
+        path: data/locations.csv
+  - name: stores
+    files:
+      - alias: stores
+        path: data/stores.parquet
+
+validate:
   # San Francisco Bay Area
   - name: validate_sf_bay_area
-    dataset:
-      type: file
-      path: data/locations.csv
+    dataset: locations
     scope: geo_bounding_box
     scope_options:
       lat_column: latitude
@@ -258,13 +269,10 @@ analysis_tasks:
       inclusive: true  # Include boundary points
     checks:
       - row_count
-      - column_null_percentage
 
   # New York City Metro Area
   - name: validate_nyc_metro
-    dataset:
-      type: file
-      path: data/stores.parquet
+    dataset: stores
     scope: geo_bounding_box
     scope_options:
       lat_column: lat
@@ -275,7 +283,6 @@ analysis_tasks:
       max_lon: -73.7
     checks:
       - row_count
-      - column_count
 """)
     print()
     print("Usage:")

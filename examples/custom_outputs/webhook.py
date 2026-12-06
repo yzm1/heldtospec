@@ -7,11 +7,12 @@ from heldtospec.log import logger
 from heldtospec.output import OutputTarget, register_output
 
 
-# Registered under `example_webhook` rather than `webhook`: HeldToSpec ships an
+# Registered under `demo_webhook` rather than `webhook`: HeldToSpec ships an
 # output of that name, and `register_output` refuses a duplicate unless
 # `override=True`. This example is about writing a *new* output, so it takes
-# a name of its own instead of replacing a built-in.
-@register_output("example_webhook")
+# a name of its own instead of replacing a built-in. Not `example_webhook`
+# either: the plugin template (examples/plugin-template) registers that one.
+@register_output("demo_webhook")
 class WebhookOutput(OutputTarget):
     """
     Output plugin that sends validation results to a webhook URL.

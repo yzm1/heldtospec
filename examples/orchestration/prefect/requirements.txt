@@ -1,8 +1,10 @@
-# Requires Python 3.11+ for patched transitive dependencies.
+# Requires Python 3.11+ for patched transitive dependencies, and Python 3.13 or
+# older: Prefect 2 fails at import on Python 3.14.
 # Prefect version series used by the example commands and APIs
 prefect>=2.14.0,<3
 # Minimum patched versions for dependencies selected by the orchestrator.
 dnspython>=2.9.2
 
-# Install HeldToSpec from the repository root after this file:
-# pip install -e ../../..
+# Install HeldToSpec after this file:
+# python -m pip install heldtospec
+# (contributors in a checkout: python -m pip install -e ../../..)

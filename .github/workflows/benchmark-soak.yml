@@ -15,8 +15,47 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    name: Decide whether this week's soak is worth its minutes
+    # Same rule as the nightly: a scheduled soak does real work only when the
+    # repository is public (hosted runners are free there) and main changed
+    # since last week. A manual dispatch always runs.
+    # Checked here as well as below, so that on a private repository the
+    # schedule starts no runner at all, not even this one.
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 50
+          persist-credentials: false
+
+      - name: Decide
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            run=true
+          elif [[ "$PRIVATE" == true ]]; then
+            run=false
+            echo "Skipped: scheduled runs are off while the repository is private." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ -n "$(git log -1 --since='8 days ago' --format=%H)" ]]; then
+            run=true
+          else
+            run=false
+            echo "Skipped: no commit on main since the last soak." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   soak:
     name: Long-duration leak and stability soak
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -36,7 +75,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous_run=$(gh run list --workflow benchmark-soak.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          # The newest unexpired history artifact. Not the newest successful
+          # run: a week the gate skipped is a successful run with no artifact,
+          # and starting from it would silently restart the history.
+          previous_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=weekly-benchmark-soak&per_page=20" --jq '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty')
           if [[ -n "$previous_run" ]]; then
             mkdir -p previous-soak
             if ! gh run download "$previous_run" --name weekly-benchmark-soak --dir previous-soak; then
@@ -83,9 +125,10 @@ jobs:
 
   notification:
     name: Soak regression notification
-    needs: soak
-    if: always() && github.event_name == 'schedule'
+    needs: [gate, soak]
+    if: always() && github.event_name == 'schedule' && needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Open, update, or resolve the soak alert
         env:

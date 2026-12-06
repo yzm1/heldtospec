@@ -201,7 +201,7 @@ heldtospec = "heldtospec.__main__:main"
 # These entry point groups allow external packages to extend HeldToSpec functionality
 # by registering custom metrics, data sources, and output targets.
 #
-# API Version: v1 (HeldToSpec 0.3.x)
+# API Version: v1 (HeldToSpec 0.4.x)
 # Plugins should declare API compatibility via metadata in their own pyproject.toml
 #
 # Plugin developers: run `heldtospec create-plugin <name>`, which writes a working

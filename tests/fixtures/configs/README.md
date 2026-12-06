@@ -1,16 +1,16 @@
 # Configuration fixtures
 
-This directory contains sample YAML configuration files for testing HeldToSpec's configuration loading, validation, and error handling.
+This directory contains sample YAML configuration files for testing HeldToSpec's configuration loading, validation, and error handling. They use the legacy keys `datasets`, `estimators`, and `view`, which the loader accepts as aliases for `sources`, `validate`, and `scope`.
 
 ## Structure
 
 ```
 configs/
 ├── README.md                    # This file
-├── valid_minimal.yaml           # Minimal valid config (1 dataset, 1 estimator)
+├── valid_minimal.yaml           # Minimal valid config (1 dataset, 1 analysis task)
 ├── valid_full_featured.yaml     # All features: joins, thresholds, column_metrics
 ├── valid_with_thresholds.yaml   # Quality thresholds with min/max rules
-├── valid_with_joins.yaml        # Multi-file joins (inner, left, outer)
+├── valid_with_joins.yaml        # Multi-file joins (inner, left)
 ├── valid_column_metrics.yaml    # Column-specific metric rules with regex
 └── invalid/                     # Intentionally broken configs
     ├── missing_file.yaml        # References non-existent data file
@@ -26,16 +26,15 @@ configs/
 ### Minimal config
 The simplest valid configuration with required fields only:
 - 1 dataset with 1 file source
-- 1 estimator with 1 metric
+- 1 analysis task with 1 metric
 
 ### Full-featured config
 Demonstrates all HeldToSpec features:
 - Multiple datasets with joins
 - Column selection, renaming, row filtering
-- Multiple estimators with different view strategies
+- Multiple analysis tasks with different views
 - Default metrics and column-specific metrics (with regex patterns)
 - Quality thresholds (global and per-column)
-- Custom metric packages
 
 ### Threshold config
 Shows quality gate patterns:
@@ -45,18 +44,18 @@ Shows quality gate patterns:
 
 ### Join config
 Multi-source data integration:
-- Inner, left, right, outer joins
+- Inner and left joins
 - Multiple file formats (CSV + JSON)
 - Column selection before join
 
 ## Invalid configuration patterns
 
 ### File errors
-- **missing_file.yaml**: References `path: /nonexistent/file.csv`
+- **missing_file.yaml**: References `path: /nonexistent/path/to/data.csv`
 - Expected error: `FileNotFoundError` or validation error
 
 ### Metric errors
-- **bad_metric.yaml**: Uses `metrics: [non_existent_metric]`
+- **bad_metric.yaml**: Lists `non_existent_metric` and `another_fake_metric` under `default_metrics`
 - Expected error: Metric not found in registry
 
 ### Join errors
@@ -107,14 +106,11 @@ def test_invalid_bad_metric():
 - All valid configs should be loadable without errors
 - All invalid configs should raise specific, predictable exceptions
 - Update fixtures when config schema changes
-- Keep paths relative to `tests/data/` or use `tests/fixtures/data/`
+- Data paths are relative to the repository root and point into `tests/data/`
 - Document expected error types in invalid config comments
 
 ## These fixtures are exercised
 
 `tests/unit/test_config_fixtures.py` loads and validates every file here: each
 `valid_*.yaml` must validate clean, and each `invalid/*.yaml` must be rejected
-either at load or at validation. Before that test existed nothing referenced
-this directory, and four of the five "valid" fixtures had quietly stopped being
-valid - they referenced a metric named `column_std` (it is `column_stddev`) and
-columns that the sample data no longer has.
+either at load or at validation.

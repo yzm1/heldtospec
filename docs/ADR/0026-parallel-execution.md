@@ -2,7 +2,7 @@
 
 **Status**: Accepted (implemented; aligned 2026-08-25)
 **Date**: 2026-01-10  
-**Deciders**: A1, A2  
+**Deciders**: maintainer  
 **Technical Story**: Optional concurrent source loading and slice evaluation
 
 ## Context

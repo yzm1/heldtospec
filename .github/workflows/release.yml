@@ -14,6 +14,8 @@ on:
 
 # Serialise releases without cancelling one in flight: a half-finished
 # publish is worse than a queued one, so cancel-in-progress stays false.
+# Every job carries a timeout. Without one a job may run for GitHub's six-hour
+# maximum: a hung upload or index poll would bill all of it.
 concurrency:
   group: heldtospec-release
   cancel-in-progress: false
@@ -24,6 +26,7 @@ jobs:
   build:
     name: Build, verify, and attest
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write
@@ -236,6 +239,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.publish_target != 'none'
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -254,6 +258,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && (inputs.publish_target == 'testpypi' || inputs.publish_target == 'pypi')
     needs: [build, preflight-testpypi]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: testpypi
     permissions:
       contents: read
@@ -276,6 +281,7 @@ jobs:
     name: Verify the files served by TestPyPI
     needs: [build, publish-testpypi]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -305,6 +311,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.publish_target == 'pypi'
     needs: [build, verify-testpypi]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -329,6 +336,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.publish_target == 'pypi' && github.ref_type == 'tag'
     needs: [build, preflight-pypi]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: pypi
     permissions:
       contents: read
@@ -350,6 +358,7 @@ jobs:
     name: Verify and install the published PyPI release
     needs: [build, publish-pypi]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
