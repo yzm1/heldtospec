@@ -363,22 +363,32 @@ def test_release_publishing_is_manual_protected_and_uses_verified_files():
     build_actions = [step.get("uses", "").partition("@")[0] for step in build["steps"]]
     build_commands = _run_text(build)
 
-    verify = workflow["jobs"]["verify-testpypi"]
-    assert verify["needs"] == "publish-testpypi"
-    assert "downloaded != artifact.read_bytes()" in _run_text(verify)
+    for target in ("testpypi", "pypi"):
+        verify = workflow["jobs"][f"verify-{target}"]
+        assert verify["needs"] == ["build", f"publish-{target}"]
+        assert (
+            f"verify_index_release.py {target} dist --download-to {target}"
+            in _run_text(verify)
+        )
 
-    for job_name, target, prerequisite in (
-        ("publish-testpypi", "testpypi", "build"),
-        ("publish-pypi", "pypi", "verify-testpypi"),
-    ):
-        publish = workflow["jobs"][job_name]
-        assert publish["needs"] == prerequisite
+        preflight = workflow["jobs"][f"preflight-{target}"]
+        assert f"verify_index_release.py {target} dist" in _run_text(preflight)
+        if target == "pypi":
+            assert "verify-testpypi" in preflight["needs"]
+
+        publish = workflow["jobs"][f"publish-{target}"]
+        assert publish["needs"] == ["build", f"preflight-{target}"]
+        assert all("run" not in step for step in publish["steps"])
+        assert not any(
+            _uses_action(step, "actions/checkout") for step in publish["steps"]
+        )
         assert publish["environment"] == target
         assert "workflow_dispatch" in publish["if"]
         assert f"inputs.publish_target == '{target}'" in publish["if"]
         assert any(
             _uses_action(step, "actions/download-artifact")
-            and step.get("with", {}).get("name") == "release-distributions"
+            and step.get("with", {}).get("artifact-ids")
+            == "${{ needs.build.outputs.distributions }}"
             and step.get("with", {}).get("path") == "dist"
             for step in publish["steps"]
         )

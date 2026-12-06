@@ -12,10 +12,22 @@ does not need to use Python. Polars powers supported lazy and columnar paths.
 
 ## Prerequisites
 
-- Python 3.10 or newer
+- Python 3.10 through 3.14
 - Basic familiarity with YAML and command-line tools
 
-## Install from source
+## Install HeldToSpec
+
+Use a virtual environment and install the core distribution from PyPI once
+the release is published.
+
+```bash
+python -m pip install heldtospec
+heldtospec --version
+```
+
+### Install from a source checkout
+
+Use this path to run an unreleased revision or develop HeldToSpec.
 
 ```bash
 git clone https://github.com/yzm1/heldtospec.git
@@ -160,10 +172,11 @@ heldtospec -c config.yaml --validate-config
 
 ## Optional packages
 
-HeldToSpec has separate ML and LLM metric packages under `packages/`. They are
+HeldToSpec has separate statistics, ML, and LLM metric packages under `packages/`. They are
 not yet published to PyPI, so install them from a source checkout:
 
 ```bash
+pip install -e packages/heldtospec-stats
 pip install -e packages/heldtospec-ml
 pip install -e packages/heldtospec-llm
 ```

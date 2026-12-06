@@ -6,9 +6,8 @@ public position.
 
 ## Description
 
-> Open-source data quality gates for batch pipelines—reviewable YAML,
-> a language-independent CLI, explainable failures, and automation-ready
-> results.
+> Open-source data quality gates for batch pipelines with reviewable YAML,
+> a CLI and Python API, and structured results.
 
 ## Tagline
 

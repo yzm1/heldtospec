@@ -155,6 +155,7 @@ nav:
   - User Guide:
       - Features: FEATURES.md
       - Contracts & SLOs: CONTRACTS.md
+      - Contract proof: CONTRACT_PROVE.md
       - Test Data Generation: TEST_DATA.md
       - Diff Analysis: DIFF.md
       - Lineage Tracking: LINEAGE.md

@@ -27,27 +27,29 @@ It is built for the gap between scattered dataframe assertions and a full data
 observability platform: more structure around the decision, without another
 service to operate.
 
-> HeldToSpec is pre-1.0 software under active development. Install it from source
-> using the quick start below and expect compatibility changes to be documented
-> in the [changelog](CHANGELOG.md). The quick start uses a source checkout.
-> See [GitHub Releases](https://github.com/yzm1/heldtospec/releases) for published versions.
+> HeldToSpec is pre-1.0. The public release covers the core CLI and Python
+> library. See [GitHub Releases](https://github.com/yzm1/heldtospec/releases)
+> for published versions and the [changelog](CHANGELOG.md) for compatibility changes.
 
 ---
 
 ## Quick-start (5 minutes)
 
-```bash
-# 1. Install from source
-git clone https://github.com/yzm1/heldtospec.git
-cd heldtospec
-pip install -e .
+Install the core package from PyPI once the release is published.
 
-# 2. Create a config file (my_config.yaml)
+```bash
+python -m pip install heldtospec
 ```
 
-Installation exposes the `heldtospec` command (`heldtospec.exe` on Windows).
-That executable, its semantic exit codes, and its structured output provide a
-language-independent process boundary for automation.
+Create `data.csv` in your current directory.
+
+```csv
+id,name
+1,Alice
+2,Bob
+```
+
+Create `my_config.yaml` beside it.
 
 ```yaml
 # my_config.yaml
@@ -55,8 +57,7 @@ sources:
   - name: my_data
     files:
       - alias: main
-        # Included in the source checkout, so this example runs as written.
-        path: examples/infer/data.csv
+        path: data.csv
 
 validate:
   - name: quality_checks
@@ -72,7 +73,6 @@ validate:
 ```
 
 ```bash
-# 3. Run HeldToSpec
 heldtospec -c my_config.yaml
 ```
 
@@ -80,7 +80,7 @@ This spec requires every checked column to contain no null values. The default
 table explains what HeldToSpec measured; a threshold violation and the process
 exit code express the overall pass/fail decision.
 
-For more details, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
+Follow [Getting Started](docs/GETTING_STARTED.md) for source installation and a failing check. See [the documentation site](https://yzm1.github.io/heldtospec/) for the full guide.
 
 ---
 

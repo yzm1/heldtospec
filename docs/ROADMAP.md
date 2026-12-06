@@ -1,27 +1,17 @@
 # Roadmap
 
-HeldToSpec is preparing for its first public release. This roadmap lists
-outcomes that affect users and contributors; it is not a promise of dates or a
-complete issue tracker.
+This roadmap lists outcomes that affect users and contributors. Release dates
+and commitments are tracked in milestones.
 
 For proposed work, implementation details, and accepted changes, use
 [GitHub issues](https://github.com/yzm1/heldtospec/issues) and the
 [changelog](https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md).
 
-## Before the first release
+## Release scope
 
-- **Stabilize the automation contract.** Choose one canonical versioned result
-  envelope, publish its schema, and distinguish it from tabular exports.
-- **Remove unnecessary pre-release compatibility paths.** Review deprecated
-  configuration vocabulary, metric aliases, and public exceptions before users
-  depend on them.
-- **Complete public documentation.** Keep CLI and configuration reference
-  coverage derived from the implementation and verify every advertised example.
-- **Verify release operations.** Exercise the signed tag, artifact, provenance,
-  vulnerability-reporting, and recovery procedures in a release rehearsal.
-- **Publish extension packages deliberately.** Decide whether `heldtospec-ml`
-  and `heldtospec-llm` ship with the core project or remain source-only at the
-  first release.
+The first public release covers the `heldtospec` CLI and Python library. The
+statistics, ML, and LLM extensions are available from source. The
+[release runbook](RELEASING.md) tracks publication and verification.
 
 ## Near-term direction
 
@@ -46,7 +36,7 @@ non-goal statement.
 
 | Outcome | Status |
 |---|---|
-| Publish the docs site from `main` after a strict build | **Done.** The documentation workflow deploys to GitHub Pages. |
+| Publish the docs site from `main` after a strict build | The workflow builds strictly and updates the Pages branch. The release runbook checks public availability. |
 | Make the README and Getting Started examples executable | **Done.** Focused tests run both examples. |
 | Keep the checked-in configuration schema synchronized | **Done.** A test compares it with the Pydantic model. |
 | Document the local trust model and private security-reporting path | **Done.** See [Security and trust model](SECURITY.md). |

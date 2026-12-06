@@ -76,3 +76,39 @@ After publication, verify the index version, install from PyPI into a new
 environment, run `heldtospec --version` and `heldtospec doctor`, and create GitHub
 release notes linked to the verified tag and checksums. Never move or replace a
 published tag; prepare a new patch release instead.
+
+## First public release checks
+
+Use this list with the build and CI links for the exact release commit.
+
+- **Public access.** Review the tracked tree and repository history before
+  changing visibility. Check managed settings, including the repository
+  description, topics, issue templates, and private vulnerability reporting.
+  Enable Pages from the root of `gh-pages`. Open the docs homepage and the
+  Getting Started guide without a GitHub session before setting the About
+  website or publishing the package.
+- **First use.** From a new directory and virtual environment, install the
+  index wheel and follow the README example. Make a row fail the check and
+  confirm the documented nonzero exit and diagnostic. Use Getting Started
+  and the CLI reference to resolve the failure.
+- **Scope and support.** Check the advertised Python versions, optional extras,
+  current limitations, reporting links, and security and maintenance policies.
+  The first package contains the core CLI and library. The three extension
+  distributions remain available from source.
+- **Evidence.** Retain the build run, distribution artifact ID, SHA-256
+  checksums, SBOM, and index verification logs. Attach the final checksums
+  and SBOM to the GitHub release after publication.
+
+Register pending publishers separately on TestPyPI and PyPI for the
+`heldtospec` project. Use owner `yzm1`, repository `heldtospec`, workflow
+`release.yml`, and the matching `testpypi` or `pypi` environment. Configure
+the production environment to accept version tags and require a reviewer.
+Confirm these settings again if the repository moves.
+
+For recovery, rerun only failed jobs in the original workflow while the
+build artifact is retained. Each index job receives the artifact ID from the
+verified build. Preflight accepts a missing release or previously uploaded
+files whose hashes match. It fails on conflicting files. The verification
+jobs wait for both files, compare their downloaded bytes, and install the
+verified wheel. If the original artifact is unavailable, investigate the
+index state before choosing a new version.

@@ -117,6 +117,12 @@ bound to fail on. If an unexpected column matters for your data -- an upstream
 schema change, or a field appearing where it should not -- verify it outside
 the contract for now.
 
+## Check that the contract catches violations
+
+Run `heldtospec contract prove` to see which clauses catch generated boundary
+violations. The report also identifies clauses the command could not grade.
+See [Contract proof](CONTRACT_PROVE.md) for verdicts, CI usage, and limits.
+
 ## Generate documentation
 
 Render a contract for a catalog or wiki:

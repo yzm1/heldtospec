@@ -17,6 +17,7 @@ _FORBIDDEN_PARTS = {
     ".mypy_cache",
     ".pytest_cache",
     ".ruff_cache",
+    ".tmp",
     "build",
     "dist",
 }

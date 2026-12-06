@@ -1,20 +1,7 @@
 name: Docs
 
-# The documentation was built by CI and thrown away: `mkdocs build --strict`
-# ran on every push and nothing published the result, so the site existed and
-# nobody could read it.
-#
-# This publishes it to the `gh-pages` branch with `mkdocs gh-deploy`, which
-# needs only `actions/checkout` and `actions/setup-python` -- both already
-# pinned elsewhere in this repository. The GitHub Pages deployment actions
-# would be the more modern route; they are not used here because pinning them
-# requires commit SHAs that cannot be verified from this checkout, and
-# `test_every_external_action_is_pinned_to_an_immutable_commit` rightly
-# refuses a tag.
-#
-# Requires one repository setting: Settings -> Pages -> Source -> "Deploy from
-# a branch" -> `gh-pages` / root. Until that is set the branch is written and
-# nothing serves it, which is a harmless no-op rather than a failure.
+# Build and update the Pages branch. Configure Settings → Pages to serve
+# gh-pages from the repository root, then check the public URL independently.
 
 on:
   push:
