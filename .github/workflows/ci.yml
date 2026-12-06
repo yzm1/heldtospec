@@ -499,7 +499,7 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/plugin-smoke"
           "$RUNNER_TEMP/plugin-smoke/bin/pip" install --upgrade pip
-          "$RUNNER_TEMP/plugin-smoke/bin/pip" install dist/core/*.whl pytest "pytest-asyncio>=0.24"
+          "$RUNNER_TEMP/plugin-smoke/bin/pip" install dist/core/*.whl pytest
           "$RUNNER_TEMP/plugin-smoke/bin/pip" install --no-deps "$RUNNER_TEMP/plugin-dist"/*.whl
           "$RUNNER_TEMP/plugin-smoke/bin/pip" check
           "$RUNNER_TEMP/plugin-smoke/bin/python" -m pytest -W error -q "$RUNNER_TEMP/generated/heldtospec-ci-plugin/tests"
