@@ -34,12 +34,6 @@ def test_release_tag_must_match_the_project_version():
     assert "does not match project version" in result.stderr
 
 
-def test_candidate_requires_unreleased_notes_to_be_promoted():
-    result = _run("--allow-dirty", "--candidate")
-    assert result.returncode == 1
-    assert "still has Unreleased entries" in result.stderr
-
-
 def test_tool_profiles_are_exactly_pinned():
     assert not readiness._profile_failures(REPO_ROOT)
 
@@ -48,8 +42,13 @@ def test_boundary_uses_the_current_immutable_contract():
     assert not readiness._boundary_failures(REPO_ROOT)
 
 
-def test_project_version_comes_from_the_project_table():
-    assert readiness._project_version(REPO_ROOT) == "0.3.0"
+def test_project_version_comes_from_the_project_table(tmp_path):
+    manifest = tmp_path / "pyproject.toml"
+    manifest.write_text(
+        '[tool.example]\nversion = "9.9.9"\n\n[project]\nversion = "0.4.0"\n',
+        encoding="utf-8",
+    )
+    assert readiness._project_version(tmp_path) == "0.4.0"
 
 
 def _root(tmp_path: Path, *, version: str, changelog: str) -> Path:

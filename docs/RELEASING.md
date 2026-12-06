@@ -11,6 +11,15 @@ Before the first public release, configure GitHub protected environments named
 matching package indexes, and require approval for the `pypi` environment.
 Neither workflow uses a long-lived package-index token.
 
+## Keep the release checkout in sync
+
+Fetch `origin` before starting and update local `main` with
+`git pull --ff-only`. If the checkout has unrelated edits, prepare the release
+in a separate worktree. Push completed commits to the private remote as work
+progresses. After each push, use `git rev-parse HEAD` and
+`git ls-remote origin refs/heads/<branch>` to confirm the branch points to the
+same commit in both places. Resolve divergence before tagging.
+
 ## Prepare the candidate
 
 1. Work from `main` and finish the `Unreleased` changelog entries.
@@ -32,19 +41,34 @@ Neither workflow uses a long-lived package-index token.
    ```
 
 5. Push the candidate commit and wait for every required CI job to pass.
+6. Confirm the release scope and check the current dependency audit. Review
+   shipped examples as well as core runtime dependencies. Resolve any alerts
+   that apply to the candidate or record their disposition before publishing.
+7. Confirm the GitHub repository supports artifact attestations and the package
+   index publishers name this repository, `release.yml`, and their matching
+   environments. This workflow publishes the core distribution. The extension
+   distributions need their own publication decision and workflows.
 
 ## Rehearse and publish
 
-Run the `Release candidate` workflow manually with `publish_target=testpypi`.
-It builds two normalized copies, compares them byte-for-byte, checks package
-metadata, installs the exact wheel in a clean environment, verifies the CLI and
-schema contracts, creates checksums and a runtime-only SBOM, and attests the
-candidate before uploading those same files to TestPyPI.
+Run the `Release candidate` workflow from the candidate commit with
+`publish_target=none` for a build-only rehearsal, or use `testpypi` to
+rehearse publication. The workflow compares two normalized builds
+byte-for-byte, installs the wheel, verifies the CLI and schema contracts, and
+generates checksums, a runtime SBOM, and provenance.
 
-Install that TestPyPI candidate in a clean environment and exercise the public
-imports and CLI. If it passes, create and push the immutable `v<version>` tag.
-Run the workflow from that tag with `publish_target=pypi`; the protected `pypi`
-environment is the final human approval boundary.
+After the rehearsal passes, create and push the immutable `v<version>` tag
+for the verified commit. Dispatch the workflow from that tag with
+`publish_target=pypi`. This run builds the release artifacts, checks that
+TestPyPI serves both distributions byte-for-byte, and smoke-tests the wheel
+from TestPyPI before requesting production approval. Both publishing jobs
+consume the same workflow artifact. The protected `pypi` environment is the
+final approval boundary.
+
+If TestPyPI already has the version, the byte comparison verifies the existing
+files. If they differ, investigate and use a fresh candidate version. If a run
+fails after uploading to PyPI, inspect the index and compare hashes before
+retrying or preparing a patch release.
 
 After publication, verify the index version, install from PyPI into a new
 environment, run `heldtospec --version` and `heldtospec doctor`, and create GitHub

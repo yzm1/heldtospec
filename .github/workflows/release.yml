@@ -39,7 +39,14 @@ jobs:
           cache: "pip"
 
       - name: Verify release readiness
-        run: python tools/verify_release_readiness.py --candidate
+        env:
+          PUBLISH_TARGET: ${{ inputs.publish_target }}
+        run: |
+          if [ "$PUBLISH_TARGET" = pypi ] && [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "Select the version tag when dispatching production publication." >&2
+            exit 1
+          fi
+          python tools/verify_release_readiness.py --candidate
 
       - name: Build the candidate and an independent reproduction
         run: |
@@ -214,7 +221,7 @@ jobs:
 
   publish-testpypi:
     name: Publish verified files to TestPyPI
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_target == 'testpypi'
+    if: github.event_name == 'workflow_dispatch' && (inputs.publish_target == 'testpypi' || inputs.publish_target == 'pypi')
     needs: build
     runs-on: ubuntu-latest
     environment: testpypi
@@ -232,11 +239,56 @@ jobs:
         with:
           packages-dir: dist/
           repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  verify-testpypi:
+    name: Verify the files served by TestPyPI
+    needs: publish-testpypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-distributions
+          path: dist
+
+      - name: Compare both distributions and smoke-test the downloaded wheel
+        env:
+          TESTPYPI_PROJECT: https://test.pypi.org/pypi/heldtospec
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from urllib.request import urlopen
+
+          wheel, = Path("dist").glob("*.whl")
+          version = wheel.name.split("-")[1]
+          with urlopen(f"{os.environ['TESTPYPI_PROJECT']}/{version}/json", timeout=60) as response:
+              published = {item["filename"]: item["url"] for item in json.load(response)["urls"]}
+
+          Path("testpypi").mkdir()
+          for artifact in Path("dist").iterdir():
+              with urlopen(published[artifact.name], timeout=60) as response:
+                  downloaded = response.read()
+              if downloaded != artifact.read_bytes():
+                  raise SystemExit(f"TestPyPI serves different bytes for {artifact.name}")
+              (Path("testpypi") / artifact.name).write_bytes(downloaded)
+          PY
+          python -m venv "$RUNNER_TEMP/testpypi-smoke"
+          "$RUNNER_TEMP/testpypi-smoke/bin/pip" install testpypi/*.whl
+          "$RUNNER_TEMP/testpypi-smoke/bin/pip" check
+          "$RUNNER_TEMP/testpypi-smoke/bin/heldtospec" --version
+          "$RUNNER_TEMP/testpypi-smoke/bin/heldtospec" doctor
 
   publish-pypi:
     name: Publish verified files to PyPI
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_target == 'pypi'
-    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_target == 'pypi' && github.ref_type == 'tag'
+    needs: verify-testpypi
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

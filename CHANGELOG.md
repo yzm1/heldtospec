@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 HeldToSpec follows **Semantic Versioning** (SemVer 2.0.0):
 - **0.x.y**: Pre-1.0 development versions; minor versions may contain documented breaking changes
-- **0.3.0**: Current package version under development
+- **0.4.0**: Current package version under development
 - **MAJOR.x.y**: Incompatible API changes
 - **x.MINOR.y**: Backward-compatible functionality additions
 - **x.y.PATCH**: Backward-compatible bug fixes
@@ -20,6 +20,8 @@ artifacts. The first publication will be selected only after the pre-release
 gate and a TestPyPI rehearsal pass; no release date is committed.
 
 ## [Unreleased]
+
+## [0.4.0] - 2026-12-06
 
 ### Added
 

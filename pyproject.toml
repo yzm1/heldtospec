@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "heldtospec"
-version = "0.3.0"
+version = "0.4.0"
 description = "Open-source data quality gates for batch pipelines."
 readme = "README.md"
 authors = [
@@ -290,6 +290,7 @@ check_untyped_defs = true
 minversion = "7.0"
 addopts = "-ra -q --strict-markers --color=yes --import-mode=importlib" # Report all except passed, quiet, strict markers, force color
 testpaths = ["tests"] # Simpler path definition
+asyncio_default_fixture_loop_scope = "function"
 log_cli = true
 log_cli_level = "INFO"
 log_cli_format = "%(levelname)-8s [%(name)s] %(message)s"
