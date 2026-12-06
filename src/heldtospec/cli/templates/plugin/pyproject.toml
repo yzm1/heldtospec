@@ -40,7 +40,7 @@ keywords = ["heldtospec", "plugin", "data-quality", "validation"]
 # Pin to the HeldToSpec minor version series tested by this template
 # See docs/PLUGIN_API_VERSIONING.md for versioning strategy
 dependencies = [
-    "heldtospec>=0.3.0,<0.4.0",
+    "heldtospec>=0.4.0,<0.5.0",
 ]
 
 # Optional dependencies for development

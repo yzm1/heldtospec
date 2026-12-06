@@ -22,7 +22,7 @@ This plugin package shows how to:
 ```toml
 # Pin to specific HeldToSpec minor version for stability
 dependencies = [
-    "heldtospec>=0.3.0,<0.4.0",
+    "heldtospec>=0.4.0,<0.5.0",
 ]
 ```
 

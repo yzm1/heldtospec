@@ -720,7 +720,7 @@ Create an installable package:
 [project]
 name = "my-heldtospec-metrics"
 version = "0.1.0"
-dependencies = ["heldtospec>=0.3.0,<0.4.0"]
+dependencies = ["heldtospec>=0.4.0,<0.5.0"]
 
 [project.entry-points."heldtospec.metrics"]
 my_metrics = "my_metrics"
