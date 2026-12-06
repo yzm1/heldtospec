@@ -273,9 +273,9 @@
         "project-maintainers"
       ],
       "fingerprints": {
-        "exact": "5f31a668f2d55986bdb1f96e2dc109a29212630d451f494a489fe2401256cb90",
+        "exact": "fb2d41a607bd9d5fd9df0327dca28aba25a6f55472334002435e024aec0d56c2",
         "behavior": null,
-        "boundary": "76a078a690951ff6c0feff244b46296519ea9623f5ba35b6cd95e8e3bc15d60d",
+        "boundary": "0404019987011114e17c00cf645c663519b27ddcfe3151fda3a7e66f31d99461",
         "compat": null
       },
       "semver": {
@@ -391,12 +391,12 @@
         "quality-tooling",
         "release-automation"
       ],
-      "fingerprint": "64ef52ab673ab5fe211a7b113e8d000ac60b834ed59c7150ca8a1fc67f0e7cec",
+      "fingerprint": "7edfee78daf4617e5efe1dd9420f884f961c9efc4b49655f4958ef02d1bc9e46",
       "component_digests": {
         "benchmark-contract": "08514666949ef8ac993a53100cb5317038d34ad7c5ce3b7d2620adb032cb2e7e",
         "ci-tool-profile": "2482b4e471a1d6c50caa6c4a2a533fd8a8770a58ed9974a4ac882754ce9d00a0",
         "quality-tooling": "b691886a3fb68b766e18474efa852e16c3e3be67e14dc731063f5c1f851a91c4",
-        "release-automation": "5f31a668f2d55986bdb1f96e2dc109a29212630d451f494a489fe2401256cb90"
+        "release-automation": "fb2d41a607bd9d5fd9df0327dca28aba25a6f55472334002435e024aec0d56c2"
       }
     }
   }
