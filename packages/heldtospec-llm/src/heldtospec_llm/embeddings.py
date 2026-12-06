@@ -27,7 +27,7 @@ class EmbeddingModel:
             except ImportError as exc:
                 raise ImportError(
                     "sentence-transformers is required for embedding metrics. "
-                    "Install with: pip install heldtospec-llm[embeddings]"
+                    "On Python 3.11 or later, install heldtospec-llm[embeddings]."
                 ) from exc
             self._model = SentenceTransformer(self.model_name)
         return self._model

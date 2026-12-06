@@ -36,9 +36,10 @@ openai = [
     "tiktoken>=0.5.0",
 ]
 
-# Sentence transformers for embeddings
+# The patched filelock required by the embedding stack needs Python 3.11+.
 embeddings = [
-    "sentence-transformers>=2.2.0",
+    "sentence-transformers>=2.2.0; python_version >= '3.11'",
+    "filelock>=4.3.0; python_version >= '3.11'",
 ]
 
 # All bundled features

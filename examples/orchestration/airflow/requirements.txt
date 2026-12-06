@@ -5,8 +5,9 @@
 # deserialization flaw letting a DAG author execute code in the webserver
 # through a crafted XCom payload. It is fixed in 3.2.0 and no 2.x backport
 # exists, so every 2.x pin is vulnerable. 3.3.1 additionally hardens
-# `import_string()` against the related XCom bypass.
-apache-airflow==3.3.1
+# `import_string()` against the related XCom bypass. 3.3.2 fixes three
+# additional advisories reported against 3.3.1.
+apache-airflow==3.3.2
 
 # Install HeldToSpec from the repository root after this file:
 # pip install -e ../../..

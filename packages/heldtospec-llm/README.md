@@ -14,6 +14,10 @@ pip install -e 'packages/heldtospec-llm[openai]'      # OpenAI provider and toke
 pip install -e 'packages/heldtospec-llm[embeddings]'  # sentence-transformers metrics
 ```
 
+Embedding metrics require Python 3.11 or later to install a patched version
+of their dependency stack. On Python 3.10, the `all` extra installs the OpenAI
+dependencies.
+
 ## Response quality
 
 ```python
