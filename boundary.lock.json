@@ -185,9 +185,9 @@
         "documentation-readers"
       ],
       "fingerprints": {
-        "exact": "3df0904c225187ab212c1536c1e674f739e502eb4bc089c405e9c0f0f6838230",
+        "exact": "fad14d80992a5c80811bc5c5737ff49fe5f46fcd4a3a98c0b5d3f140bc476087",
         "behavior": null,
-        "boundary": "455dfa1a4ebc6d591e3ace3011f5c604aa78d8666909414502196fefe976a5a9",
+        "boundary": "efbe72d7bb12e3b7f6a036a1652914ff87b0e380cced39c95029d451af7e840a",
         "compat": null
       },
       "semver": {
@@ -370,7 +370,7 @@
         "plugin-template",
         "public-docs"
       ],
-      "fingerprint": "2a3439be579687ce8a343dfa92583ea6cb0ac121d8320b80969611531313bc9a",
+      "fingerprint": "9c47255e6dc5a74857588fed6552928fc15010d8b98e5dad99e8e824c0ad4dfc",
       "component_digests": {
         "heldtospec": "a9523a165a343affe01daae6e959a449026057867a1da647c205431fe73358ab",
         "heldtospec-cli": "78afc4763410701929dae839ad9e27917873cf2973f27189d575b264777f7593",
@@ -379,7 +379,7 @@
         "heldtospec-ml": "20d3368224493a60247eef453d0279eb5dfcce941c8ff2354ef9246fb7efb79a",
         "heldtospec-stats": "e1a21666589d62233b958973d22bf0efe9133b47e8c99710ba1d39e1beeab833",
         "plugin-template": "8e433155032cc34eed80261cd6ab9e3fe21cdfe20224c9cdba84e05a186540d4",
-        "public-docs": "455dfa1a4ebc6d591e3ace3011f5c604aa78d8666909414502196fefe976a5a9"
+        "public-docs": "efbe72d7bb12e3b7f6a036a1652914ff87b0e380cced39c95029d451af7e840a"
       }
     },
     "release-integrity": {

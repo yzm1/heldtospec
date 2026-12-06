@@ -29,8 +29,8 @@ service to operate.
 
 > HeldToSpec is pre-1.0 software under active development. Install it from source
 > using the quick start below and expect compatibility changes to be documented
-> in the [changelog](CHANGELOG.md). No public package release has been
-> published yet.
+> in the [changelog](CHANGELOG.md). The quick start uses a source checkout.
+> See [GitHub Releases](https://github.com/yzm1/heldtospec/releases) for published versions.
 
 ---
 

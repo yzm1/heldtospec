@@ -14,10 +14,10 @@ HeldToSpec follows **Semantic Versioning** (SemVer 2.0.0):
 - **x.MINOR.y**: Backward-compatible functionality additions
 - **x.y.PATCH**: Backward-compatible bug fixes
 
-No public package release has been published yet. Versioned entries below the
-Unreleased section record internal development milestones, not published
-artifacts. The first publication will be selected only after the pre-release
-gate and a TestPyPI rehearsal pass; no release date is committed.
+Versions 0.1.0 through 0.3.0 were internal development milestones. Version
+0.4.0 is the first candidate for public distribution. See
+[GitHub Releases](https://github.com/yzm1/heldtospec/releases) for publication
+status and verification evidence.
 
 ## [Unreleased]
 

@@ -113,5 +113,5 @@ These boundaries are part of the product position, not footnotes to it.
   pre-1.0 deprecation expectations.
 
 Benchmark results are machine-specific evidence, not a guarantee for a
-different dataset or host. HeldToSpec is under active development and has not
-yet been published as a public package release.
+different dataset or host. HeldToSpec is under active development. See
+[GitHub Releases](https://github.com/yzm1/heldtospec/releases) for published versions.
