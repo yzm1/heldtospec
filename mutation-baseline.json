@@ -1034,12 +1034,12 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
-      "src/heldtospec/testing/fixtures.py": "f22ba94dcd563048403f2cb2921165b8e3a05039f1df312351a9dd3683a6b036",
+      "src/heldtospec/testing/fixtures.py": "c1a417bfa42603a278f872c193d2d186cc63dcc0ad0f09d0f29495124d72f0f8",
       "tests/unit/test_the_temp_files_and_config_this_library_ships.py": "a59b001ec27237a7cfc7d03ad027b04bb04792bac5c8efcd753c8df77dcdccce",
       "tests/unit/test_the_test_data_generators_this_library_ships.py": "a5710de2570264b47fd2339ec9802e12e4ef656a471170f8697080768f1af29c"
     },
     "killed": 37,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/testing/fixtures.py",
     "mutants": 38,
     "reach": [
@@ -1049,7 +1049,7 @@
     "survivors": [
       {
         "from": ">",
-        "line": 101,
+        "line": 100,
         "to": ">="
       }
     ]

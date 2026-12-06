@@ -185,9 +185,8 @@ class TestTheShadowProjectRoundTrips:
 
 @dbt_required
 class TestGradingByExecution:
-    @staticmethod
     @pytest.fixture(scope="class")
-    def verdicts(orders, tmp_path_factory):
+    def verdicts(self, orders, tmp_path_factory):
         graded = grade_model(
             orders, tmp_path_factory.mktemp("grade"), project_name="demo"
         )

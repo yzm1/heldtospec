@@ -360,12 +360,16 @@ def test_release_publishing_is_manual_protected_and_uses_verified_files():
     build_actions = [step.get("uses", "").partition("@")[0] for step in build["steps"]]
     build_commands = _run_text(build)
 
-    for job_name, target in (
-        ("publish-testpypi", "testpypi"),
-        ("publish-pypi", "pypi"),
+    verify = workflow["jobs"]["verify-testpypi"]
+    assert verify["needs"] == "publish-testpypi"
+    assert "downloaded != artifact.read_bytes()" in _run_text(verify)
+
+    for job_name, target, prerequisite in (
+        ("publish-testpypi", "testpypi", "build"),
+        ("publish-pypi", "pypi", "verify-testpypi"),
     ):
         publish = workflow["jobs"][job_name]
-        assert publish["needs"] == "build"
+        assert publish["needs"] == prerequisite
         assert publish["environment"] == target
         assert "workflow_dispatch" in publish["if"]
         assert f"inputs.publish_target == '{target}'" in publish["if"]
