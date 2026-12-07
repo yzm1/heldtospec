@@ -1,7 +1,8 @@
-.PHONY: install install-dev test lint format typecheck check prove clean
+.PHONY: install install-dev test lint format typecheck boundary check prove clean
 
 # Each target runs what the matching CI job runs (.github/workflows/ci.yml),
-# so a green `make check` predicts a green Lint, Type Check and Test job.
+# so a green `make check` predicts a green Lint, Type Check, API Boundary and
+# Test job.
 
 install:
 	python -m pip install -e .
@@ -9,6 +10,7 @@ install:
 install-dev:
 	python -m pip install -e ".[dev]"
 	python -m pip install -e packages/heldtospec-llm -e packages/heldtospec-ml -e packages/heldtospec-stats
+	python -m pip install -r requirements/quality-tools.txt
 
 test:
 	python -m pytest tests/ -W error -n auto --dist loadfile
@@ -30,7 +32,13 @@ format:
 typecheck:
 	python -m mypy src/ packages/*/src/
 
-check: lint typecheck test
+# CI verifies the committed snapshot (--source head); locally the working tree.
+# For an intended contract change: python -m boundver generate --source working-tree
+boundary:
+	python -m boundver validate-config
+	python -m boundver verify --source working-tree --transitive
+
+check: lint typecheck boundary test
 
 # Regenerate the soundness register for the worked contract. The gate that
 # holds it -- `tests/contracts/test_the_shipped_contract_stays_defended.py` --

@@ -10,9 +10,12 @@ The template declares three groups -- `heldtospec.metrics`, `heldtospec.loaders`
 `heldtospec.outputs` -- and a project can be perfectly well-formed with every one
 of them pointing somewhere HeldToSpec never looks.
 
-The venv is created with `--system-site-packages` so HeldToSpec and Polars are
-already visible: it costs about two seconds, and the plugin goes in with
-`--no-deps`. Installing into the running interpreter instead would put the
+The venv sees the running interpreter's site-packages, so HeldToSpec and Polars
+are already visible: it costs about two seconds, and the plugin goes in with
+`--no-deps`. That is done with a `.pth` file rather than
+`--system-site-packages`, which exposes the *base* interpreter's packages: run
+from a virtualenv, as a contributor does, HeldToSpec was not importable and
+every test here failed. Installing into the running interpreter instead would put the
 template's metrics into the process-global registry for every other test in
 the worker, which is the hazard
 `test_no_test_registers_a_metric_at_import_time.py` exists to prevent.
@@ -20,9 +23,11 @@ the worker, which is the hazard
 
 from __future__ import annotations
 
+import site
 import subprocess
 import sys
 import textwrap
+from pathlib import Path
 
 import pytest
 
@@ -49,11 +54,25 @@ def installed_plugin(tmp_path_factory):
 
     venv = workspace / "venv"
     subprocess.run(
-        [sys.executable, "-m", "venv", "--system-site-packages", str(venv)],
+        [sys.executable, "-m", "venv", str(venv)],
         check=True,
         timeout=300,
     )
     python = venv / "bin" / "python"
+    inner_site = subprocess.run(
+        [str(python), "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    ).stdout.strip()
+    # addsitedir, not a bare path line, so the outer environment's own .pth
+    # files run too: an editable HeldToSpec is found through one.
+    outer_sites = [*site.getsitepackages(), site.getusersitepackages()]
+    (Path(inner_site) / "_outer_environment.pth").write_text(
+        "".join(f"import site; site.addsitedir({path!r})\n" for path in outer_sites),
+        encoding="utf-8",
+    )
     installed = subprocess.run(
         [
             str(python),

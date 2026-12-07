@@ -41,8 +41,9 @@ python -m twine check dist/*
 ```
 
 The Makefile provides equivalent convenience targets: `make install-dev`,
-`make test`, `make lint`, `make format`, `make typecheck`, and `make check`, which
-runs lint, type check and tests the way CI does.
+`make test`, `make lint`, `make format`, `make typecheck`, `make boundary`, and
+`make check`, which runs lint, type check, the Boundver lock check and tests the
+way CI does.
 
 ## Repository structure
 

@@ -10,6 +10,11 @@ updates:
     groups:
       python-dependencies:
         patterns: ["*"]
+    ignore:
+      # Polars 2 does not pass the suite yet (see pyproject.toml); a pull
+      # request widening the cap would only fail CI every month.
+      - dependency-name: polars
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
