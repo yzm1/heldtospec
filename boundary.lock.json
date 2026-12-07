@@ -38,8 +38,8 @@
         "python-api-users"
       ],
       "fingerprints": {
-        "exact": "7ec63c2d3daff707ce97192098649a6af4967e0f5fbbf2376afb19e2f2fc1270",
-        "behavior": "1204e15aa9c1453f3fa1080b3ba8545ba37b8ea31536631a4b3f5ed77b54f24e",
+        "exact": "f00d4e71d99c24948a6c014ae07938dd6160297b35778c617cceb69f70f08968",
+        "behavior": "7d432b9f16a1590eab8880c41f4dc2a7355c81f203e9face36c02de6d1f6c1ef",
         "boundary": "f0a7c2954618f7f8f1ad5f464d5daf651ab7fb28a6e8483a36a2d8e0f29de256",
         "compat": "e3ff151bfa89fa9a132cd7ba700d68786b670481425b08e4ea2f3cbf985a7130"
       },
@@ -776,9 +776,9 @@
         "heldtospec-scopes",
         "heldtospec-validation"
       ],
-      "fingerprint": "8f08ae5627ff064786e2c807b0f8e646e3534bf8a8caf9b4709050b9bd426c35",
+      "fingerprint": "473ca979ec794d1c11b9d871d759ee5492b613fc2057327927e6e96deb269389",
       "component_digests": {
-        "heldtospec": "1204e15aa9c1453f3fa1080b3ba8545ba37b8ea31536631a4b3f5ed77b54f24e",
+        "heldtospec": "7d432b9f16a1590eab8880c41f4dc2a7355c81f203e9face36c02de6d1f6c1ef",
         "heldtospec-builder": "21b03a2f91108a75802aad50bf66499ca1c3a8d82c2663e289d1af3fae5f3e22",
         "heldtospec-cli": "e1bf0a88654560134d1a91acd8d9175717ff35fbe2b17cf8ae5c4d0b04ad94b3",
         "heldtospec-config": "96e54d16923adf75f1b4d19d189c4240ba022dff352c779b4e659b3278f18055",

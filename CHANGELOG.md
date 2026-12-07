@@ -135,6 +135,10 @@ status and verification evidence.
 - The "Results written to" line no longer wraps a long path mid-name. Without
   a terminal the console is 120 columns, and the file name a reader copied
   from a CI log was split across two lines.
+- On Windows, two tasks caching the schema of the same file at once no
+  longer lose one save with an "Access is denied" warning. Windows refuses a
+  rename onto a file another rename is still finishing; the cache now retries
+  briefly.
 - `file_mode` is refused on Windows with a configuration error. Windows sets
   file permissions with ACLs, so the mode was silently ignored.
 
