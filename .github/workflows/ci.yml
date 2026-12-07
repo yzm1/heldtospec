@@ -229,6 +229,11 @@ jobs:
       - name: Verify declared contracts and consumer impact
         run: python -m boundver verify --source head --transitive
 
+      # Every tracked file is selected by a declaration or excluded with a
+      # recorded reason; a new module or document cannot slip past the lock.
+      - name: Check declaration coverage
+        run: python -m boundver coverage --source head --strict --summary
+
   typecheck:
     name: Type Check
     timeout-minutes: 15

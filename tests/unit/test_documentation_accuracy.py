@@ -739,7 +739,7 @@ def test_library_usage_result_attribute_table_matches_the_object() -> None:
 
 
 def test_checked_in_json_schema_matches_root_config() -> None:
-    schema_path = REPO_ROOT / "docs" / "heldtospec-config-schema.json"
+    schema_path = REPO_ROOT / "docs" / "schemas" / "heldtospec-config-schema.json"
     checked_in = json.loads(schema_path.read_text(encoding="utf-8"))
     expected = RootConfig.model_json_schema(by_alias=True, mode="serialization")
     assert checked_in == expected

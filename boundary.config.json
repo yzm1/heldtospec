@@ -3,88 +3,676 @@
   "project": "heldtospec",
   "defaults": {
     "compat_mode": "semver_major_minor",
-    "verify_facets": ["boundary"]
+    "verify_facets": [
+      "boundary"
+    ]
+  },
+  "coverage": {
+    "source_indicators": [
+      "**/*.py"
+    ],
+    "exclusions": [
+      {
+        "paths": [
+          "tests/**"
+        ],
+        "facets": [
+          "ownership"
+        ],
+        "reason": "The test suite checks the declared components and ships to no consumer."
+      },
+      {
+        "paths": [
+          "examples/**"
+        ],
+        "facets": [
+          "ownership"
+        ],
+        "reason": "Runnable documentation, executed by the integration tests; examples/plugin-template is a vendored copy of plugin-template."
+      },
+      {
+        "paths": [
+          "src/heldtospec/**",
+          "packages/*/src/**"
+        ],
+        "facets": [
+          "boundary"
+        ],
+        "reason": "Implementation modules. Each documented import surface is declared as the boundary of its own component."
+      },
+      {
+        "paths": [
+          "packages/*/tests/**",
+          "packages/*/examples/**",
+          "packages/*/README.md",
+          "packages/*/LICENSE"
+        ],
+        "facets": [
+          "behavior",
+          "boundary"
+        ],
+        "reason": "Extension tests, examples and package documents; CI runs the tests against built wheels and the exact facet tracks every file."
+      },
+      {
+        "paths": [
+          "packages/*/pyproject.toml"
+        ],
+        "facets": [
+          "boundary"
+        ],
+        "reason": "Packaging metadata, gated through each extension's behavior and compat facets."
+      },
+      {
+        "paths": [
+          "benchmarks/README.md",
+          "benchmarks/__init__.py",
+          "benchmarks/bench_*.py",
+          "benchmarks/generate_*.py"
+        ],
+        "facets": [
+          "behavior",
+          "boundary"
+        ],
+        "reason": "Benchmarks run by hand. The CI gates use ci_runner, soak_runner, the history store and the regression and scaling checkers."
+      },
+      {
+        "paths": [
+          "benchmarks/benchmark_history.py",
+          "benchmarks/bench_streaming.py",
+          "benchmarks/check_scaling.py",
+          "benchmarks/ci_runner.py",
+          "benchmarks/extended_workloads.py",
+          "benchmarks/memory_utils.py",
+          "benchmarks/soak_runner.py",
+          "benchmarks/workloads.py"
+        ],
+        "facets": [
+          "boundary"
+        ],
+        "reason": "Benchmark machinery, gated by behavior; the boundary is the baseline, manifest, scaling rules and the regression checker."
+      },
+      {
+        "paths": [
+          "docs/**"
+        ],
+        "facets": [
+          "boundary"
+        ],
+        "reason": "Explanatory, historical and brand documents. public-docs gates its exact facet, so every page is verified; the boundary names the reference pages."
+      },
+      {
+        "paths": [
+          ".github/ISSUE_TEMPLATE/**",
+          ".github/pull_request_template.md",
+          ".github/REPOSITORY_METADATA.md"
+        ],
+        "facets": [
+          "boundary"
+        ],
+        "reason": "Community templates and repository notes; they configure no automation. The exact facet still tracks them."
+      },
+      {
+        "paths": [
+          "scripts/*.boundver-derivation.json"
+        ],
+        "facets": [
+          "boundary"
+        ],
+        "reason": "Derivation receipts. Boundver checks each one against its inputs and outputs on every verify."
+      },
+      {
+        "paths": [
+          "completions/README.md"
+        ],
+        "facets": [
+          "boundary"
+        ],
+        "reason": "Installation instructions for the generated scripts; the exact facet tracks the file."
+      }
+    ]
+  },
+  "derivations": {
+    "config-schema": {
+      "inputs": [
+        "src/heldtospec/config/**/*.py",
+        "src/heldtospec/sampling/**/*.py",
+        "scripts/generate_config_schema.py"
+      ],
+      "outputs": [
+        "docs/schemas/heldtospec-config-schema.json"
+      ],
+      "evidence": "scripts/config-schema.boundver-derivation.json",
+      "generator": "heldtospec/generate_config_schema/v1"
+    },
+    "cli-reference": {
+      "inputs": [
+        "src/heldtospec/cli/*.py",
+        "src/heldtospec/observability/types.py",
+        "src/heldtospec/sampling/**/*.py",
+        "scripts/generate_cli_reference.py"
+      ],
+      "outputs": [
+        "docs/CLI.md"
+      ],
+      "evidence": "scripts/cli-reference.boundver-derivation.json",
+      "generator": "heldtospec/generate_cli_reference/v1"
+    },
+    "shell-completions": {
+      "inputs": [
+        "src/heldtospec/cli/*.py",
+        "src/heldtospec/observability/types.py",
+        "src/heldtospec/sampling/**/*.py"
+      ],
+      "outputs": [
+        "completions/_heldtospec",
+        "completions/heldtospec.bash",
+        "completions/heldtospec.fish"
+      ],
+      "evidence": "scripts/shell-completions.boundver-derivation.json",
+      "generator": "heldtospec/show-completion/v1"
+    }
   },
   "components": {
     "heldtospec": {
       "path": "src",
       "ecosystem": "python",
-      "note": "Core distribution source. The root manifest cannot be a component-local version source, so releases verify its version separately.",
-      "verify_facets": ["behavior", "boundary"],
-      "version_source": null,
+      "note": "The core distribution. Its behavior covers every runtime module, so a change anywhere in the package shows here; the nested components below say which subsystem moved.",
+      "verify_facets": [
+        "behavior",
+        "boundary",
+        "compat"
+      ],
+      "version_source": {
+        "repo_file": "pyproject.toml",
+        "field": "project.version"
+      },
       "consumers": [
-        "plugin-template",
-        "public-docs",
+        "heldtospec-builder",
         "heldtospec-cli",
+        "heldtospec-config",
+        "heldtospec-contracts",
+        "heldtospec-generate",
+        "heldtospec-hooks",
+        "heldtospec-infer",
+        "heldtospec-ingest",
+        "heldtospec-lineage",
         "heldtospec-llm",
         "heldtospec-metrics",
+        "heldtospec-migrate",
         "heldtospec-ml",
+        "heldtospec-output",
+        "heldtospec-scopes",
         "heldtospec-stats",
+        "heldtospec-validation",
+        "plugin-template",
+        "public-docs",
         "release-automation"
       ],
-      "external_consumers": ["python-api-users"],
+      "external_consumers": [
+        "plugin-authors",
+        "python-api-users"
+      ],
       "boundary": {
         "provider": "python-exports",
-        "paths": ["heldtospec/__init__.py", "heldtospec/api.py", "heldtospec/stable.py"],
-        "note": "Documented Python API facade. Internal modules remain outside the boundary fingerprint."
+        "paths": [
+          "heldtospec/__init__.py",
+          "heldtospec/api.py",
+          "heldtospec/stable.py",
+          "heldtospec/capabilities.py",
+          "heldtospec/errors.py",
+          "heldtospec/log.py",
+          "heldtospec/metric_result.py",
+          "heldtospec/plugin_contract.py",
+          "heldtospec/redaction.py",
+          "heldtospec/registry.py",
+          "heldtospec/resources.py"
+        ],
+        "note": "Every top-level module the documentation tells users to import, plus the entry-point contract plugins are discovered through."
       },
       "behavior": {
         "paths": [
-          "heldtospec/__init__.py",
-          "heldtospec/actions.py",
-          "heldtospec/api.py",
-          "heldtospec/capabilities.py",
-          "heldtospec/config/**/*.py",
-          "heldtospec/errors.py",
-          "heldtospec/metric_result.py",
-          "heldtospec/plugin_contract.py",
-          "heldtospec/registry.py",
-          "heldtospec/results.py",
-          "heldtospec/stable.py",
-          "heldtospec/validation/**/*.py"
+          "heldtospec/**/*.py",
+          "heldtospec/py.typed",
+          "heldtospec/cli/templates/**"
+        ]
+      }
+    },
+    "heldtospec-config": {
+      "path": "src/heldtospec/config",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior",
+        "boundary"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec",
+        "heldtospec-builder",
+        "heldtospec-cli",
+        "heldtospec-contracts",
+        "heldtospec-generate",
+        "heldtospec-hooks",
+        "heldtospec-ingest",
+        "heldtospec-lineage",
+        "heldtospec-migrate",
+        "heldtospec-scopes",
+        "heldtospec-validation",
+        "json-schemas"
+      ],
+      "note": "The configuration model. docs/schemas/heldtospec-config-schema.json is generated from it (derivation config-schema).",
+      "external_consumers": [
+        "config-authors",
+        "plugin-authors"
+      ],
+      "boundary": {
+        "provider": "python-exports",
+        "paths": [
+          "__init__.py"
+        ]
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
+      }
+    },
+    "heldtospec-ingest": {
+      "path": "src/heldtospec/ingest",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior",
+        "boundary"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec",
+        "heldtospec-builder",
+        "heldtospec-cli"
+      ],
+      "external_consumers": [
+        "plugin-authors"
+      ],
+      "boundary": {
+        "provider": "python-exports",
+        "paths": [
+          "__init__.py",
+          "base.py"
+        ]
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
+      }
+    },
+    "heldtospec-output": {
+      "path": "src/heldtospec/output",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior",
+        "boundary"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec",
+        "heldtospec-cli"
+      ],
+      "external_consumers": [
+        "plugin-authors",
+        "python-api-users"
+      ],
+      "boundary": {
+        "provider": "python-exports",
+        "paths": [
+          "__init__.py"
+        ]
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
+      }
+    },
+    "heldtospec-scopes": {
+      "path": "src/heldtospec/scopes",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior",
+        "boundary"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec",
+        "heldtospec-cli"
+      ],
+      "external_consumers": [
+        "plugin-authors"
+      ],
+      "boundary": {
+        "provider": "python-exports",
+        "paths": [
+          "__init__.py"
+        ]
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
+      }
+    },
+    "heldtospec-hooks": {
+      "path": "src/heldtospec/hooks",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior",
+        "boundary"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec"
+      ],
+      "external_consumers": [
+        "plugin-authors"
+      ],
+      "boundary": {
+        "provider": "python-exports",
+        "paths": [
+          "base.py"
+        ]
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
+      }
+    },
+    "heldtospec-generate": {
+      "path": "src/heldtospec/generate",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior",
+        "boundary"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "external_consumers": [
+        "python-api-users"
+      ],
+      "boundary": {
+        "provider": "python-exports",
+        "paths": [
+          "generators.py",
+          "models.py"
+        ]
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
+      }
+    },
+    "heldtospec-contracts": {
+      "path": "src/heldtospec/contracts",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior",
+        "boundary"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "note": "models.py defines the contract file format; prove/dbt.py is the documented dbt entry point.",
+      "external_consumers": [
+        "contract-authors",
+        "python-api-users"
+      ],
+      "boundary": {
+        "provider": "python-exports",
+        "paths": [
+          "models.py",
+          "prove/dbt.py"
+        ]
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
         ]
       }
     },
     "heldtospec-metrics": {
       "path": "src/heldtospec/metrics",
       "ecosystem": "python",
-      "verify_facets": ["behavior", "boundary"],
+      "verify_facets": [
+        "behavior",
+        "boundary"
+      ],
       "version_source": null,
-      "consumers": ["public-docs", "heldtospec-cli"],
-      "external_consumers": ["metric-api-users"],
+      "consumers": [
+        "heldtospec-cli",
+        "heldtospec-contracts",
+        "public-docs"
+      ],
+      "external_consumers": [
+        "metric-api-users"
+      ],
       "boundary": {
         "provider": "python-exports",
-        "paths": ["__init__.py"]
+        "paths": [
+          "__init__.py"
+        ]
       },
       "behavior": {
-        "paths": ["**/*.py"]
+        "paths": [
+          "**/*.py"
+        ]
       }
     },
     "heldtospec-cli": {
       "path": "src/heldtospec/cli",
       "ecosystem": "python",
-      "verify_facets": ["behavior", "boundary"],
+      "verify_facets": [
+        "behavior",
+        "boundary"
+      ],
       "version_source": null,
-      "consumers": ["public-docs", "release-automation"],
-      "external_consumers": ["cli-automation"],
+      "consumers": [
+        "heldtospec",
+        "heldtospec-config",
+        "heldtospec-contracts",
+        "heldtospec-diff",
+        "heldtospec-profile",
+        "public-docs",
+        "release-automation",
+        "shell-completions"
+      ],
+      "external_consumers": [
+        "cli-automation"
+      ],
       "boundary": {
         "provider": "path-hash",
-        "paths": ["help_text.py", "parser.py"],
+        "paths": [
+          "help_text.py",
+          "parser.py"
+        ],
         "note": "The parser and help strings define the supported command-line surface."
       },
       "behavior": {
-        "paths": ["**/*.py"]
+        "paths": [
+          "**/*.py",
+          "templates/**"
+        ]
+      },
+      "note": "docs/CLI.md and the completion scripts are generated from the parser (derivations cli-reference and shell-completions)."
+    },
+    "heldtospec-validation": {
+      "path": "src/heldtospec/validation",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec",
+        "heldtospec-cli",
+        "heldtospec-config",
+        "heldtospec-output"
+      ],
+      "note": "Reached through the CLI; publishes no import surface of its own.",
+      "boundary": {
+        "provider": "leaf",
+        "paths": []
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
+      }
+    },
+    "heldtospec-infer": {
+      "path": "src/heldtospec/infer",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec-cli",
+        "heldtospec-contracts"
+      ],
+      "note": "Reached through the CLI; publishes no import surface of its own.",
+      "boundary": {
+        "provider": "leaf",
+        "paths": []
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
+      }
+    },
+    "heldtospec-profile": {
+      "path": "src/heldtospec/profile",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "note": "Reached through the CLI; publishes no import surface of its own.",
+      "boundary": {
+        "provider": "leaf",
+        "paths": []
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
+      }
+    },
+    "heldtospec-diff": {
+      "path": "src/heldtospec/diff",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "note": "Reached through the CLI; publishes no import surface of its own.",
+      "boundary": {
+        "provider": "leaf",
+        "paths": []
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
+      }
+    },
+    "heldtospec-migrate": {
+      "path": "src/heldtospec/migrate",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "note": "Reached through the CLI; publishes no import surface of its own.",
+      "boundary": {
+        "provider": "leaf",
+        "paths": []
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
+      }
+    },
+    "heldtospec-builder": {
+      "path": "src/heldtospec/builder",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "note": "Reached through the CLI; publishes no import surface of its own.",
+      "boundary": {
+        "provider": "leaf",
+        "paths": []
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
+      }
+    },
+    "heldtospec-lineage": {
+      "path": "src/heldtospec/lineage",
+      "ecosystem": "python",
+      "verify_facets": [
+        "behavior"
+      ],
+      "version_source": null,
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "note": "Reached through the CLI; publishes no import surface of its own.",
+      "boundary": {
+        "provider": "leaf",
+        "paths": []
+      },
+      "behavior": {
+        "paths": [
+          "**/*.py"
+        ]
       }
     },
     "plugin-template": {
       "path": "src/heldtospec/cli/templates/plugin",
       "ecosystem": "python",
-      "verify_facets": ["behavior", "boundary", "compat"],
+      "verify_facets": [
+        "behavior",
+        "boundary",
+        "compat"
+      ],
       "version_source": {
         "file": "pyproject.toml",
         "field": "project.version"
       },
-      "external_consumers": ["plugin-authors"],
+      "external_consumers": [
+        "plugin-authors"
+      ],
       "boundary": {
         "provider": "path-hash",
         "paths": [
@@ -94,65 +682,136 @@
         ]
       },
       "behavior": {
-        "paths": ["README.md", "pyproject.toml", "src/**/*.py", "tests/**/*.py"]
-      }
+        "paths": [
+          "README.md",
+          "pyproject.toml",
+          "src/**/*.py",
+          "tests/**/*.py"
+        ]
+      },
+      "vendored_copies": [
+        "examples/plugin-template"
+      ]
     },
     "heldtospec-llm": {
       "path": "packages/heldtospec-llm",
       "ecosystem": "python",
-      "verify_facets": ["behavior", "boundary", "compat"],
+      "verify_facets": [
+        "behavior",
+        "boundary",
+        "compat"
+      ],
       "version_source": {
         "file": "pyproject.toml",
         "field": "project.version"
       },
-      "external_consumers": ["llm-extension-users"],
+      "external_consumers": [
+        "llm-extension-users"
+      ],
       "boundary": {
         "provider": "python-exports",
-        "paths": ["src/heldtospec_llm/__init__.py"]
+        "paths": [
+          "src/heldtospec_llm/__init__.py"
+        ]
       },
       "behavior": {
-        "paths": ["pyproject.toml", "src/**/*.py"]
+        "paths": [
+          "pyproject.toml",
+          "src/**/*.py",
+          "src/**/py.typed"
+        ]
       }
     },
     "heldtospec-ml": {
       "path": "packages/heldtospec-ml",
       "ecosystem": "python",
-      "verify_facets": ["behavior", "boundary", "compat"],
+      "verify_facets": [
+        "behavior",
+        "boundary",
+        "compat"
+      ],
       "version_source": {
         "file": "pyproject.toml",
         "field": "project.version"
       },
-      "external_consumers": ["ml-extension-users"],
+      "external_consumers": [
+        "ml-extension-users"
+      ],
       "boundary": {
         "provider": "python-exports",
-        "paths": ["src/heldtospec_ml/__init__.py"]
+        "paths": [
+          "src/heldtospec_ml/__init__.py"
+        ]
       },
       "behavior": {
-        "paths": ["pyproject.toml", "src/**/*.py"]
+        "paths": [
+          "pyproject.toml",
+          "src/**/*.py",
+          "src/**/py.typed"
+        ]
       }
     },
     "heldtospec-stats": {
       "path": "packages/heldtospec-stats",
       "ecosystem": "python",
-      "verify_facets": ["behavior", "boundary", "compat"],
+      "verify_facets": [
+        "behavior",
+        "boundary",
+        "compat"
+      ],
       "version_source": {
         "file": "pyproject.toml",
         "field": "project.version"
       },
-      "external_consumers": ["statistics-extension-users"],
+      "external_consumers": [
+        "statistics-extension-users"
+      ],
       "boundary": {
         "provider": "python-exports",
-        "paths": ["src/heldtospec_stats/__init__.py"]
+        "paths": [
+          "src/heldtospec_stats/__init__.py"
+        ]
       },
       "behavior": {
-        "paths": ["pyproject.toml", "src/**/*.py"]
+        "paths": [
+          "pyproject.toml",
+          "src/**/*.py",
+          "src/**/py.typed"
+        ]
+      }
+    },
+    "json-schemas": {
+      "path": "docs/schemas",
+      "note": "Published JSON Schemas for configuration files and JSON results, hashed structurally so key order and whitespace do not count as change.",
+      "verify_facets": [
+        "boundary",
+        "compat"
+      ],
+      "version_source": {
+        "component": "heldtospec"
+      },
+      "external_consumers": [
+        "config-authors",
+        "result-consumers"
+      ],
+      "boundary": {
+        "provider": "json-canonical",
+        "paths": [
+          "heldtospec-config-schema.json",
+          "heldtospec-result-schema.json"
+        ]
       }
     },
     "public-docs": {
       "path": "docs",
-      "verify_facets": ["exact", "boundary"],
+      "verify_facets": [
+        "exact",
+        "boundary"
+      ],
       "version_source": null,
-      "external_consumers": ["documentation-readers"],
+      "external_consumers": [
+        "documentation-readers"
+      ],
       "boundary": {
         "provider": "path-hash",
         "paths": [
@@ -170,17 +829,61 @@
           "PLUGIN_API_VERSIONING.md",
           "PRIVACY.md",
           "RESULT_FORMATS.md",
-          "SECURITY.md",
-          "heldtospec-config-schema.json",
-          "heldtospec-result-schema.json"
+          "SECURITY.md"
+        ]
+      }
+    },
+    "shell-completions": {
+      "path": "completions",
+      "note": "Generated from the CLI parser (derivation shell-completions).",
+      "verify_facets": [
+        "boundary"
+      ],
+      "version_source": null,
+      "external_consumers": [
+        "shell-users"
+      ],
+      "boundary": {
+        "provider": "path-hash",
+        "paths": [
+          "_heldtospec",
+          "heldtospec.bash",
+          "heldtospec.fish"
+        ]
+      }
+    },
+    "doc-generators": {
+      "path": "scripts",
+      "note": "Generators for the derived documentation artifacts, and the TestPyPI smoke test.",
+      "verify_facets": [
+        "exact",
+        "boundary"
+      ],
+      "version_source": null,
+      "consumers": [
+        "json-schemas",
+        "public-docs",
+        "release-automation"
+      ],
+      "boundary": {
+        "provider": "path-hash",
+        "paths": [
+          "generate_cli_reference.py",
+          "generate_config_schema.py",
+          "smoke_testpypi.sh"
         ]
       }
     },
     "benchmark-contract": {
       "path": "benchmarks",
-      "verify_facets": ["behavior", "boundary"],
+      "verify_facets": [
+        "behavior",
+        "boundary"
+      ],
       "version_source": null,
-      "consumers": ["release-automation"],
+      "consumers": [
+        "release-automation"
+      ],
       "boundary": {
         "provider": "path-hash",
         "paths": [
@@ -209,42 +912,70 @@
     },
     "quality-tooling": {
       "path": "tools",
-      "verify_facets": ["exact", "boundary"],
+      "verify_facets": [
+        "exact",
+        "boundary"
+      ],
       "version_source": null,
-      "consumers": ["release-automation"],
+      "consumers": [
+        "release-automation"
+      ],
       "boundary": {
         "provider": "path-hash",
         "paths": [
           "check_coverage.py",
           "check_maintainability.py",
+          "check_mutation_baseline.py",
+          "check_prose.py",
           "check_todos.py",
           "export_dependency_audit_requirements.py",
+          "mutate.py",
           "normalize_distributions.py",
+          "verify_index_release.py",
           "verify_release_readiness.py"
         ]
       }
     },
     "ci-tool-profile": {
       "path": "requirements",
-      "verify_facets": ["exact", "boundary"],
+      "verify_facets": [
+        "exact",
+        "boundary"
+      ],
       "version_source": null,
-      "consumers": ["release-automation"],
+      "consumers": [
+        "release-automation"
+      ],
       "boundary": {
         "provider": "path-hash",
-        "paths": ["ci-tools.txt", "quality-tools.txt", "release-tools.txt"]
+        "paths": [
+          "ci-tools.txt",
+          "quality-tools.txt",
+          "release-tools.txt"
+        ]
       }
     },
     "release-automation": {
       "path": ".github",
-      "verify_facets": ["exact", "boundary"],
+      "verify_facets": [
+        "exact",
+        "boundary"
+      ],
       "version_source": null,
-      "external_consumers": ["project-maintainers"],
+      "external_consumers": [
+        "project-maintainers"
+      ],
       "boundary": {
         "provider": "path-hash",
         "paths": [
+          "CODEOWNERS",
           "dependabot.yml",
+          "styles/**",
+          "workflows/benchmark-external.yml",
+          "workflows/benchmark-soak.yml",
           "workflows/ci.yml",
           "workflows/codeql.yml",
+          "workflows/docs.yml",
           "workflows/nightly.yml",
           "workflows/release.yml"
         ]
@@ -255,40 +986,88 @@
     "core-boundary": {
       "description": "Public Python, metric, and CLI contract surfaces.",
       "mode": "boundary",
-      "components": ["heldtospec", "heldtospec-cli", "heldtospec-metrics"]
+      "components": [
+        "heldtospec",
+        "heldtospec-cli",
+        "heldtospec-config",
+        "heldtospec-contracts",
+        "heldtospec-generate",
+        "heldtospec-hooks",
+        "heldtospec-ingest",
+        "heldtospec-metrics",
+        "heldtospec-output",
+        "heldtospec-scopes"
+      ]
     },
     "core-behavior": {
       "description": "Runtime files that define core observable behavior.",
       "mode": "behavior",
-      "components": ["heldtospec", "heldtospec-cli", "heldtospec-metrics"]
+      "components": [
+        "heldtospec",
+        "heldtospec-builder",
+        "heldtospec-cli",
+        "heldtospec-config",
+        "heldtospec-contracts",
+        "heldtospec-diff",
+        "heldtospec-generate",
+        "heldtospec-hooks",
+        "heldtospec-infer",
+        "heldtospec-ingest",
+        "heldtospec-lineage",
+        "heldtospec-metrics",
+        "heldtospec-migrate",
+        "heldtospec-output",
+        "heldtospec-profile",
+        "heldtospec-scopes",
+        "heldtospec-validation"
+      ]
     },
     "satellite-compat": {
       "description": "Compatibility families for separately versioned extension packages.",
       "mode": "compat",
-      "components": ["heldtospec-llm", "heldtospec-ml", "heldtospec-stats"]
+      "components": [
+        "heldtospec-llm",
+        "heldtospec-ml",
+        "heldtospec-stats"
+      ]
     },
     "satellite-behavior": {
       "description": "Observable implementations of separately distributed extensions.",
       "mode": "behavior",
-      "components": ["heldtospec-llm", "heldtospec-ml", "heldtospec-stats"]
+      "components": [
+        "heldtospec-llm",
+        "heldtospec-ml",
+        "heldtospec-stats"
+      ]
     },
     "plugin-contract": {
       "description": "The generated plugin project copied by plugin authors.",
       "mode": "behavior",
-      "components": ["plugin-template"]
+      "components": [
+        "plugin-template"
+      ]
     },
     "public-contracts": {
       "description": "Every user-facing API, CLI, plugin-template, and documentation boundary.",
       "mode": "boundary",
       "components": [
-        "plugin-template",
-        "public-docs",
         "heldtospec",
         "heldtospec-cli",
+        "heldtospec-config",
+        "heldtospec-contracts",
+        "heldtospec-generate",
+        "heldtospec-hooks",
+        "heldtospec-ingest",
         "heldtospec-llm",
         "heldtospec-metrics",
         "heldtospec-ml",
-        "heldtospec-stats"
+        "heldtospec-output",
+        "heldtospec-scopes",
+        "heldtospec-stats",
+        "json-schemas",
+        "plugin-template",
+        "public-docs",
+        "shell-completions"
       ]
     },
     "release-integrity": {
@@ -297,8 +1076,31 @@
       "components": [
         "benchmark-contract",
         "ci-tool-profile",
+        "doc-generators",
         "quality-tooling",
         "release-automation"
+      ]
+    },
+    "plugin-surfaces": {
+      "description": "Everything a third-party plugin imports or is discovered through.",
+      "mode": "boundary",
+      "components": [
+        "heldtospec",
+        "heldtospec-config",
+        "heldtospec-hooks",
+        "heldtospec-ingest",
+        "heldtospec-metrics",
+        "heldtospec-output",
+        "heldtospec-scopes",
+        "plugin-template"
+      ]
+    },
+    "published-artifacts": {
+      "description": "Machine-readable artifacts users install or validate against: JSON Schemas and shell completions.",
+      "mode": "boundary",
+      "components": [
+        "json-schemas",
+        "shell-completions"
       ]
     }
   }

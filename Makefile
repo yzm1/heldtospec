@@ -1,4 +1,4 @@
-.PHONY: install install-dev test lint format typecheck boundary check prove clean
+.PHONY: install install-dev test lint format typecheck boundary derived check prove clean
 
 # Each target runs what the matching CI job runs (.github/workflows/ci.yml),
 # so a green `make check` predicts a green Lint, Type Check, API Boundary and
@@ -37,6 +37,20 @@ typecheck:
 boundary:
 	python -m boundver validate-config
 	python -m boundver verify --source working-tree --transitive
+	python -m boundver coverage --source working-tree --strict --summary
+
+# Regenerate the derived artifacts and record Boundver receipts for them. Run
+# after changing the config model, the CLI parser or a generator; then review
+# and relock with `python -m boundver generate --source working-tree`.
+derived:
+	python scripts/generate_config_schema.py
+	python scripts/generate_cli_reference.py
+	heldtospec --show-completion --completion-shell bash > completions/heldtospec.bash
+	heldtospec --show-completion --completion-shell zsh > completions/_heldtospec
+	heldtospec --show-completion --completion-shell fish > completions/heldtospec.fish
+	python -m boundver record-derivation config-schema --source working-tree
+	python -m boundver record-derivation cli-reference --source working-tree
+	python -m boundver record-derivation shell-completions --source working-tree
 
 check: lint typecheck boundary test
 

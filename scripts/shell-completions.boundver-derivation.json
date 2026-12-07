@@ -1,0 +1,13 @@
+{
+  "schema": "boundver-derivation/v1",
+  "derivation": "shell-completions",
+  "generator": "heldtospec/show-completion/v1",
+  "inputs": {
+    "files": 34,
+    "digest": "30e18f128eaa6686a5e1e9ac1d7dadd323d71ecb6e752b96ddd63bed0c223fdb"
+  },
+  "outputs": {
+    "files": 3,
+    "digest": "568bc9642c7c46eb2228474a7ebfd75ff0191fe9bf927056874a310dce8b78c8"
+  }
+}

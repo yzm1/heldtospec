@@ -2,32 +2,231 @@
   "$schema": "https://raw.githubusercontent.com/yzm1/boundver/v0.16.0/spec/boundary.lock.schema.json",
   "schema": "boundary-lock/v4",
   "config_contract": "boundver-semantic-config/v3",
-  "config_digest": "b0348bb5fde8090c69a70bc2b91c98170a258678e312acefc8f3441c4dfcbcf2",
+  "config_digest": "26ce60268bd2e2e3a9513ce34aa7169854eb9642d4f81ed27c3cd04ea03fb5b5",
   "project": "heldtospec",
   "components": {
     "heldtospec": {
-      "version": null,
+      "version": "0.4.0",
       "path": "src",
       "boundary_provider": "python-exports",
       "boundary_provider_version": "3",
       "boundary_status": "ok",
       "consumers": [
+        "heldtospec-builder",
         "heldtospec-cli",
+        "heldtospec-config",
+        "heldtospec-contracts",
+        "heldtospec-generate",
+        "heldtospec-hooks",
+        "heldtospec-infer",
+        "heldtospec-ingest",
+        "heldtospec-lineage",
         "heldtospec-llm",
         "heldtospec-metrics",
+        "heldtospec-migrate",
         "heldtospec-ml",
+        "heldtospec-output",
+        "heldtospec-scopes",
         "heldtospec-stats",
+        "heldtospec-validation",
         "plugin-template",
         "public-docs",
         "release-automation"
       ],
       "external_consumers": [
+        "plugin-authors",
         "python-api-users"
       ],
       "fingerprints": {
         "exact": "a0cc237dd13e888466a38ac81cdd033bc2f7935c747f17e67b5a45a60e20bffb",
-        "behavior": "4a4255320d8b92669ae9d645e3d9d1ea95c9ee0338c72eedb88d298981ae549d",
-        "boundary": "e23bd369985ab0daa69d50f6b7673925af0a9971cca0e63c75f3e669041f702c",
+        "behavior": "d622db19842b0ee0ce4be3bff515b1c94032b7d3eb3eb6cd939b6c43d91067b7",
+        "boundary": "661d3598f9de4300affa0a779e7e10cbc568d13f1d084d28eb2bc3ca7760237d",
+        "compat": "e3ff151bfa89fa9a132cd7ba700d68786b670481425b08e4ea2f3cbf985a7130"
+      },
+      "semver": {
+        "compat_family": "0",
+        "api_surface": "0.4",
+        "exact_version": "0.4.0"
+      }
+    },
+    "heldtospec-config": {
+      "version": null,
+      "path": "src/heldtospec/config",
+      "boundary_provider": "python-exports",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec",
+        "heldtospec-builder",
+        "heldtospec-cli",
+        "heldtospec-contracts",
+        "heldtospec-generate",
+        "heldtospec-hooks",
+        "heldtospec-ingest",
+        "heldtospec-lineage",
+        "heldtospec-migrate",
+        "heldtospec-scopes",
+        "heldtospec-validation",
+        "json-schemas"
+      ],
+      "external_consumers": [
+        "config-authors",
+        "plugin-authors"
+      ],
+      "fingerprints": {
+        "exact": "eece83e4fb047ccb2e0708d0235e6fa544de0a5348d047dc0570e86886294d5f",
+        "behavior": "96e54d16923adf75f1b4d19d189c4240ba022dff352c779b4e659b3278f18055",
+        "boundary": "7885cbbdbc0ddd728b716d308eadb547b63b8db7d771063949c97a5959b8bb7e",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-ingest": {
+      "version": null,
+      "path": "src/heldtospec/ingest",
+      "boundary_provider": "python-exports",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec",
+        "heldtospec-builder",
+        "heldtospec-cli"
+      ],
+      "external_consumers": [
+        "plugin-authors"
+      ],
+      "fingerprints": {
+        "exact": "633aa8d7f80951bb389a172a75496dc6fbdb87d4526cf64335e472c312a4da71",
+        "behavior": "8076da538bfe32ebf16012156de6336a6f4e5b37b2081f1f37679fa27e1a3eb0",
+        "boundary": "2b79d06eff69c43311194a0391dae3c223fe7439c7d9c2161388304ac3cab829",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-output": {
+      "version": null,
+      "path": "src/heldtospec/output",
+      "boundary_provider": "python-exports",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec",
+        "heldtospec-cli"
+      ],
+      "external_consumers": [
+        "plugin-authors",
+        "python-api-users"
+      ],
+      "fingerprints": {
+        "exact": "62a2b3385c1b62271c1ac345459008a3c741793b47e67bab2b0400e9df95288b",
+        "behavior": "7d126d97656adc93996fcb7409a7f11472d3834d5ea2e09e5bc16960e6d1fc20",
+        "boundary": "1796f6f34d41d3ae85299169f0bd093e29463ea09ace78d4dff24635486e680b",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-scopes": {
+      "version": null,
+      "path": "src/heldtospec/scopes",
+      "boundary_provider": "python-exports",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec",
+        "heldtospec-cli"
+      ],
+      "external_consumers": [
+        "plugin-authors"
+      ],
+      "fingerprints": {
+        "exact": "a320a13bb2f6f7455a06321d33329a40ac972cfaa8f92c0f213188e7f7aec85c",
+        "behavior": "3ef5b85b93203dc8658fe4b3de8f60892f7e37231bce22011e39a2662a068865",
+        "boundary": "f845dc4ecb665eb091b5506722452a3a8ae651dc3a065e9721797c386c1d0bde",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-hooks": {
+      "version": null,
+      "path": "src/heldtospec/hooks",
+      "boundary_provider": "python-exports",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec"
+      ],
+      "external_consumers": [
+        "plugin-authors"
+      ],
+      "fingerprints": {
+        "exact": "212f5b147dc553bbb8a101949da32a8a938d92622546295394f8cbf8a16dbdbd",
+        "behavior": "613b8c445942bcf9f0e4d5cf61573eed29f6ef4581813db0fa52228f650e7a2b",
+        "boundary": "158d206f1355270d883e5d119ef59448ab6e8d6511ad24f9daa898ce4249a753",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-generate": {
+      "version": null,
+      "path": "src/heldtospec/generate",
+      "boundary_provider": "python-exports",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "external_consumers": [
+        "python-api-users"
+      ],
+      "fingerprints": {
+        "exact": "2b54dd13c015add496f3683703a3e0c7958c34926b914e0f71d3285a942b3d9a",
+        "behavior": "ca7401e19172b1397a35ecbc95d9825b7fb1143de869d40ed6fdcb3ed790b0e6",
+        "boundary": "e9dade0e1375f453335c24dcb29108d136cd7fe2a41a237710b3a23cbe6360d0",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-contracts": {
+      "version": null,
+      "path": "src/heldtospec/contracts",
+      "boundary_provider": "python-exports",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "external_consumers": [
+        "contract-authors",
+        "python-api-users"
+      ],
+      "fingerprints": {
+        "exact": "e19d6edf350f899622d6e1bf1d3de556e1158f7b988ba84d2e3bdd9b68c01301",
+        "behavior": "e41cf3f4dbcc45d1cbeee4f1cf74132608aa7b4468018dc7e935cee322589769",
+        "boundary": "89e1edb2e76e3445f7df2be6e1a608186386aba8698e65a5ff3b88f663cff2ae",
         "compat": null
       },
       "semver": {
@@ -44,6 +243,7 @@
       "boundary_status": "ok",
       "consumers": [
         "heldtospec-cli",
+        "heldtospec-contracts",
         "public-docs"
       ],
       "external_consumers": [
@@ -68,16 +268,180 @@
       "boundary_provider_version": "3",
       "boundary_status": "ok",
       "consumers": [
+        "heldtospec",
+        "heldtospec-config",
+        "heldtospec-contracts",
+        "heldtospec-diff",
+        "heldtospec-profile",
         "public-docs",
-        "release-automation"
+        "release-automation",
+        "shell-completions"
       ],
       "external_consumers": [
         "cli-automation"
       ],
       "fingerprints": {
         "exact": "f0c6b27e90c706633f93483b78af4f82fa6d5b5124736959c6a307b1a5b94421",
-        "behavior": "b88f75b18ff415672346e9cdbfd40e6c738f17e12812085d54ee23dd59ad2ed0",
+        "behavior": "31225aaaad3c6a5a27b1264042cef7d59902eaa97f86376e7447ffc5614014d0",
         "boundary": "97f7eee1643c8eede3ae0accc20d3d2ede3a948dcc06acb5ff10018319d8d5e3",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-validation": {
+      "version": null,
+      "path": "src/heldtospec/validation",
+      "boundary_provider": "leaf",
+      "boundary_provider_version": "1",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec",
+        "heldtospec-cli",
+        "heldtospec-config",
+        "heldtospec-output"
+      ],
+      "external_consumers": [],
+      "fingerprints": {
+        "exact": "b0d1a354f78c09705fd39fa6f54c37babc0f5034bcf8e69dbc68d77c375ecb9f",
+        "behavior": "c180afb7151ac08437f18ce5dd215b4696c56be6474fb228ae1f5e410617096c",
+        "boundary": null,
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-infer": {
+      "version": null,
+      "path": "src/heldtospec/infer",
+      "boundary_provider": "leaf",
+      "boundary_provider_version": "1",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec-cli",
+        "heldtospec-contracts"
+      ],
+      "external_consumers": [],
+      "fingerprints": {
+        "exact": "899111b73397d60f0ce8eaeb22d1a28dc683506c76d4a41a725c8d3dd89268a3",
+        "behavior": "112b59217e447db57b7eee9c2e8573df1c4554758d0eb9a6f5e114686d37eafc",
+        "boundary": null,
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-profile": {
+      "version": null,
+      "path": "src/heldtospec/profile",
+      "boundary_provider": "leaf",
+      "boundary_provider_version": "1",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "external_consumers": [],
+      "fingerprints": {
+        "exact": "ae25f9fe7460c7189581ed4be8b9279d0f25ef8d40f275923d6078af14025e01",
+        "behavior": "2e9db0a694df18424bf1de1bd43700a4ab7f211d0f898935ff7eced9b06b6784",
+        "boundary": null,
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-diff": {
+      "version": null,
+      "path": "src/heldtospec/diff",
+      "boundary_provider": "leaf",
+      "boundary_provider_version": "1",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "external_consumers": [],
+      "fingerprints": {
+        "exact": "fef4529c63e8c2020675a8ec543c4bf4ef7afb6f4dd101572296c2c1fb5123e4",
+        "behavior": "bd85daf07f61bab555e9b9b097ede3e1367f0f8561fa3cf4150925b1cd4f19ed",
+        "boundary": null,
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-migrate": {
+      "version": null,
+      "path": "src/heldtospec/migrate",
+      "boundary_provider": "leaf",
+      "boundary_provider_version": "1",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "external_consumers": [],
+      "fingerprints": {
+        "exact": "1cbd9d11d50212804fe2f9110c30008f15e90ff928922bd7f5c5ea45663d0fca",
+        "behavior": "189657af0b612fd4c3051d339d4a33ae0d677db2ee47d1edb3d6dfaae7c5f32f",
+        "boundary": null,
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-builder": {
+      "version": null,
+      "path": "src/heldtospec/builder",
+      "boundary_provider": "leaf",
+      "boundary_provider_version": "1",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "external_consumers": [],
+      "fingerprints": {
+        "exact": "59a9e1f06d4525cdc4fae31eae42280bcab29f68fd6c087f6d87764fe8c46379",
+        "behavior": "19760dacc008e907d49d4de40c8434e0a6dc5c0bc0069ca0093d737b5b67cc5d",
+        "boundary": null,
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "heldtospec-lineage": {
+      "version": null,
+      "path": "src/heldtospec/lineage",
+      "boundary_provider": "leaf",
+      "boundary_provider_version": "1",
+      "boundary_status": "ok",
+      "consumers": [
+        "heldtospec-cli"
+      ],
+      "external_consumers": [],
+      "fingerprints": {
+        "exact": "324962d948c1eef3a4c340d8489dd38d314bd3d410bd722a86f2c4a6306b38fb",
+        "behavior": "33e051e32c2304b5b75d9ef81079a5cf07fccb2ddfc0a71b3c244f4ddcf5e708",
+        "boundary": null,
         "compat": null
       },
       "semver": {
@@ -106,6 +470,12 @@
         "compat_family": "0",
         "api_surface": "0.1",
         "exact_version": "0.1.0"
+      },
+      "vendored_copies": [
+        "examples/plugin-template"
+      ],
+      "vendored_digests": {
+        "examples/plugin-template": "0ef34cb8c4599f9cc6938902b16cfa7c86e6a0670081ee741554a22fdd3c6f3f"
       }
     },
     "heldtospec-llm": {
@@ -120,7 +490,7 @@
       ],
       "fingerprints": {
         "exact": "1deb943819015c06f4ec0b8f6965b6bf9847c1c184c21ee77bf600e5465c48d4",
-        "behavior": "4c31bd18e104bae64cdeb7ddc37c543d25f5eebbbb8fd1d0e120bbbd6e9bb2df",
+        "behavior": "c93a5d73b3166f9bf0d2b04c259c477dd03e879469fa648765d6a45d31b4640d",
         "boundary": "de7fbfb87be3aef97455854ff7bacc82cc5ca2c3e427c3b5676228c59bebb78f",
         "compat": "2716928164535568196370ed98fd89c247d6ad632d9484c202af7085dc3117a9"
       },
@@ -142,7 +512,7 @@
       ],
       "fingerprints": {
         "exact": "9457dcf0acddf3658c387b159a96e01e55641cb32978582cca036b109e7435c3",
-        "behavior": "1d96a4d42bba0489a28429f5070f39eb069548fde44a82b74b878479c605b0a8",
+        "behavior": "2e61ebb527b0874ce932808eabd9ce7e0bc587d70e2918e7d1bc0bd66c5d40bf",
         "boundary": "20d3368224493a60247eef453d0279eb5dfcce941c8ff2354ef9246fb7efb79a",
         "compat": "90bf4511277e5ed3c90f7d999582f8497160641e4e88732c5fc57bec181e5848"
       },
@@ -164,7 +534,7 @@
       ],
       "fingerprints": {
         "exact": "5f2ae55e25fca11827637d0b03632657254d933ff6a655605d4f5f600b848391",
-        "behavior": "482ced86a7c3a23d3ad4dfa14e553509357a8d6e04842baf6da7f6a30727e8e9",
+        "behavior": "c69456455f304abf8294abe733e0c9265fb3b2acdc6fb94eed1628ce16c9ae7a",
         "boundary": "e1a21666589d62233b958973d22bf0efe9133b47e8c99710ba1d39e1beeab833",
         "compat": "be38b09d51ae12fd3c963089c6030f13d44b111ba4f23c382ad2360edf269c89"
       },
@@ -172,6 +542,29 @@
         "compat_family": "0",
         "api_surface": "0.1",
         "exact_version": "0.1.0"
+      }
+    },
+    "json-schemas": {
+      "version": "0.4.0",
+      "path": "docs/schemas",
+      "boundary_provider": "json-canonical",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [],
+      "external_consumers": [
+        "config-authors",
+        "result-consumers"
+      ],
+      "fingerprints": {
+        "exact": "c10e8e4eb4bdeac0dfc0bf871a586bbaff39cfb8252eabedece84fdac8927ce0",
+        "behavior": null,
+        "boundary": "9d8b70ce069e33ec70f82a9b47d57aa5186a94a3a0d7fcd08986155a51f31486",
+        "compat": "daf731bbedc126417bd4840e70925a7912e49f627c11fe2c1e1eef13d38195b1"
+      },
+      "semver": {
+        "compat_family": "0",
+        "api_surface": "0.4",
+        "exact_version": "0.4.0"
       }
     },
     "public-docs": {
@@ -185,9 +578,55 @@
         "documentation-readers"
       ],
       "fingerprints": {
-        "exact": "69a21211e2e4ff75aadf5ebc2a4b9d2c595bdab673f577707fac7438b0c3e584",
+        "exact": "6d4ce681d28f5a0cbe98ea3398dc21dd08afa8940a1461f0584c24ba836468be",
         "behavior": null,
-        "boundary": "2ed646e7723b8209f763956e00ae847c3252bf5166a0989499e40a84b667e3c7",
+        "boundary": "91562cd550185dfc774732162fa428c13e8dce6c678b4ea58ba65d395222e086",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "shell-completions": {
+      "version": null,
+      "path": "completions",
+      "boundary_provider": "path-hash",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [],
+      "external_consumers": [
+        "shell-users"
+      ],
+      "fingerprints": {
+        "exact": "c49b8e2bbd6eca270efb29d33bb1ba465c1647cff923898a3cb908671c613d5c",
+        "behavior": null,
+        "boundary": "33f329740dce12cc02a29c24816edbaee381c1f1cfd312250a89aa512b51d51c",
+        "compat": null
+      },
+      "semver": {
+        "compat_family": null,
+        "api_surface": null,
+        "exact_version": null
+      }
+    },
+    "doc-generators": {
+      "version": null,
+      "path": "scripts",
+      "boundary_provider": "path-hash",
+      "boundary_provider_version": "3",
+      "boundary_status": "ok",
+      "consumers": [
+        "json-schemas",
+        "public-docs",
+        "release-automation"
+      ],
+      "external_consumers": [],
+      "fingerprints": {
+        "exact": "b38f290cab5f2925cb3f41905563afd0999ad7047c2a53abf3be3476dcf2fb16",
+        "behavior": null,
+        "boundary": "1a35d1566ebc16ee7d5668978ebc388728471aa760d106d6c0d6f900bab4f980",
         "compat": null
       },
       "semver": {
@@ -231,7 +670,7 @@
       "fingerprints": {
         "exact": "a9a6b1c3d9f209364047d98480ed59644d6be57cc1c3aa6961372073b4fabe58",
         "behavior": null,
-        "boundary": "129e0a33707eb317f529ea64e09f468f50e0d2bea2a053d410ca7356f7e33a64",
+        "boundary": "31245a041738c08272dfb89daa37b04d6a4d260d197a2b0019b931edd4fcd43b",
         "compat": null
       },
       "semver": {
@@ -273,9 +712,9 @@
         "project-maintainers"
       ],
       "fingerprints": {
-        "exact": "34075e14ea27b5a32d104d59cb8953cec56702d012c79a875c14356c6ef5d272",
+        "exact": "4d67f63a22f57d6fd5768f6173355bd0e6039130f12a17e4bf0b20b2339c442e",
         "behavior": null,
-        "boundary": "d1ef99c40d33c372a8e06bb0aa5cfe79af1291feb2c451d5579e9455c15c1c64",
+        "boundary": "13e8f32e044593cd58c7cc93397a9a15b910099d50f39fbf8976b62564674f92",
         "compat": null
       },
       "semver": {
@@ -292,13 +731,27 @@
       "components": [
         "heldtospec",
         "heldtospec-cli",
-        "heldtospec-metrics"
+        "heldtospec-config",
+        "heldtospec-contracts",
+        "heldtospec-generate",
+        "heldtospec-hooks",
+        "heldtospec-ingest",
+        "heldtospec-metrics",
+        "heldtospec-output",
+        "heldtospec-scopes"
       ],
-      "fingerprint": "ce09ad526b13aed1b184eb772d45bcc9383cb15793c99d3f6041160c450860a1",
+      "fingerprint": "89c0bcf02874f449fd7b4cec984cf40d482eff34bf0ff22ebb5d7e8ae66e003c",
       "component_digests": {
-        "heldtospec": "e23bd369985ab0daa69d50f6b7673925af0a9971cca0e63c75f3e669041f702c",
+        "heldtospec": "661d3598f9de4300affa0a779e7e10cbc568d13f1d084d28eb2bc3ca7760237d",
         "heldtospec-cli": "97f7eee1643c8eede3ae0accc20d3d2ede3a948dcc06acb5ff10018319d8d5e3",
-        "heldtospec-metrics": "da39befbde61eedf1b0155d1cd7d53858607e791e011718c3fbcdceea3f544b5"
+        "heldtospec-config": "7885cbbdbc0ddd728b716d308eadb547b63b8db7d771063949c97a5959b8bb7e",
+        "heldtospec-contracts": "89e1edb2e76e3445f7df2be6e1a608186386aba8698e65a5ff3b88f663cff2ae",
+        "heldtospec-generate": "e9dade0e1375f453335c24dcb29108d136cd7fe2a41a237710b3a23cbe6360d0",
+        "heldtospec-hooks": "158d206f1355270d883e5d119ef59448ab6e8d6511ad24f9daa898ce4249a753",
+        "heldtospec-ingest": "2b79d06eff69c43311194a0391dae3c223fe7439c7d9c2161388304ac3cab829",
+        "heldtospec-metrics": "da39befbde61eedf1b0155d1cd7d53858607e791e011718c3fbcdceea3f544b5",
+        "heldtospec-output": "1796f6f34d41d3ae85299169f0bd093e29463ea09ace78d4dff24635486e680b",
+        "heldtospec-scopes": "f845dc4ecb665eb091b5506722452a3a8ae651dc3a065e9721797c386c1d0bde"
       }
     },
     "core-behavior": {
@@ -306,14 +759,42 @@
       "mode": "behavior",
       "components": [
         "heldtospec",
+        "heldtospec-builder",
         "heldtospec-cli",
-        "heldtospec-metrics"
+        "heldtospec-config",
+        "heldtospec-contracts",
+        "heldtospec-diff",
+        "heldtospec-generate",
+        "heldtospec-hooks",
+        "heldtospec-infer",
+        "heldtospec-ingest",
+        "heldtospec-lineage",
+        "heldtospec-metrics",
+        "heldtospec-migrate",
+        "heldtospec-output",
+        "heldtospec-profile",
+        "heldtospec-scopes",
+        "heldtospec-validation"
       ],
-      "fingerprint": "1d4a35392b87f3b8debc96440253a6ce4199ad4878cd7a08b32c6db1cc22bfa1",
+      "fingerprint": "c143331b5bfee41243d6038e04696024d505d4a4d2665c5a33a54758e4624bf3",
       "component_digests": {
-        "heldtospec": "4a4255320d8b92669ae9d645e3d9d1ea95c9ee0338c72eedb88d298981ae549d",
-        "heldtospec-cli": "b88f75b18ff415672346e9cdbfd40e6c738f17e12812085d54ee23dd59ad2ed0",
-        "heldtospec-metrics": "e2668167d2ff981d238b42812e3a435acb09833c50a34409bce9fb983db188f8"
+        "heldtospec": "d622db19842b0ee0ce4be3bff515b1c94032b7d3eb3eb6cd939b6c43d91067b7",
+        "heldtospec-builder": "19760dacc008e907d49d4de40c8434e0a6dc5c0bc0069ca0093d737b5b67cc5d",
+        "heldtospec-cli": "31225aaaad3c6a5a27b1264042cef7d59902eaa97f86376e7447ffc5614014d0",
+        "heldtospec-config": "96e54d16923adf75f1b4d19d189c4240ba022dff352c779b4e659b3278f18055",
+        "heldtospec-contracts": "e41cf3f4dbcc45d1cbeee4f1cf74132608aa7b4468018dc7e935cee322589769",
+        "heldtospec-diff": "bd85daf07f61bab555e9b9b097ede3e1367f0f8561fa3cf4150925b1cd4f19ed",
+        "heldtospec-generate": "ca7401e19172b1397a35ecbc95d9825b7fb1143de869d40ed6fdcb3ed790b0e6",
+        "heldtospec-hooks": "613b8c445942bcf9f0e4d5cf61573eed29f6ef4581813db0fa52228f650e7a2b",
+        "heldtospec-infer": "112b59217e447db57b7eee9c2e8573df1c4554758d0eb9a6f5e114686d37eafc",
+        "heldtospec-ingest": "8076da538bfe32ebf16012156de6336a6f4e5b37b2081f1f37679fa27e1a3eb0",
+        "heldtospec-lineage": "33e051e32c2304b5b75d9ef81079a5cf07fccb2ddfc0a71b3c244f4ddcf5e708",
+        "heldtospec-metrics": "e2668167d2ff981d238b42812e3a435acb09833c50a34409bce9fb983db188f8",
+        "heldtospec-migrate": "189657af0b612fd4c3051d339d4a33ae0d677db2ee47d1edb3d6dfaae7c5f32f",
+        "heldtospec-output": "7d126d97656adc93996fcb7409a7f11472d3834d5ea2e09e5bc16960e6d1fc20",
+        "heldtospec-profile": "2e9db0a694df18424bf1de1bd43700a4ab7f211d0f898935ff7eced9b06b6784",
+        "heldtospec-scopes": "3ef5b85b93203dc8658fe4b3de8f60892f7e37231bce22011e39a2662a068865",
+        "heldtospec-validation": "c180afb7151ac08437f18ce5dd215b4696c56be6474fb228ae1f5e410617096c"
       }
     },
     "satellite-compat": {
@@ -339,11 +820,11 @@
         "heldtospec-ml",
         "heldtospec-stats"
       ],
-      "fingerprint": "14af482fd56ad367599945be83b78c7a16992c1e0b28289fdba6c9769c8ac513",
+      "fingerprint": "0882523e8e2d743ae7a16ba1d4a26cfd0f247097dc65bae229cb5cc48e846ac1",
       "component_digests": {
-        "heldtospec-llm": "4c31bd18e104bae64cdeb7ddc37c543d25f5eebbbb8fd1d0e120bbbd6e9bb2df",
-        "heldtospec-ml": "1d96a4d42bba0489a28429f5070f39eb069548fde44a82b74b878479c605b0a8",
-        "heldtospec-stats": "482ced86a7c3a23d3ad4dfa14e553509357a8d6e04842baf6da7f6a30727e8e9"
+        "heldtospec-llm": "c93a5d73b3166f9bf0d2b04c259c477dd03e879469fa648765d6a45d31b4640d",
+        "heldtospec-ml": "2e61ebb527b0874ce932808eabd9ce7e0bc587d70e2918e7d1bc0bd66c5d40bf",
+        "heldtospec-stats": "c69456455f304abf8294abe733e0c9265fb3b2acdc6fb94eed1628ce16c9ae7a"
       }
     },
     "plugin-contract": {
@@ -363,23 +844,41 @@
       "components": [
         "heldtospec",
         "heldtospec-cli",
+        "heldtospec-config",
+        "heldtospec-contracts",
+        "heldtospec-generate",
+        "heldtospec-hooks",
+        "heldtospec-ingest",
         "heldtospec-llm",
         "heldtospec-metrics",
         "heldtospec-ml",
+        "heldtospec-output",
+        "heldtospec-scopes",
         "heldtospec-stats",
+        "json-schemas",
         "plugin-template",
-        "public-docs"
+        "public-docs",
+        "shell-completions"
       ],
-      "fingerprint": "3337724c09a752ee53bf421663878db791b7e07a235cf0033c425ee1d78032f2",
+      "fingerprint": "58a844f2b0beca237ef0d2ac31fa954d0abd7c3e8151246f74c2c2de5df1d019",
       "component_digests": {
-        "heldtospec": "e23bd369985ab0daa69d50f6b7673925af0a9971cca0e63c75f3e669041f702c",
+        "heldtospec": "661d3598f9de4300affa0a779e7e10cbc568d13f1d084d28eb2bc3ca7760237d",
         "heldtospec-cli": "97f7eee1643c8eede3ae0accc20d3d2ede3a948dcc06acb5ff10018319d8d5e3",
+        "heldtospec-config": "7885cbbdbc0ddd728b716d308eadb547b63b8db7d771063949c97a5959b8bb7e",
+        "heldtospec-contracts": "89e1edb2e76e3445f7df2be6e1a608186386aba8698e65a5ff3b88f663cff2ae",
+        "heldtospec-generate": "e9dade0e1375f453335c24dcb29108d136cd7fe2a41a237710b3a23cbe6360d0",
+        "heldtospec-hooks": "158d206f1355270d883e5d119ef59448ab6e8d6511ad24f9daa898ce4249a753",
+        "heldtospec-ingest": "2b79d06eff69c43311194a0391dae3c223fe7439c7d9c2161388304ac3cab829",
         "heldtospec-llm": "de7fbfb87be3aef97455854ff7bacc82cc5ca2c3e427c3b5676228c59bebb78f",
         "heldtospec-metrics": "da39befbde61eedf1b0155d1cd7d53858607e791e011718c3fbcdceea3f544b5",
         "heldtospec-ml": "20d3368224493a60247eef453d0279eb5dfcce941c8ff2354ef9246fb7efb79a",
+        "heldtospec-output": "1796f6f34d41d3ae85299169f0bd093e29463ea09ace78d4dff24635486e680b",
+        "heldtospec-scopes": "f845dc4ecb665eb091b5506722452a3a8ae651dc3a065e9721797c386c1d0bde",
         "heldtospec-stats": "e1a21666589d62233b958973d22bf0efe9133b47e8c99710ba1d39e1beeab833",
+        "json-schemas": "9d8b70ce069e33ec70f82a9b47d57aa5186a94a3a0d7fcd08986155a51f31486",
         "plugin-template": "333e3814fd0ce5528b689367bd220a4991e62f5abc30c7f3008365a8a2848afa",
-        "public-docs": "2ed646e7723b8209f763956e00ae847c3252bf5166a0989499e40a84b667e3c7"
+        "public-docs": "91562cd550185dfc774732162fa428c13e8dce6c678b4ea58ba65d395222e086",
+        "shell-completions": "33f329740dce12cc02a29c24816edbaee381c1f1cfd312250a89aa512b51d51c"
       }
     },
     "release-integrity": {
@@ -388,15 +887,55 @@
       "components": [
         "benchmark-contract",
         "ci-tool-profile",
+        "doc-generators",
         "quality-tooling",
         "release-automation"
       ],
-      "fingerprint": "69ce8ce612110277d807a430604f464fe9ed60a8caaad524e6fd559c8311489f",
+      "fingerprint": "a1077795d3061c6ff83e53dac12ef6be516898742af35d31f127f68e35486096",
       "component_digests": {
         "benchmark-contract": "1723849af2682059a05397c98007a87ec375fc92d1cffa582d07b394359b58df",
         "ci-tool-profile": "a7781c79588cbb6ac71c25c83c54c2ec0e23c96685b1e9209085cf7ac08f0fbb",
+        "doc-generators": "b38f290cab5f2925cb3f41905563afd0999ad7047c2a53abf3be3476dcf2fb16",
         "quality-tooling": "a9a6b1c3d9f209364047d98480ed59644d6be57cc1c3aa6961372073b4fabe58",
-        "release-automation": "34075e14ea27b5a32d104d59cb8953cec56702d012c79a875c14356c6ef5d272"
+        "release-automation": "4d67f63a22f57d6fd5768f6173355bd0e6039130f12a17e4bf0b20b2339c442e"
+      }
+    },
+    "plugin-surfaces": {
+      "description": "Everything a third-party plugin imports or is discovered through.",
+      "mode": "boundary",
+      "components": [
+        "heldtospec",
+        "heldtospec-config",
+        "heldtospec-hooks",
+        "heldtospec-ingest",
+        "heldtospec-metrics",
+        "heldtospec-output",
+        "heldtospec-scopes",
+        "plugin-template"
+      ],
+      "fingerprint": "730195089e6b73d77f1d7345c6015f99c0c2c0dc7c40a2d4c40420e51442930f",
+      "component_digests": {
+        "heldtospec": "661d3598f9de4300affa0a779e7e10cbc568d13f1d084d28eb2bc3ca7760237d",
+        "heldtospec-config": "7885cbbdbc0ddd728b716d308eadb547b63b8db7d771063949c97a5959b8bb7e",
+        "heldtospec-hooks": "158d206f1355270d883e5d119ef59448ab6e8d6511ad24f9daa898ce4249a753",
+        "heldtospec-ingest": "2b79d06eff69c43311194a0391dae3c223fe7439c7d9c2161388304ac3cab829",
+        "heldtospec-metrics": "da39befbde61eedf1b0155d1cd7d53858607e791e011718c3fbcdceea3f544b5",
+        "heldtospec-output": "1796f6f34d41d3ae85299169f0bd093e29463ea09ace78d4dff24635486e680b",
+        "heldtospec-scopes": "f845dc4ecb665eb091b5506722452a3a8ae651dc3a065e9721797c386c1d0bde",
+        "plugin-template": "333e3814fd0ce5528b689367bd220a4991e62f5abc30c7f3008365a8a2848afa"
+      }
+    },
+    "published-artifacts": {
+      "description": "Machine-readable artifacts users install or validate against: JSON Schemas and shell completions.",
+      "mode": "boundary",
+      "components": [
+        "json-schemas",
+        "shell-completions"
+      ],
+      "fingerprint": "1fc3956a5f4deae0cc44df25cf6c50fc48f36f1e1dc5483f0ec77afb5a13b56d",
+      "component_digests": {
+        "json-schemas": "9d8b70ce069e33ec70f82a9b47d57aa5186a94a3a0d7fcd08986155a51f31486",
+        "shell-completions": "33f329740dce12cc02a29c24816edbaee381c1f1cfd312250a89aa512b51d51c"
       }
     }
   }

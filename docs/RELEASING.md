@@ -25,7 +25,9 @@ same commit in both places. Resolve divergence before tagging.
 1. Work from `main` and finish the `Unreleased` changelog entries.
 2. Set the same version in `pyproject.toml`, the changelog release heading, and
    the eventual `v<version>` tag.
-3. Regenerate intentional Boundver changes with Boundver 0.19.0:
+3. Regenerate intentional Boundver changes with Boundver 0.19.0. The version
+   bump alone moves the gated `compat` facet of `heldtospec` and
+   `json-schemas`, so every release needs this step:
 
    ```bash
    python -m boundver validate-config

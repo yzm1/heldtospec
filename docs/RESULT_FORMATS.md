@@ -19,7 +19,7 @@ this envelope and include fields such as:
 - run metadata when the CLI populated it.
 
 The current envelope version is `2.0`. See [API versioning](API_VERSIONING.md)
-and the checked-in [result JSON Schema](heldtospec-result-schema.json).
+and the checked-in [result JSON Schema](schemas/heldtospec-result-schema.json).
 
 Configure an envelope written to disk:
 

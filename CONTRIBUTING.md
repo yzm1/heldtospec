@@ -254,8 +254,10 @@ python -m heldtospec -c examples/ex_basic.yaml --validate-config
 - Keep a pull request focused on one coherent change.
 - Add regression coverage for behavior changes and bug fixes.
 - Update examples and documentation in the same change as a public interface.
-- Regenerate `docs/heldtospec-config-schema.json` when `RootConfig` changes; the
-  documentation-accuracy test enforces an exact match.
+- Run `make derived` when you change the config model, the CLI parser or a
+  generator. It regenerates the configuration JSON Schema, `docs/CLI.md` and the
+  shell completions, and records the Boundver receipts for them; the tests
+  enforce an exact match and `boundver verify` rejects a stale receipt.
 - Regenerate the Boundver lock only for an intentional public-boundary change,
   and explain the compatibility impact in the pull request.
 - Do not weaken or skip a failing quality gate to make a change pass.

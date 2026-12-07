@@ -12,7 +12,15 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from hypothesis import settings
 from hypothesis import strategies as st
+
+# No per-example deadline. Under xdist the first example of a test pays for
+# imports and warm-up: 355 ms against the 200 ms default, then under 1 ms. That
+# failed tests at random for speed, which none of them claims. Five property
+# files had already turned it off one by one.
+settings.register_profile("heldtospec", deadline=None)
+settings.load_profile("heldtospec")
 
 # --- Directory Fixtures (Unchanged) ---
 

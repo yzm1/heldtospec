@@ -4,7 +4,7 @@ A minimal example demonstrating how to create a HeldToSpec plugin package.
 
 **Target HeldToSpec series:** 0.4.x
 
-> **📖 Documentation:** See [docs/PLUGIN_API_VERSIONING.md](../../docs/PLUGIN_API_VERSIONING.md) for versioning strategy
+> **📖 Documentation:** See the [HeldToSpec plugin compatibility guide](https://github.com/yzm1/heldtospec/blob/main/docs/PLUGIN_API_VERSIONING.md) for the versioning strategy.
 
 ## Overview
 

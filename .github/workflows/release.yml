@@ -100,7 +100,7 @@ jobs:
 
           from heldtospec import RootConfig, ValidationResult
 
-          with open("docs/heldtospec-config-schema.json", encoding="utf-8") as stream:
+          with open("docs/schemas/heldtospec-config-schema.json", encoding="utf-8") as stream:
               checked_in = json.load(stream)
           generated = RootConfig.model_json_schema(
               by_alias=True,

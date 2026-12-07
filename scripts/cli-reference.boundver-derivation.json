@@ -1,0 +1,13 @@
+{
+  "schema": "boundver-derivation/v1",
+  "derivation": "cli-reference",
+  "generator": "heldtospec/generate_cli_reference/v1",
+  "inputs": {
+    "files": 35,
+    "digest": "4a1308f9bc7058504137a8cc2e385bbca0414014e2f36fa0f4f09295ebf15c12"
+  },
+  "outputs": {
+    "files": 1,
+    "digest": "9862b6f769d68d104c15fe61b3f10ed33553f2aef45106e3f05612bf893221e5"
+  }
+}
