@@ -254,3 +254,43 @@ class TestAScopeStaysReachableForGlobalCleanup:
         registry.cleanup_all()
 
         assert released == [], "a replaced scope was cleaned up anyway"
+
+
+class TestWhenARouteIsUnavailable:
+    """Each route answers None when it cannot read, and the caller moves on."""
+
+    def test_without_psutil_that_route_declines(self, monkeypatch):
+        monkeypatch.setitem(sys.modules, "psutil", None)
+
+        assert resources._rss_from_psutil() is None
+
+    def test_a_psutil_that_cannot_read_the_process_declines(self, monkeypatch):
+        """psutil.Error, or a sandbox that hides the process."""
+
+        def _denied():
+            raise PermissionError("process hidden")
+
+        fake = SimpleNamespace(Process=_denied)
+        monkeypatch.setitem(sys.modules, "psutil", fake)
+
+        assert resources._rss_from_psutil() is None
+
+    def test_without_resource_that_route_declines(self, monkeypatch):
+        """Windows has no `resource` module."""
+        monkeypatch.setitem(sys.modules, "resource", None)
+
+        assert resources._peak_rss_from_getrusage() is None
+
+    def test_with_no_route_at_all_the_reading_is_zero(self, monkeypatch):
+        """Zero, which callers treat as "unknown", rather than a crash."""
+        for route in ("_rss_from_proc", "_rss_from_psutil", "_peak_rss_from_getrusage"):
+            monkeypatch.setattr(resources, route, lambda: None)
+
+        assert resources.get_current_memory_usage() == 0
+
+    def test_the_first_route_that_answers_wins(self, monkeypatch):
+        monkeypatch.setattr(resources, "_rss_from_proc", lambda: None)
+        monkeypatch.setattr(resources, "_rss_from_psutil", lambda: 7)
+        monkeypatch.setattr(resources, "_peak_rss_from_getrusage", lambda: 9)
+
+        assert resources.get_current_memory_usage() == 7

@@ -38,8 +38,8 @@
         "python-api-users"
       ],
       "fingerprints": {
-        "exact": "858d9931a86f3e6c296c333f03f9ea412529292e14b257b6bf9f73683cc6d0ed",
-        "behavior": "eacdb81e825be1cbd365713c314c0a02a4dda05df89b9b75643aaac58afcf565",
+        "exact": "7ec63c2d3daff707ce97192098649a6af4967e0f5fbbf2376afb19e2f2fc1270",
+        "behavior": "1204e15aa9c1453f3fa1080b3ba8545ba37b8ea31536631a4b3f5ed77b54f24e",
         "boundary": "f0a7c2954618f7f8f1ad5f464d5daf651ab7fb28a6e8483a36a2d8e0f29de256",
         "compat": "e3ff151bfa89fa9a132cd7ba700d68786b670481425b08e4ea2f3cbf985a7130"
       },
@@ -126,8 +126,8 @@
         "python-api-users"
       ],
       "fingerprints": {
-        "exact": "92333934870f03d3a3cae2b642267e689bde06adeebeaa074ed538113113176f",
-        "behavior": "fa66b8f77ea3301c95ba61c348eaa3e680370433572012f15ce7e8f3b1e5b233",
+        "exact": "00c566a8ba3920403c5cf3e75e4728f1e52e6276046cb694ec208c221e4c285f",
+        "behavior": "05c042b629a9293d98e0b5395a888324e1d371193480f3729329a1c3aa633af8",
         "boundary": "1796f6f34d41d3ae85299169f0bd093e29463ea09ace78d4dff24635486e680b",
         "compat": null
       },
@@ -776,9 +776,9 @@
         "heldtospec-scopes",
         "heldtospec-validation"
       ],
-      "fingerprint": "b8f7bf625a2eff4a58c1f43b99a3c82526b83b576e35d33fdfea3a1003d5cd25",
+      "fingerprint": "8f08ae5627ff064786e2c807b0f8e646e3534bf8a8caf9b4709050b9bd426c35",
       "component_digests": {
-        "heldtospec": "eacdb81e825be1cbd365713c314c0a02a4dda05df89b9b75643aaac58afcf565",
+        "heldtospec": "1204e15aa9c1453f3fa1080b3ba8545ba37b8ea31536631a4b3f5ed77b54f24e",
         "heldtospec-builder": "21b03a2f91108a75802aad50bf66499ca1c3a8d82c2663e289d1af3fae5f3e22",
         "heldtospec-cli": "e1bf0a88654560134d1a91acd8d9175717ff35fbe2b17cf8ae5c4d0b04ad94b3",
         "heldtospec-config": "96e54d16923adf75f1b4d19d189c4240ba022dff352c779b4e659b3278f18055",
@@ -791,7 +791,7 @@
         "heldtospec-lineage": "33e051e32c2304b5b75d9ef81079a5cf07fccb2ddfc0a71b3c244f4ddcf5e708",
         "heldtospec-metrics": "e2668167d2ff981d238b42812e3a435acb09833c50a34409bce9fb983db188f8",
         "heldtospec-migrate": "189657af0b612fd4c3051d339d4a33ae0d677db2ee47d1edb3d6dfaae7c5f32f",
-        "heldtospec-output": "fa66b8f77ea3301c95ba61c348eaa3e680370433572012f15ce7e8f3b1e5b233",
+        "heldtospec-output": "05c042b629a9293d98e0b5395a888324e1d371193480f3729329a1c3aa633af8",
         "heldtospec-profile": "2e9db0a694df18424bf1de1bd43700a4ab7f211d0f898935ff7eced9b06b6784",
         "heldtospec-scopes": "3ef5b85b93203dc8658fe4b3de8f60892f7e37231bce22011e39a2662a068865",
         "heldtospec-validation": "c180afb7151ac08437f18ce5dd215b4696c56be6474fb228ae1f5e410617096c"

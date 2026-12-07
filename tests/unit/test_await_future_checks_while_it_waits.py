@@ -128,3 +128,26 @@ def test_a_worker_that_died_on_its_own_reports_its_own_error():
         _await_future(
             _Failed(BrokenPipeError("worker vanished")), None, CancellationToken()
         )
+
+
+def test_a_worker_interrupted_inside_a_metric_reports_the_cancellation():
+    """Pool workers catch KeyboardInterrupt from the task and send it back
+    through the future. Uncaught, it reached `__main__` and a Ctrl-C on a
+    parallel run exited 130 or 9 depending on where the worker was."""
+    token = CancellationToken()
+    token.cancel()
+
+    # Caught here, or a regression would interrupt the whole pytest session
+    # instead of failing this test.
+    try:
+        with pytest.raises(OperationCancelledError):
+            _await_future(_Failed(KeyboardInterrupt()), None, token)
+    except KeyboardInterrupt:
+        pytest.fail("the worker's KeyboardInterrupt escaped a cancelled run")
+
+
+def test_an_interrupt_without_a_cancellation_is_not_swallowed():
+    """No token was cancelled, so nothing asked for a clean stop: the
+    interrupt keeps going rather than turning into a cancellation."""
+    with pytest.raises(KeyboardInterrupt):
+        _await_future(_Failed(KeyboardInterrupt()), None, CancellationToken())

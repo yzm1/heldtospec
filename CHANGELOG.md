@@ -129,6 +129,12 @@ status and verification evidence.
   sharing it; Iceberg `file://` metadata locations resolve to a local path;
   and `init` with no terminal names `--non-interactive`, although Windows'
   `NUL` device reports itself as one.
+- Ctrl-C on a `--parallel` run exits 9 (cancelled) consistently. A worker
+  interrupted inside a metric sent its `KeyboardInterrupt` back to the parent,
+  which then exited 130, the code for an interrupt before any run started.
+- The "Results written to" line no longer wraps a long path mid-name. Without
+  a terminal the console is 120 columns, and the file name a reader copied
+  from a CI log was split across two lines.
 - `file_mode` is refused on Windows with a configuration error. Windows sets
   file permissions with ACLs, so the mode was silently ignored.
 
