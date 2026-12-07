@@ -37,7 +37,7 @@ keywords = ["data quality", "data validation", "data contracts", "quality gates"
 dependencies = [
     # Polars 2.2 fails the suite: stddev loses precision under a large offset,
     # streaming results stop being deterministic, and Iceberg reads fail.
-    "polars[pyarrow]>=1.29,<2",
+    "polars[pyarrow]>=1.29,<3",
     "numpy>=1.24",  # Required by the built-in data generator imported by the CLI
     "pydantic>=2.11",
     "pyyaml>=6.0",
