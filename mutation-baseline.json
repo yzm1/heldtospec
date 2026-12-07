@@ -744,17 +744,17 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
-      "src/heldtospec/schema_cache.py": "2b14de9948c09bb6209933b752473bac1bd1a14648940626908e6a2b679e3f6f",
+      "src/heldtospec/schema_cache.py": "4bd78160baaeaa8eb7ee98590478b4a596eb27870405e24be547d1e416904d6d",
       "tests/integration/test_schema_cache_covers_every_text_format.py": "cf880aed0176bde603f8e40dcd93443d6c1d5a924ca3451a50656159adcbbe68",
       "tests/unit/test_fips_safe_hashing.py": "c0105f4448d6ee4ec2266da0c8fe65ae8477cd55427642927917f1be5e06d1f4",
       "tests/unit/test_ingest_schema_cache_not_poisoned.py": "14ff0bfe48e35c3a7211903e8eda05a30d244b4fd56e4c55d39d863c21318c8b",
       "tests/unit/test_schema_cache_integration.py": "c952aebd9bd05760261f02f63bb30a5f53264899005fc6079fa85408e926ddc9",
-      "tests/unit/test_schema_cache_staleness.py": "e80f3aab02dd4af6b042596e00cabf74953a76a12b611a0b1b3f3b5b29c252bc"
+      "tests/unit/test_schema_cache_staleness.py": "81385692a0f19eeb82138044a2eb7bee33d77d2c463da6ac20ac92fffb4dd97c"
     },
-    "killed": 22,
+    "killed": 29,
     "measured_at": "2026-12-07",
     "module": "src/heldtospec/schema_cache.py",
-    "mutants": 22,
+    "mutants": 29,
     "reach": [
       "tests/integration/test_schema_cache_covers_every_text_format.py",
       "tests/unit/test_fips_safe_hashing.py",
