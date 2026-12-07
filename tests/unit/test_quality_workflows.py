@@ -347,14 +347,20 @@ def test_ci_executables_are_exactly_pinned():
         .read_text(encoding="utf-8")
         .splitlines()
     )
-    pins = {line for line in requirements if line and not line.startswith("#")}
+    pins = [line for line in requirements if line and not line.startswith("#")]
 
-    assert pins == {
-        "diff-cover==10.5.1",
-        "filelock==4.3.3",
-        "pip-audit==2.10.1",
-        "pytest-cov==7.1.0",
-    }
+    # Exact, not a range: a gate whose tool can change under it is not a gate.
+    # The versions themselves are Dependabot's to move, so they are not
+    # repeated here, where every bump would have to be made twice.
+    assert all(re.fullmatch(r"[a-z0-9-]+==[0-9]+(\.[0-9]+)*", pin) for pin in pins), (
+        pins
+    )
+    assert sorted(pin.partition("==")[0] for pin in pins) == [
+        "diff-cover",
+        "filelock",
+        "pip-audit",
+        "pytest-cov",
+    ]
 
 
 def test_release_publishing_is_manual_protected_and_uses_verified_files():

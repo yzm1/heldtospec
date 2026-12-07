@@ -3,6 +3,7 @@
 import logging
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 
@@ -30,10 +31,21 @@ def _mask_webhook_url(url: str) -> str:
     `hooks.slack-gov.com` (GovSlack) and not a relay or proxy, both of which
     fell through to the no-op with the token intact. `_redact_url` keeps scheme
     and host and drops the rest, so it is safe for any host.
+
+    The special case compares the parsed host, not a substring: a relay URL
+    that merely mentions `hooks.slack.com` in its path or query is not Slack,
+    and the log line should name the host it really went to.
     """
-    if "hooks.slack.com" in url:
+    if _host(url) == "hooks.slack.com":
         return "https://hooks.slack.com/services/***"
     return _redact_url(url)
+
+
+def _host(url: str) -> str:
+    try:
+        return urlsplit(url).hostname or ""
+    except ValueError:
+        return ""
 
 
 def _mrkdwn(text: object) -> str:

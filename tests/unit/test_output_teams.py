@@ -163,6 +163,37 @@ class TestTheWebhookTokenNeverReachesTheLog:
         ):
             assert TOKEN not in _mask_webhook_url(url)
 
+    def test_a_host_that_only_mentions_office_com_keeps_its_own_name(self):
+        """The special case once matched `office.com` anywhere in the URL, so
+        a relay was logged as if it were Teams."""
+        from heldtospec.output.teams import _mask_webhook_url
+
+        teams = "https://***.office.com/webhook/***"
+        for url in (
+            f"https://relay.example/outlook.office.com/{TOKEN}",
+            "https://relay.example/?next=tenant.webhook.office.com",
+            f"https://outlook.office.com.relay.example/webhook/{TOKEN}",
+            f"https://evilwebhook.office.com/webhookb2/{TOKEN}",
+        ):
+            masked = _mask_webhook_url(url)
+            assert TOKEN not in masked
+            assert masked != teams, url
+
+    def test_the_teams_hosts_are_recognised_in_any_case(self):
+        from heldtospec.output.teams import _mask_webhook_url
+
+        teams = "https://***.office.com/webhook/***"
+        assert _mask_webhook_url(f"https://Outlook.Office.com/webhook/{TOKEN}") == teams
+        assert (
+            _mask_webhook_url(f"https://Tenant.WEBHOOK.office.com/webhookb2/{TOKEN}")
+            == teams
+        )
+
+    def test_an_unparseable_url_is_still_masked(self):
+        from heldtospec.output.teams import _mask_webhook_url
+
+        assert TOKEN not in _mask_webhook_url(f"https://[outlook.office.com/{TOKEN}")
+
     def test_an_arbitrary_relay_host_is_masked(self):
         """The fallback was `_mask_credentials`, a no-op for path-borne
         secrets, so a proxy or relay leaked the token in full."""

@@ -641,6 +641,32 @@ class TestTheWebhookTokenNeverReachesTheLog:
         url = "https://hooks.slack-gov.com/services/T0/B0/XXXXsecretTOKEN"
         assert "XXXXsecretTOKEN" not in _mask_webhook_url(url)
 
+    def test_a_host_that_only_mentions_slack_keeps_its_own_name(self):
+        """The special case once matched `hooks.slack.com` anywhere in the
+        URL, so a relay was logged as if it were Slack."""
+        from heldtospec.output.slack import _mask_webhook_url
+
+        for url in (
+            "https://relay.example/hooks.slack.com/XXXXsecretTOKEN",
+            "https://relay.example/?next=hooks.slack.com",
+            "https://hooks.slack.com.relay.example/services/XXXXsecretTOKEN",
+        ):
+            masked = _mask_webhook_url(url)
+            assert masked.startswith("https://") and "XXXXsecretTOKEN" not in masked
+            assert masked != "https://hooks.slack.com/services/***", url
+
+    def test_the_slack_host_is_recognised_in_any_case(self):
+        from heldtospec.output.slack import _mask_webhook_url
+
+        url = "https://HOOKS.Slack.com/services/T0/B0/XXXXsecretTOKEN"
+        assert _mask_webhook_url(url) == "https://hooks.slack.com/services/***"
+
+    def test_an_unparseable_url_is_still_masked(self):
+        from heldtospec.output.slack import _mask_webhook_url
+
+        masked = _mask_webhook_url("https://[hooks.slack.com/XXXXsecretTOKEN")
+        assert "XXXXsecretTOKEN" not in masked
+
     def test_an_arbitrary_relay_host_is_masked(self):
         from heldtospec.output.slack import _mask_webhook_url
 

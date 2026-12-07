@@ -30,3 +30,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # The image's Python moves only with the supported range in
+      # pyproject.toml (3.10-3.14), not whenever a newer interpreter ships.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

@@ -3,6 +3,7 @@
 import logging
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 
@@ -21,13 +22,22 @@ def _mask_webhook_url(url: str) -> str:
     # Both forms are live: the classic outlook.office.com/webhook/... and the
     # newer <tenant>.webhook.office.com/webhookb2/.... Only the latter was
     # covered, so a classic Teams webhook - which IS the credential - was
-    # logged in full.
-    if "webhook.office.com" in url or "outlook.office.com" in url:
+    # logged in full. The parsed host is compared, not a substring, so a relay
+    # URL that only mentions office.com in its path keeps its real host.
+    host = _host(url)
+    if host == "outlook.office.com" or host.endswith(".webhook.office.com"):
         return "https://***.office.com/webhook/***"
     # The fallback was `_mask_credentials`, which is a no-op for this shape: it
     # masks `user:pass@host` and `key=value`, and a webhook's secret is a path
     # segment. Any relay or proxy host therefore leaked the token in full.
     return _redact_url(url)
+
+
+def _host(url: str) -> str:
+    try:
+        return urlsplit(url).hostname or ""
+    except ValueError:
+        return ""
 
 
 def _card_text(text: object) -> str:
