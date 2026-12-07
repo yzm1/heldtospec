@@ -15,7 +15,7 @@
 # - F008: Missing credit_score (null value in numeric feature)
 # - F009: is_active=0 but has transactions (inconsistency)
 # - F017: credit_score=-50 (impossible FICO score)
-# - F017, F009: Very recent customers with low engagement
+# - F017, F009: Youngest accounts in the set (155 and 180 days) with low engagement
 
 data_sources:
   - name: features

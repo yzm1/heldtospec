@@ -131,17 +131,17 @@ def test_output_entry_without_type_fails_preflight():
 
 @pytest.mark.parametrize(
     "example",
-    ["ex_custom_outputs.yaml", "ex_join_validation.yaml", "ex_slack_output.yaml"],
+    ["ex_custom_outputs.yaml", "ex_slack_output.yaml"],
 )
 def test_shipped_examples_with_outputs_parse_and_dispatch(example):
-    """The three shipped examples that use `outputs:` all crashed before.
+    """The shipped examples that use `outputs:` crashed before.
 
     Run them in --validate-config mode: it exercises config loading of the
     outputs block without needing their data files or live webhooks.
     """
     repo_root = Path(__file__).resolve().parents[2]
     example_path = repo_root / "examples" / example
-    # Asserted, not skipped. These three are named here because they are the
+    # Asserted, not skipped. These two are named here because they are the
     # shipped examples that use `outputs:`; if one is renamed or removed this
     # test would otherwise report success while covering fewer of them than it
     # claims. An over-broad exclusion in the examples sweep is exactly how the

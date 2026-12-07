@@ -109,6 +109,9 @@ def test_nulls_do_not_break_a_metric(metric_name, label, values):
 @given(values=st.lists(st_float_values, min_size=0, max_size=200))
 @settings(
     max_examples=50,
+    # Each example runs every registered metric, about 250 ms under xdist:
+    # the 200 ms default deadline failed it for speed, which is not the claim.
+    deadline=None,
     suppress_health_check=[
         HealthCheck.function_scoped_fixture,
         HealthCheck.too_slow,

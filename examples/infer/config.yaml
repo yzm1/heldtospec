@@ -12,70 +12,87 @@ validate:
 - name: inferred_schema_check
   dataset: main
   scope: table
+  thresholds:
+    schema_match:
+      min: 1.0
   checks:
   - name: schema_match
     parameters:
       expected_schema:
-        id: integer
-        name: string
-        department: string
-        salary: integer
-        joined_date: string
+        id: Int64
+        name: String
+        department: String
+        salary: Int64
+        joined_date: String
 - name: check_completeness
   dataset: main
   scope: each_column
-  checks: []
-  columns:
-    id:
-    - &id001
-      name: column_null_percentage
-      parameters: {}
-    name:
-    - *id001
-    department:
-    - *id001
-    salary:
-    - *id001
-    joined_date:
-    - *id001
+  thresholds:
+    column_null_percentage:
+      max: 1.0
+  column_metrics:
+  - cols:
+    - id
+    - name
+    - department
+    - salary
+    - joined_date
+    metrics:
+    - column_null_percentage
 - name: id_uniqueness
   dataset: main
   scope: each_column
-  checks: []
-  columns:
-    id:
-    - name: column_uniqueness_percentage
-      parameters: {}
+  thresholds:
+    column_uniqueness_percentage:
+      min: 99.0
+  column_metrics:
+  - cols:
+    - id
+    metrics:
+    - column_uniqueness_percentage
 - name: name_uniqueness
   dataset: main
   scope: each_column
-  checks: []
-  columns:
-    name:
-    - name: column_uniqueness_percentage
-      parameters: {}
+  thresholds:
+    column_uniqueness_percentage:
+      min: 99.0
+  column_metrics:
+  - cols:
+    - name
+    metrics:
+    - column_uniqueness_percentage
 - name: salary_uniqueness
   dataset: main
   scope: each_column
-  checks: []
-  columns:
-    salary:
-    - name: column_uniqueness_percentage
-      parameters: {}
+  thresholds:
+    column_uniqueness_percentage:
+      min: 99.0
+  column_metrics:
+  - cols:
+    - salary
+    metrics:
+    - column_uniqueness_percentage
 - name: joined_date_uniqueness
   dataset: main
   scope: each_column
-  checks: []
-  columns:
-    joined_date:
-    - name: column_uniqueness_percentage
-      parameters: {}
+  thresholds:
+    column_uniqueness_percentage:
+      min: 99.0
+  column_metrics:
+  - cols:
+    - joined_date
+    metrics:
+    - column_uniqueness_percentage
 - name: id_range
   dataset: main
   scope: each_column
-  checks: []
-  columns:
-    id:
+  thresholds:
+    range_check:
+      eq: 100
+  column_metrics:
+  - cols:
+    - id
+    metrics:
     - name: range_check
       parameters:
         min: 0
@@ -83,82 +100,111 @@ validate:
 - name: salary_range
   dataset: main
   scope: each_column
-  checks: []
-  columns:
-    salary:
+  thresholds:
+    range_check:
+      eq: 100
+  column_metrics:
+  - cols:
+    - salary
+    metrics:
     - name: range_check
       parameters:
         min: 81500
         max: 123500
-- name: id_allowed_values
+- name: name_length
   dataset: main
   scope: each_column
-  checks: []
-  columns:
-    id:
-    - name: allowed_values
+  thresholds:
+    string_length_range:
+      eq: 0
+  column_metrics:
+  - cols:
+    - name
+    metrics:
+    - name: string_length_range
       parameters:
-        values:
-        - 1
-        - 2
-        - 3
-        - 4
-        - 5
-        - 6
-- name: name_allowed_values
+        min_length: 2
+        max_length: 7
+- name: department_length
   dataset: main
   scope: each_column
-  checks: []
-  columns:
-    name:
-    - name: allowed_values
+  thresholds:
+    string_length_range:
+      eq: 0
+  column_metrics:
+  - cols:
+    - department
+    metrics:
+    - name: string_length_range
       parameters:
-        values:
-        - Alice
-        - Bob
-        - Charlie
-        - David
-        - Eve
-        - Frank
+        min_length: 4
+        max_length: 12
+- name: joined_date_length
+  dataset: main
+  scope: each_column
+  thresholds:
+    string_length_range:
+      eq: 0
+  column_metrics:
+  - cols:
+    - joined_date
+    metrics:
+    - name: string_length_range
+      parameters:
+        min_length: 9
+        max_length: 11
+- name: name_pattern
+  dataset: main
+  scope: each_column
+  thresholds:
+    regex_match:
+      eq: 100
+  column_metrics:
+  - cols:
+    - name
+    metrics:
+    - name: regex_match
+      parameters:
+        pattern: ^[a-zA-Z0-9]+$
+- name: department_pattern
+  dataset: main
+  scope: each_column
+  thresholds:
+    regex_match:
+      eq: 100
+  column_metrics:
+  - cols:
+    - department
+    metrics:
+    - name: regex_match
+      parameters:
+        pattern: ^[a-zA-Z0-9]+$
+- name: joined_date_pattern
+  dataset: main
+  scope: each_column
+  thresholds:
+    regex_match:
+      eq: 100
+  column_metrics:
+  - cols:
+    - joined_date
+    metrics:
+    - name: regex_match
+      parameters:
+        pattern: ^\d{4}-\d{2}-\d{2}$
 - name: department_allowed_values
   dataset: main
   scope: each_column
-  checks: []
-  columns:
-    department:
+  thresholds:
+    allowed_values:
+      eq: 0
+  column_metrics:
+  - cols:
+    - department
+    metrics:
     - name: allowed_values
       parameters:
         values:
         - Engineering
         - Marketing
         - Sales
-- name: salary_allowed_values
-  dataset: main
-  scope: each_column
-  checks: []
-  columns:
-    salary:
-    - name: allowed_values
-      parameters:
-        values:
-        - 85000
-        - 88000
-        - 90000
-        - 100000
-        - 105000
-        - 120000
-- name: joined_date_allowed_values
-  dataset: main
-  scope: each_column
-  checks: []
-  columns:
-    joined_date:
-    - name: allowed_values
-      parameters:
-        values:
-        - '2022-11-01'
-        - '2023-01-15'
-        - '2023-01-20'
-        - '2023-02-20'
-        - '2023-03-10'
-        - '2023-04-05'

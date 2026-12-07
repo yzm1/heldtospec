@@ -44,6 +44,11 @@ def _ok(message: str) -> Text:
     tag`, *after* the file had been written. And the tick cannot be encoded to
     an ASCII stdout, which has to be decided *before* printing: Rich buffers,
     so a try/except around the print catches nothing and the next print raises.
+
+    Print the result with `soft_wrap=True`. The message names a path, and at
+    the fixed width used without a terminal Rich broke a long one mid-name
+    (`r.json.` on one line, `gz` on the next), so the path a reader copied
+    from a CI log named no file.
     """
     tick = "\u2713 "
     try:
@@ -123,7 +128,7 @@ class JsonOutput(OutputTarget):
                 if compression == "gzip" and not str(p).endswith(".gz")
                 else str(p)
             )
-            console.print(_ok(f"Results written to {display_path}"))
+            console.print(_ok(f"Results written to {display_path}"), soft_wrap=True)
         else:
             print(json_str)
 
@@ -162,14 +167,14 @@ class CsvOutput(OutputTarget):
                     p, csv_str, compression, resolve_file_mode(config)
                 )
                 display_path = str(p) + ".gz" if not str(p).endswith(".gz") else str(p)
-                console.print(_ok(f"Results written to {display_path}"))
+                console.print(_ok(f"Results written to {display_path}"), soft_wrap=True)
             else:
                 # Use sink_csv for better memory management (streaming write)
                 create_with_mode(p, resolve_file_mode(config))
                 df.lazy().sink_csv(
                     p, include_header=include_header, separator=separator
                 )
-                console.print(_ok(f"Results written to {output_path}"))
+                console.print(_ok(f"Results written to {output_path}"), soft_wrap=True)
         else:
             print(df.write_csv(include_header=include_header, separator=separator))
 
@@ -214,7 +219,8 @@ class ParquetOutput(OutputTarget):
         create_with_mode(p, resolve_file_mode(config))
         df.lazy().sink_parquet(p, **kwargs)
         console.print(
-            _ok(f"Results written to {output_path} (compression: {compression})")
+            _ok(f"Results written to {output_path} (compression: {compression})"),
+            soft_wrap=True,
         )
 
 
@@ -327,7 +333,7 @@ class StdoutOutput(OutputTarget):
             create_with_mode(path, resolve_file_mode(config))
             with path.open("w", encoding="utf-8") as handle:
                 Console(file=handle, width=120, no_color=True).print(table)
-            console.print(_ok(f"Results written to {path}"))
+            console.print(_ok(f"Results written to {path}"), soft_wrap=True)
             return
 
         console.print(table)
@@ -373,7 +379,9 @@ class HttpOutput(OutputTarget):
                 method, url, json=data, headers=headers, timeout=timeout
             )
             response.raise_for_status()
-            console.print(_ok(f"Results sent to webhook: {_redact_url(url)}"))
+            console.print(
+                _ok(f"Results sent to webhook: {_redact_url(url)}"), soft_wrap=True
+            )
         except Exception as e:
             # The exception text routinely embeds the URL, so it is redacted
             # too - and `exc_info=True` is dropped for the same reason: the

@@ -83,15 +83,31 @@ Verification maps the following declarations to executable HeldToSpec checks:
 | `allowed_values` | Count outside the allowed set must be zero. |
 | `constraints.min` / `.max` | Count outside the numeric range must be zero. |
 | `constraints.regex` | Regex-match percentage must be 100. |
+| `references` | Every value must exist in the parent column (`referential_integrity`). Compiled only when the parent table is passed with `--reference ALIAS=PATH`. |
 | `sla.freshness` | `freshness_check` must pass for the timestamp column. |
 | `sla.completeness.min_rows` | Row count must meet the minimum. |
 | `sla.completeness.max_null_percentage` | Every declared column must meet the null limit. |
 | `checks[].expr` | The expression must be true for every row. |
 
-Ownership, consumers, descriptions, and foreign-key `references` are contract
-metadata in the current verifier. A bare
-`checks[].metric` also has no pass condition; use `expr` or a concrete column
-constraint for a check that must gate the run.
+Ownership, consumers, and descriptions are contract metadata in the current
+verifier. A bare `checks[].metric` has no pass condition; use `expr` or a
+concrete column constraint for a check that must gate the run.
+
+`verify` checks a foreign key such as `references: customers.id` against the
+parent table you name with `--reference`:
+
+```bash
+heldtospec contract verify contracts/orders.yaml data/orders.parquet \
+  --reference customers=data/customers.parquet
+```
+
+`verify` prints every promise that compiles to no check as undefended: a
+foreign key with no `--reference` for its parent, a bare `checks[].metric`, or
+`sla.quality.min_validity`. To silence one, record your reason under
+`accepted`: `accepted: {<clause>: <reason>}` on a column or on `sla` (for
+example `accepted: {references: <reason>}`), and `accepted: <reason>` on a
+check. Pass `--strict` to make `verify` exit `1` while any undefended promise
+remains.
 
 The verification command returns the underlying pipeline exit code, including
 code 3 for a constraint violation. It fails rather than reporting success if
@@ -111,7 +127,7 @@ column all fail.
 
 There is currently **no way to write a closed contract** -- one that rejects an
 unexpected column. The `no_extra_columns` metric exists, but a `checks:` entry
-takes only `name`, `expr` and `metric`, with no `parameters:` or
+takes only `name`, `expr`, `metric` and `accepted`, with no `parameters:` or
 `thresholds:`, so the metric cannot be given its `allowed_columns` list or a
 bound to fail on. If an unexpected column matters for your data -- an upstream
 schema change, or a field appearing where it should not -- verify it outside

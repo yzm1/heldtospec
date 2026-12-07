@@ -6,10 +6,10 @@ release date or fixed release cadence.
 ## Supported environments
 
 - Python 3.10 through 3.14 is the current supported interpreter range.
-- Linux is the primary CI platform and runs on every pull request and push to
-  `main`.
+- Linux, macOS, and Windows are supported. Linux CI tests every supported
+  Python on every pull request and push to `main`.
 - Windows and macOS test the oldest and newest supported Python versions on
-  manual dispatch and automatically when the repository is public.
+  the same pull requests and pushes.
 - Optional connectors and outputs require their documented extras and may also
   depend on platform-specific system libraries or external services.
 
@@ -18,8 +18,7 @@ support window changes.
 
 ## Version support
 
-Before the first tagged release, only the latest commit on `main` is supported.
-After releases begin, fixes target `main` and the latest published minor line;
+Fixes target `main` and the latest published minor line, currently 0.4.x;
 backports to older minors are discretionary. The
 [security policy](https://github.com/yzm1/heldtospec/blob/main/SECURITY.md) defines
 how to report vulnerabilities and how supported security versions are handled.

@@ -66,7 +66,8 @@ pattern: "^\\d{3}-\\d{2}-\\d{4}$"
 ```
 
 ### 3. Email format validation
-Uses built-in `email_format` metric for RFC-compliant email validation.
+Uses the built-in `email_format` metric, a practical approximation of email
+address syntax rather than full RFC 5322 validation.
 
 ### 4. Phone format validation
 Validates US phone number format `XXX-XXX-XXXX`:

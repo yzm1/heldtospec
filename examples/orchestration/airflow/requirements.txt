@@ -13,8 +13,9 @@ apache-airflow==3.3.2
 apache-airflow-providers-smtp>=3.2.2
 dnspython>=2.9.2
 
-# Install HeldToSpec from the repository root after this file:
-# pip install -e ../../..
+# Install HeldToSpec after this file:
+# python -m pip install heldtospec
+# (contributors in a checkout: python -m pip install -e ../../..)
 
 # Optional: Additional Airflow providers
 # apache-airflow-providers-amazon[s3]>=8.0.0  # For S3 configs

@@ -395,10 +395,19 @@ def _await_future(
                 cancellation_token.raise_if_cancelled()
             if timeout_ctx is not None:
                 timeout_ctx.check()
-        except Exception:
+        except (Exception, KeyboardInterrupt):
             # A worker that died because the whole process group was signalled
             # is a cancellation, not a slice failure. Checked before re-raising
             # so the real cause is reported.
+            #
+            # KeyboardInterrupt too: a worker interrupted *inside* a metric,
+            # rather than between tasks, catches it and sends it back through
+            # the future. Uncaught here it reached `__main__` and the run
+            # exited 130, "interrupted before anything ran", instead of 9.
+            # Which of the two a Ctrl-C produced depended on where the worker
+            # was when the signal landed. The parent's own SIGINT never gets
+            # here: the CLI's handler turns it into the token, and a forced
+            # second quit is SystemExit.
             if cancellation_token is not None:
                 cancellation_token.raise_if_cancelled()
             raise

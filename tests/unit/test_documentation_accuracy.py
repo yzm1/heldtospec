@@ -739,7 +739,7 @@ def test_library_usage_result_attribute_table_matches_the_object() -> None:
 
 
 def test_checked_in_json_schema_matches_root_config() -> None:
-    schema_path = REPO_ROOT / "docs" / "heldtospec-config-schema.json"
+    schema_path = REPO_ROOT / "docs" / "schemas" / "heldtospec-config-schema.json"
     checked_in = json.loads(schema_path.read_text(encoding="utf-8"))
     expected = RootConfig.model_json_schema(by_alias=True, mode="serialization")
     assert checked_in == expected
@@ -938,6 +938,11 @@ def test_current_docs_do_not_advertise_removed_configuration_hooks() -> None:
         r"\bHELDTOSPEC_(?:METRIC_PATH|STREAMING)\b"
         r"|\bdata_view_strategy\b"
         r"|\b(?:gcs|az)://"
+        # `pip install heldtospec[...]` was banned while nothing was published.
+        # 0.4.0 is on PyPI, so it is now the documented user install. The
+        # extension packages are still source-only, so their index form stays
+        # banned.
+        r"|\bpip install [\"']?heldtospec-(?:ml|llm|stats)\b"
     )
     matches = []
     for path in _current_markdown_files():

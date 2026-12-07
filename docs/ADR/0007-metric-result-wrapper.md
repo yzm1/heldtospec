@@ -24,7 +24,3 @@ We will standardize metric outputs by wrapping them in a `MetricResult` class (o
 ### Negative
 - Existing metrics need to be refactored to return this wrapper (or a decorator can handle it).
 - Slightly more verbose implementation for simple metrics.
-
-## References
-
-- Roadmap v1.0, Phase 3.5

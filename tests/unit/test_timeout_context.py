@@ -287,9 +287,10 @@ class TestTimeoutIntegration:
                     time.sleep(0.05)
                     iterations += 1
 
-        # Should have completed some iterations before timeout
-        assert iterations >= 2
-        assert iterations <= 5
+        # At least one iteration: the first check runs at once. Not two, since
+        # a 50 ms sleep can take 150 ms on a loaded machine; that failed under
+        # xdist. At most five, since five sleeps already exceed the budget.
+        assert 1 <= iterations <= 5
 
     def test_fast_operation_no_timeout(self):
         """Test that fast operations complete without timeout."""

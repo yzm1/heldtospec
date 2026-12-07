@@ -28,6 +28,7 @@ import textwrap
 import pytest
 
 from heldtospec import ExitCode
+from tests.conftest import isolated_env
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -38,7 +39,7 @@ def _run(config: pathlib.Path, *extra: str) -> int:
         capture_output=True,
         text=True,
         cwd=config.parent,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="CRITICAL"),
         timeout=300,
     ).returncode
 

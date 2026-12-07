@@ -17,7 +17,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 def test_result_envelope_matches_the_published_schema() -> None:
     schema = json.loads(
-        (REPO_ROOT / "docs/heldtospec-result-schema.json").read_text(encoding="utf-8")
+        (REPO_ROOT / "docs/schemas/heldtospec-result-schema.json").read_text(
+            encoding="utf-8"
+        )
     )
     jsonschema.Draft202012Validator.check_schema(schema)
 

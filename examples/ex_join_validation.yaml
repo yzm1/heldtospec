@@ -130,6 +130,3 @@ validate:
 #     metric: cardinality_ratio
 #     condition: value <= 5.0
 #     message: "Cardinality ratio too high - possible join fan-out"
-
-outputs:
-  - type: stdout

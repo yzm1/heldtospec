@@ -5,6 +5,7 @@ import polars as pl
 from rich.console import Console
 
 from heldtospec.cli.diff_renderer import render_diff
+from heldtospec.cli.errors import redact_for_display
 from heldtospec.diff.models import DiffResult
 from heldtospec.diff.schema import compare_schemas
 from heldtospec.diff.stats import compare_stats
@@ -100,7 +101,7 @@ def handle_diff_command(args: argparse.Namespace) -> int:
         # them apart for the same reason, and heldtospec's own convention already
         # says 2 for a data-loading failure: all six loaders exit 2 for a
         # missing file (finding 464).
-        console.print(f"[bold red]Error:[/bold red] {e}")
+        console.print(f"[bold red]Error:[/bold red] {redact_for_display(e)}")
         return int(ExitCode.DATA_ERROR)
 
 

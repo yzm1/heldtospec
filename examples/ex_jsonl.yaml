@@ -13,6 +13,9 @@ validate:
         parameters:
           min_rows: 3
           max_rows: 10
+    thresholds:
+      row_count_range:
+        max: 0 # The metric is 1 when the row count is out of range, 0 when in range
 
   - name: check_score_col
     dataset: jsonl_dataset

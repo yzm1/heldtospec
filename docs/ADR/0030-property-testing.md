@@ -2,7 +2,7 @@
 
 **Status**: Accepted  
 **Date**: 2026-01-20  
-**Deciders**: A2  
+**Deciders**: maintainer  
 **Technical Story**: Establish property-based testing guidance for data validation metrics
 
 ## Context
@@ -36,11 +36,11 @@ We will adopt **Hypothesis-based property testing** with curated, bounded strate
 
 - **Null Safety**: Metrics should not crash with nulls anywhere in the input.
 - **Type Stability**: Metric outputs must match declared result types.
-- **Non-Negativity**: Count-like metrics are $\ge 0$.
-- **Range Bounds**: Percentages stay within $[0, 100]$ and ratios within $[0, 1]$.
-- **Min/Max Coherence**: If both exist, `min \le max`.
-- **Stddev Bounds**: Standard deviation is $\ge 0$.
-- **Uniqueness Bounds**: Unique counts are $\le$ row counts.
+- **Non-Negativity**: Count-like metrics are never negative.
+- **Range Bounds**: Percentages stay between 0 and 100 and ratios between 0 and 1, inclusive.
+- **Min/Max Coherence**: If both exist, `min <= max`.
+- **Stddev Bounds**: Standard deviation is never negative.
+- **Uniqueness Bounds**: Unique counts never exceed row counts.
 
 ### Hypothesis settings
 

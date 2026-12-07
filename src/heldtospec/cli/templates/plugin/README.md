@@ -149,8 +149,9 @@ Function signature: `(path: Path) -> pl.LazyFrame`
 "my_output" = "my_plugin.outputs:MyOutputClass"
 ```
 
-Class must implement the `OutputTarget` protocol from `heldtospec.outputs`.
+Class must implement the `OutputTarget` protocol, importable from `heldtospec.output`.
 
 ## License
 
-MIT - See LICENSE file for details.
+The license is your choice. The template's `pyproject.toml` declares MIT;
+change that field if you choose another, and add a matching `LICENSE` file.

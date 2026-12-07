@@ -171,7 +171,8 @@ class Validator(Protocol):
         Args:
             metric_name: Name of the metric being validated
             value: The metric's computed value
-            context: Additional context (column name, source, etc.)
+            context: Additional context: column, source, scope, and
+                task_name when the result row names its task
 
         Returns:
             ValidationOutcome indicating success, failure, or skip.
@@ -446,11 +447,17 @@ def validate_results(
 
         # Get value and context
         value = result.get("value")
-        context = {
+        context: dict[str, Any] = {
             "column": column_name,
             "source": result.get("source"),
             "scope": result.get("scope"),
         }
+        # The task the row came from, so a stateful validator can tell two
+        # tasks running the same metric apart. Left out rather than None when
+        # the row has none, so `context.get("task_name", default)` still works.
+        task_name = result.get("task_name")
+        if isinstance(task_name, str) and task_name:
+            context["task_name"] = task_name
 
         # Run validation
         try:

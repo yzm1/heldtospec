@@ -69,17 +69,18 @@ outputs:
   - type: parquet
     path: results/output.parquet
   
-  # Plugin outputs
+  # Plugin output (hypothetical; no such package exists)
   - type: datadog
     api_key: ${DATADOG_API_KEY}
     tags:
       - env:prod
       - service:heldtospec
   
+  # Built-in HTTP outputs
   - type: slack
     webhook_url: ${SLACK_WEBHOOK}
     channel: "#data-quality"
-    notify_on: failure  # success, failure, always
+    notify_on_success: false  # notify_on_failure defaults to true
   
   - type: webhook
     url: https://api.example.com/validation-results
@@ -105,6 +106,10 @@ outputs:
 | `prometheus` | Prometheus textfile or Pushgateway |
 
 ### Example plugin outputs
+
+This table is hypothetical. No `heldtospec-datadog`, `heldtospec-pagerduty` or
+`heldtospec-bigquery` package exists; `slack` and `webhook` are the built-in
+outputs listed above.
 
 | Type | Package | Description |
 |------|---------|-------------|
@@ -134,6 +139,5 @@ outputs:
 
 ## References
 
-- Task Tracker 11.1: Extensible Output Targets
 - ADR-0015: Plugin Architecture
 - [Current output-plugin guide](../CUSTOM_OUTPUTS.md)

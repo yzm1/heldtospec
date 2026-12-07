@@ -1,5 +1,6 @@
 {
   "schema_version": "1.0",
+  "notes": "A script's tier says whether CI runs that script itself: 'manual' scripts are run by hand, and their 'workloads' name the ci_runner.py profile workloads that cover similar ground.",
   "cross_cutting_workloads": [
     "join_inner_100000",
     "config_load_25",
@@ -71,11 +72,11 @@
   },
   "scripts": {
     "bench_1brc.py": {
-      "tier": "nightly",
+      "tier": "manual",
       "workloads": ["grouped_1brc_1000000"]
     },
     "bench_all_formats.py": {
-      "tier": "pr+nightly",
+      "tier": "manual",
       "workloads": [
         "ingest_csv_100000",
         "ingest_parquet_100000",
@@ -89,25 +90,25 @@
       ]
     },
     "bench_batching.py": {
-      "tier": "pr",
+      "tier": "manual",
       "workloads": [
         "pipeline_sequential_100000",
         "pipeline_batched_100000"
       ]
     },
     "bench_column_pruning.py": {
-      "tier": "pr",
+      "tier": "manual",
       "workloads": [
         "projection_all_100000x20",
         "projection_one_100000x20"
       ]
     },
     "bench_glob.py": {
-      "tier": "pr",
+      "tier": "manual",
       "workloads": ["glob_parquet_20x5000"]
     },
     "bench_ingest.py": {
-      "tier": "pr",
+      "tier": "manual",
       "workloads": [
         "ingest_csv_10000",
         "ingest_csv_100000",
@@ -116,11 +117,11 @@
       ]
     },
     "bench_metrics.py": {
-      "tier": "pr",
+      "tier": "manual",
       "workloads": ["metrics_bundle_100000"]
     },
     "bench_sampling.py": {
-      "tier": "pr",
+      "tier": "manual",
       "workloads": [
         "sampling_full_100000",
         "sampling_head_100000",
@@ -128,7 +129,7 @@
       ]
     },
     "bench_sink_vs_write.py": {
-      "tier": "nightly",
+      "tier": "manual",
       "workloads": [
         "sink_parquet_eager_500000",
         "sink_parquet_lazy_500000",

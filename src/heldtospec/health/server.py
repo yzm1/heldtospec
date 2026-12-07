@@ -4,12 +4,21 @@ Runs in a background thread to avoid blocking the main execution.
 """
 
 import json
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, ClassVar
 
 from ..log import logger
 from .status import HealthStatus, ServiceState
+
+
+class _HealthHTTPServer(ThreadingHTTPServer):
+    # HTTPServer sets SO_REUSEADDR. On Linux and macOS that only allows a
+    # quick rebind after a restart, but on Windows it lets a second socket
+    # bind a port that is already in use, so a taken port neither failed nor
+    # served our probe. Without it Windows refuses the bind, as the others do.
+    allow_reuse_address = sys.platform != "win32"
 
 
 class HealthRequestHandler(BaseHTTPRequestHandler):
@@ -151,7 +160,7 @@ class HealthServer(threading.Thread):
         reports no problem. Binding on the caller's thread means the error
         surfaces where it can be handled.
         """
-        self.server = ThreadingHTTPServer((self.host, self.port), HealthRequestHandler)
+        self.server = _HealthHTTPServer((self.host, self.port), HealthRequestHandler)
         logger.info(f"Health server listening on {self.host}:{self.port}")
         super().start()
 

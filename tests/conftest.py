@@ -12,7 +12,68 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from hypothesis import settings
 from hypothesis import strategies as st
+
+# No per-example deadline. Under xdist the first example of a test pays for
+# imports and warm-up: 355 ms against the 200 ms default, then under 1 ms. That
+# failed tests at random for speed, which none of them claims. Five property
+# files had already turned it off one by one.
+settings.register_profile("heldtospec", deadline=None)
+settings.load_profile("heldtospec")
+
+
+#: What a Windows process needs to start at all. Without SYSTEMROOT and its
+#: neighbours, Polars cannot even detect the CPU ("unknown feature flag:
+#: 'sse3'") and every CLI subprocess failed before reaching our code.
+_WINDOWS_SYSTEM_VARS = (
+    "PATH",
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "WINDIR",
+    "TEMP",
+    "TMP",
+    "USERPROFILE",
+    "LOCALAPPDATA",
+    "APPDATA",
+    "PATHEXT",
+    "COMSPEC",
+    "PROCESSOR_ARCHITECTURE",
+    "NUMBER_OF_PROCESSORS",
+)
+
+
+def isolated_env(posix_path: str = "/usr/bin:/bin", **extra: str) -> dict[str, str]:
+    """A minimal environment for running the CLI in a subprocess.
+
+    Nothing of the caller's environment leaks in, so a HELDTOSPEC_* variable
+    on the machine running the suite cannot change a result. On Windows the
+    system variables above are kept, because a process cannot start without
+    them.
+    """
+    if sys.platform == "win32":
+        env = {k: os.environ[k] for k in _WINDOWS_SYSTEM_VARS if k in os.environ}
+    else:
+        env = {"PATH": posix_path}
+    env.update(extra)
+    return env
+
+
+@pytest.fixture(autouse=True)
+def _console_redaction_starts_on():
+    """Give every test the default `--redact-secrets`.
+
+    `main()` applies the flag to a module-level switch, and a test that calls
+    it with `redact_secrets=False` used to leave redaction off for whatever
+    ran next in the same worker. Eight redaction tests then failed, but only
+    in CI, where fewer workers put more files in each process.
+    """
+    from heldtospec.cli.errors import set_display_redaction
+
+    set_display_redaction(True)
+    yield
+    set_display_redaction(True)
+
 
 # --- Directory Fixtures (Unchanged) ---
 

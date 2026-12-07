@@ -59,32 +59,13 @@ ADRs are short documents that capture important architectural decisions along wi
 
 - [ADR-0011: Project Non-Goals](0011-project-non-goals.md) - Superseded early scope decision
 - [ADR-0032: Current Project Scope](0032-current-project-scope.md) - Current product boundaries and non-goals
-- [ADR-0003: Defer Interactive Builder](0003-defer-interactive-builder.md) - Why the wizard waited
+- [ADR-0003: Defer Interactive Builder](0003-defer-interactive-builder.md) - Why the wizard waited (superseded; the wizard shipped)
 - [ADR-0017: Backward Compatibility Policy](0017-backward-compatibility-policy.md) - What may change and when
 
 ## Template
 
-New ADRs should follow the [template](0000-template.md):
-
-```markdown
-# [Number]: [Title]
-
-**Status**: [Proposed | Accepted | Deprecated | Superseded by ADR-XXXX]
-**Date**: YYYY-MM-DD
-**Deciders**: [Names/Roles]
-
-## Context
-
-What is the issue we're addressing?
-
-## Decision
-
-What did we decide to do?
-
-## Consequences
-
-What becomes easier or more difficult?
-```
+New ADRs start from a copy of the [template](0000-template.md). Give the copy
+the next unused number and link it from the index above.
 
 ## See also
 

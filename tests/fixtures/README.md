@@ -14,22 +14,19 @@ Fixtures provide standardized, version-controlled test assets that:
 
 ```
 fixtures/
-├── configs/          # YAML configuration files for testing
-│   ├── minimal.yaml      # Minimal valid config
-│   ├── full_featured.yaml # All features enabled
-│   ├── with_joins.yaml   # Multi-source joins
-│   ├── with_thresholds.yaml # Quality thresholds
-│   └── invalid/          # Intentionally broken configs
-├── data/             # Sample datasets
-│   ├── basic.csv         # Simple tabular data
-│   ├── nested.json       # Nested JSON structures
-│   ├── with_nulls.csv    # Missing value scenarios
-│   ├── large_sample.parquet # Performance testing data
-│   └── invalid/          # Malformed data files
-└── outputs/          # Expected output examples (for validation)
-    ├── basic_report.json
-    └── threshold_violations.json
+└── configs/                     # YAML configuration files for testing
+    ├── valid_minimal.yaml           # Minimal valid config
+    ├── valid_full_featured.yaml     # All features enabled
+    ├── valid_with_joins.yaml        # Multi-source joins
+    ├── valid_with_thresholds.yaml   # Quality thresholds
+    ├── valid_column_metrics.yaml    # Column-specific metric rules
+    └── invalid/                     # Intentionally broken configs
 ```
+
+The configs read sample datasets from `tests/data/`, such as
+`tests/data/sample_basic.csv`. Their paths are relative to the repository
+root. See [configs/README.md](configs/README.md) for what each
+config covers.
 
 ## Usage in tests
 
@@ -37,18 +34,21 @@ fixtures/
 import pytest
 from pathlib import Path
 
-FIXTURES_DIR = Path(__file__).parent / "fixtures"
+import heldtospec
+
+TESTS_DIR = Path(__file__).parent
+FIXTURES_DIR = TESTS_DIR / "fixtures"
 
 
 def test_basic_config():
-    config_path = FIXTURES_DIR / "configs" / "minimal.yaml"
-    result = run_heldtospec(config_path)
+    config_path = FIXTURES_DIR / "configs" / "valid_minimal.yaml"
+    result = heldtospec.validate(str(config_path))
     assert result.exit_code == 0
 
 
 @pytest.fixture
 def sample_data():
-    return FIXTURES_DIR / "data" / "basic.csv"
+    return TESTS_DIR / "data" / "sample_basic.csv"
 ```
 
 ## Guidelines
@@ -62,7 +62,7 @@ def sample_data():
 ## Maintenance
 
 When adding new fixtures:
-1. Place in appropriate subdirectory (configs, data, outputs)
+1. Put configs under `configs/`, broken ones under `configs/invalid/`, and shared datasets in `tests/data/`
 2. Use descriptive filenames that indicate the test scenario
 3. Add inline comments or companion `.md` files for complex fixtures
 4. Update this README if adding new categories

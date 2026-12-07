@@ -58,7 +58,7 @@ def _refuses(body: list[ast.stmt]) -> bool:
 def _dispatches() -> list[tuple[str, int, str, bool]]:
     found = []
     for path in sorted(SOURCE_ROOT.rglob("*.py")):
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if not isinstance(node, ast.If):
                 continue

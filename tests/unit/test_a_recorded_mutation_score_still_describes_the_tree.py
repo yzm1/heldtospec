@@ -1,21 +1,15 @@
 """The mutation baseline is ratcheted, and the ratchet is proven able to fail.
 
-`docs/TESTING_STRATEGY.md` names a mutation score as the exit criterion for
-this work, and `docs/OBLIGATION_SURVEY.md` records the gap that leaves
-(**X1**): the criterion is generated from the code, and nothing re-evaluates
-it. A score is true of a module and the test paths it was measured against, on
-the day it was taken. Change either and the number stays on the page saying
-something it no longer knows.
+A recorded mutation score is true of a module and the test paths it was
+measured against, on the day it was taken. Change either and the number stays
+in the baseline saying something it no longer knows.
 
 Re-running mutation costs hours, so the freshness check hashes the inputs
-instead -- the cost asymmetry X2 asks for. `tools/check_mutation_baseline.py`
+instead. `tools/check_mutation_baseline.py`
 reports which recorded scores no longer describe the tree, in milliseconds.
 
-This file is where it runs. That matters more than where it sits: this
-repository's workflows have never fired and its pre-commit hooks are
-configured and not installed, so a checker named only in those would be
-"wired" and would never have evaluated anything. The suite runs on every gate,
-which is why the ratchet is invoked from a test.
+This file is where it runs: the suite runs on every gate, which is why the
+ratchet is invoked from a test rather than only named in a workflow.
 
 **Teeth-checked here, not merely described.** Each of the three outcomes is
 produced deliberately against a temporary baseline and the checker is watched
@@ -73,16 +67,16 @@ def _entry(module: Path, reach: Path, *, killed: int = 6, mutants: int = 6) -> d
     trusted, and every entry the current driver writes carries it.
     """
     return {
-        "module": str(module.relative_to(REPO_ROOT)),
+        "module": module.relative_to(REPO_ROOT).as_posix(),
         "killed": killed,
         "mutants": mutants,
         "driver": hashlib.sha256(
             (REPO_ROOT / "tools" / "mutate.py").read_bytes()
         ).hexdigest(),
         "survivors": [],
-        "reach": [str(reach.relative_to(REPO_ROOT))],
+        "reach": [reach.relative_to(REPO_ROOT).as_posix()],
         "hashes": {
-            str(path.relative_to(REPO_ROOT)): hashlib.sha256(
+            path.relative_to(REPO_ROOT).as_posix(): hashlib.sha256(
                 path.read_bytes()
             ).hexdigest()
             for path in (module, reach)
@@ -122,7 +116,7 @@ class TestTheCheckerIsProvenAbleToFail:
         file, which would leave the working tree dirty if this test failed
         part way."""
         entry = _entry(MODULE, REACH)
-        entry["hashes"][str(MODULE.relative_to(REPO_ROOT))] = "0" * 64
+        entry["hashes"][MODULE.relative_to(REPO_ROOT).as_posix()] = "0" * 64
 
         result = _run(baseline=a_baseline(entry))
 
@@ -200,96 +194,13 @@ class TestItEnumeratesRatherThanAnswering:
     def test_the_summary_counts_every_state(self, a_baseline):
         result = _run(baseline=a_baseline(_entry(MODULE, REACH)))
 
-        for state in ("current", "stale", "unreadable", "unrecorded"):
+        for state in ("current", "stale", "unreadable"):
             assert state in result.stdout
 
     def test_listing_names_each_entry(self, a_baseline):
         result = _run("--list", baseline=a_baseline(_entry(MODULE, REACH)))
 
         assert "output/base.py" in result.stdout
-
-    def test_a_module_scored_in_prose_with_no_entry_is_named(self, a_baseline):
-        """The gap this checker exists to make visible: a number on the page
-        that nothing can re-derive."""
-        result = _run(baseline=a_baseline(_entry(MODULE, REACH)))
-
-        assert "unrecorded" in result.stdout
-        assert "no baseline entry" in result.stdout
-
-
-class TestWhichRowsCountAsAScore:
-    """The rule that reads `docs/TESTING_STRATEGY.md`, checked by hand.
-
-    That document carries three tables whose first cell is a backticked `.py`
-    name, and only one of them is a score:
-
-        the score table   | `errors.py` | 31/52 | **52/52** | none |
-        a risk table      | `document.py` | 316 | 2 | JSON path validation |
-        a tool audit      | `check_todos.py` | yes -- a seeded TODO | ... |
-
-    Matching the name alone reported all three, so the checker written to make
-    findings visible produced six of its own. Requiring a `killed/total`
-    figure fixed that and dropped a real row naming three modules in one cell,
-    turning false positives into false negatives -- the worse direction, and
-    the one that reads as "nothing to see".
-
-    Neither error was visible from the rule. Both were visible from running it
-    against the file and reading the difference, which is why this fixture is
-    written out by hand rather than sampled from the document: a rule checked
-    only against the input it was tuned on is a rule checked against itself.
-    """
-
-    FIXTURE = """
-| Module | Before | Now | Survivors |
-|---|---|---|---|
-| `errors.py` | 31/52 (59.6%) | **52/52 (100%)** | none |
-| `output/slack.py`, `teams.py`, `email.py` | 69/107 | **107/107** | siblings |
-
-| Module | Lines | Reach | Risk |
-|---|---|---|---|
-| `document.py` | 316 | 2 | JSON path validation |
-
-| Tool | Fails | Enumerates | Could not look |
-|---|---|---|---|
-| `check_todos.py` | yes -- a seeded TODO | file:line | no |
-"""
-
-    def _claimed(self, monkeypatch, tmp_path) -> set[str]:
-        import importlib.util
-
-        spec = importlib.util.spec_from_file_location(
-            "baseline_checker", REPO_ROOT / "tools" / "check_mutation_baseline.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-
-        strategy = tmp_path / "STRATEGY.md"
-        strategy.write_text(self.FIXTURE, encoding="utf-8")
-        monkeypatch.setattr(module, "STRATEGY", strategy)
-        return module._modules_the_strategy_claims()
-
-    def test_a_scored_row_is_a_claim(self, monkeypatch, tmp_path):
-        assert "errors.py" in self._claimed(monkeypatch, tmp_path)
-
-    def test_every_module_in_a_shared_cell_is_claimed(self, monkeypatch, tmp_path):
-        """The row that the first correction dropped."""
-        claimed = self._claimed(monkeypatch, tmp_path)
-
-        assert {"output/slack.py", "teams.py", "email.py"} <= claimed
-
-    def test_a_row_with_no_score_is_not_a_claim(self, monkeypatch, tmp_path):
-        """The risk table names modules and scores none of them."""
-        assert "document.py" not in self._claimed(monkeypatch, tmp_path)
-
-    def test_a_tool_in_the_audit_table_is_not_a_module(self, monkeypatch, tmp_path):
-        assert "check_todos.py" not in self._claimed(monkeypatch, tmp_path)
-
-    def test_the_fixture_contains_all_three_shapes(self):
-        """Non-vacuity: a fixture with only score rows would pass every
-        exclusion above by having nothing to exclude."""
-        assert self.FIXTURE.count("| Module |") == 2
-        assert "| Tool |" in self.FIXTURE
-        assert "316" in self.FIXTURE, "the risk row"
 
 
 class TestAMutantThatExpiredIsNotEvidence:

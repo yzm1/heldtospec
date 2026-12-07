@@ -1,0 +1,12 @@
+# Allowlist: ignore everything, then admit only what building the package
+# needs. A denylist would let a new local file (`.env`, a key, a data dump)
+# into the image the day someone creates it.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!NOTICE
+!MANIFEST.in
+!src/
+**/__pycache__
+**/*.pyc

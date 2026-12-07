@@ -2,7 +2,7 @@
 
 **Status**: Accepted (implemented; aligned 2026-08-25)
 **Date**: 2026-01-10  
-**Deciders**: A2, A3  
+**Deciders**: maintainer  
 **Technical Story**: Validate hierarchical JSON, YAML, and TOML documents
 
 ## Context

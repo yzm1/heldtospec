@@ -4,6 +4,8 @@
 Measures metric execution performance with memory tracking.
 """
 
+import argparse
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -41,7 +43,9 @@ def bench_metric(
     """Benchmark a metric with memory tracking.
 
     Returns:
-        Tuple of (min_duration_seconds, peak_memory_mb)
+        Tuple of (median_duration_seconds, peak_process_rss_mb). The RSS is
+        this whole process's, so it includes the interpreter and memory kept
+        from earlier metrics; it is not a per-metric figure.
     """
     # Get the callable directly (it's already an instance wrapped by registry)
     metric_callable = get_metric_metadata(metric_name).callable
@@ -53,21 +57,35 @@ def bench_metric(
         with MemoryTracker() as tracker:
             start = time.perf_counter()
             # Pass the specific column slice
-            metric_callable(df.select(column))
+            result = metric_callable(df.select(column))
             end = time.perf_counter()
+        error = getattr(result, "error", None)
+        if error or getattr(result, "value", result) is None:
+            raise RuntimeError(f"{metric_name} on {column} failed: {error}")
 
         times.append(end - start)
         if tracker.stats:
             peak_memory_mb = max(peak_memory_mb, tracker.stats.peak_memory_mb)
 
-    return min(times), peak_memory_mb
+    return statistics.median(times), peak_memory_mb
 
 
-def main():
-    out_dir = Path("benchmarks/data")
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--rows", type=int, default=500_000, help="Rows in the input (default: 500000)"
+    )
+    parser.add_argument(
+        "--data-dir",
+        type=Path,
+        default=Path("benchmarks/data"),
+        help="Directory for generated inputs (default: benchmarks/data)",
+    )
+    args = parser.parse_args()
+    out_dir = args.data_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    rows = 500_000
+    rows = args.rows
     fmt = "parquet"
     path = ensure_data(rows, fmt, out_dir)
 
@@ -83,8 +101,11 @@ def main():
     ]
 
     print(f"Benchmarking metrics on {rows} rows ({fmt})")
-    print(f"{'Metric':<25} | {'Column':<10} | {'Time (s)':<10} | {'Peak Mem (MB)':<12}")
-    print("-" * 65)
+    print(
+        f"{'Metric':<25} | {'Column':<10} | {'Median (s)':<10} | {'Proc RSS peak (MB)':<12}"
+    )
+    print("-" * 70)
+    failures = 0
 
     for metric, col in metrics_to_test:
         try:
@@ -92,7 +113,14 @@ def main():
             print(f"{metric:<25} | {col:<10} | {duration:<10.4f} | {peak_mem:<12.2f}")
         except Exception as e:
             print(f"Failed {metric}: {e}")
+            failures += 1
+
+    print(
+        "\nProc RSS peak is the whole process's resident memory, including the "
+        "interpreter and memory kept from earlier metrics."
+    )
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

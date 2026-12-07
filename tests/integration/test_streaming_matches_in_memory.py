@@ -26,6 +26,8 @@ import textwrap
 import polars as pl
 import pytest
 
+from tests.conftest import isolated_env
+
 #: Large enough that the streaming engine chunks it. The five-row column the
 #: documentation used to name is not.
 ROWS = [1.0] * 300_000 + [2.0] * 200_000
@@ -66,7 +68,7 @@ def _values(workspace, streaming: bool) -> dict[str, float]:
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="CRITICAL"),
         timeout=900,
     )
     assert completed.returncode == 0, completed.stderr[-500:]

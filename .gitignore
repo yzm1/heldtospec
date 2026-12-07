@@ -245,3 +245,17 @@ heldtospec_profile_*.prof
 # results database. Both are regenerated on every run.
 mutants/
 .mutmut-cache
+
+# Files the shipped examples leave behind when run as their READMEs say.
+# `heldtospec migrate gx` in examples/migrate/gx/README.md:
+/examples/migrate/gx/converted_config.yaml
+# The CI result exports in docs/examples.md and examples/ex_ci_gates.yaml:
+/heldtospec-results.json
+/heldtospec_results.json
+# Airflow with AIRFLOW_HOME set to the example directory:
+/examples/orchestration/airflow/airflow.cfg
+/examples/orchestration/airflow/airflow.db*
+/examples/orchestration/airflow/logs/
+/examples/orchestration/airflow/simple_auth_manager_passwords.json.generated
+# `dagster dev` without DAGSTER_HOME, if it is not shut down cleanly:
+/examples/orchestration/dagster/.tmp_dagster_home_*/

@@ -1,9 +1,8 @@
 from pathlib import Path
 
-import questionary  # type: ignore
-
 from ...config import FileSource, RootConfig
 from ...log import logger
+from . import prompts as questionary
 
 
 # --- File Inspection ---

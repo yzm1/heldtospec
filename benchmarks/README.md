@@ -4,8 +4,7 @@ These scripts measure HeldToSpec ingestion, metric execution, batching, sampling
 streaming, and file-format behavior. They are executable workloads rather than
 pytest tests; run them from the repository root in a development environment.
 
-Performance results are machine- and dependency-specific. The checked-in
-`RESULTS_*.md` files are dated snapshots, not guarantees for another host.
+Performance results are machine- and dependency-specific.
 
 ## Automated profiles
 
@@ -21,8 +20,10 @@ projection pushdown, config loading, metric-plugin discovery, warmed steady
 state, configured outputs/history/hooks/thresholds, cancellation, timeout, and
 memory-preflight overhead. Every case runs in an isolated process, checks its
 semantic output, and reports median time and median peak RSS. Inputs are
-generated outside the timed region; warmed workloads report an internal timer
-that excludes interpreter startup.
+generated outside the timed region. The warmed `steady_*` workloads and the
+other workloads defined in `extended_workloads.py` report an internal timer.
+The remaining cases time the whole child process. Their times therefore include
+interpreter start-up and imports, which dominate at these input sizes.
 
 The scheduled profile covers slower or optional families:
 
@@ -60,8 +61,9 @@ proposed commit on the same runner, with the same dependency environment and
 generated inputs. This paired comparison avoids treating differences between a
 developer machine and a GitHub-hosted runner as code regressions. On a push to
 `main`, the comparison commit is the prior revision. Scheduled profiles compare
-against the previous successful run on the same runner class with a wider
-tolerance.
+against the newest recorded run that passed its own gate, with a 25%
+tolerance. A run that regresses is kept in the history as evidence but never
+becomes the comparison point.
 
 The committed `benchmark_baseline.json` remains a complete local reference and
 guards the metric contract, but it is not CI's performance comparator. A local
@@ -98,10 +100,10 @@ python benchmarks/benchmark_history.py \
   --summary nightly_benchmark_summary.md
 ```
 
-Nightly streaming, comprehensive, and connector jobs download the artifact
-from the previous successful run, retain the newest 30 runs, compare like-named
-metrics, append the Markdown table to the job summary, and upload the raw
-report, history, and summary for 90 days. A first run or expired artifact starts
+Nightly streaming, comprehensive, and connector jobs download the newest
+unexpired history artifact of their own name, retain the newest 30 runs,
+compare like-named metrics, append the Markdown table to the job summary, and
+upload the raw report, history, and summary for 90 days. A first run or expired artifact starts
 a new history explicitly. The weekly 15-minute soak uses the same mechanism and
 also gates maximum RSS and file-descriptor growth.
 
@@ -144,20 +146,22 @@ python benchmarks/soak_runner.py \
 | `bench_metrics.py` | Representative metric execution and memory |
 | `bench_batching.py` | Sequential versus batched metric evaluation |
 | `bench_sampling.py` | Full-data versus sampled pipeline execution |
-| `bench_streaming.py` | Eager versus streaming execution |
+| `bench_streaming.py` | Peak-memory growth of streaming execution between two input sizes (the nightly gate) |
 | `bench_all_formats.py` | Supported fast, medium, and slow file formats |
 | `bench_glob.py` | Native glob scan versus sequential files |
 | `bench_column_pruning.py` | Projection pushdown in Polars and HeldToSpec |
 | `bench_sink_vs_write.py` | Lazy sinks versus eager writers |
-| `bench_1brc.py` | HeldToSpec overhead and equivalent 1BRC-style aggregation |
+| `bench_1brc.py` | HeldToSpec metric and pipeline timings on 1BRC-style data, beside a plain-Polars reference |
 
-The focused scripts remain useful for local investigation and larger manual
-scales. The scripts that expose options document them through `--help`:
+CI runs none of these scripts except `bench_streaming.py`; the automated
+profiles above cover similar ground. The focused scripts remain useful for
+local investigation and larger manual scales. Each documents its options
+through `--help`:
 
 ```bash
 python benchmarks/bench_1brc.py --help
 python benchmarks/bench_1brc.py --rows 100_000 --iterations 3 --skip-full-pipeline
-python benchmarks/bench_streaming.py --rows 1_000_000 --iter 3
+python benchmarks/bench_streaming.py --lower-rows 1000000 --upper-rows 2000000
 python benchmarks/bench_sink_vs_write.py --rows 1_000_000
 ```
 

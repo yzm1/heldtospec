@@ -29,6 +29,7 @@ import polars as pl
 import pytest
 
 from heldtospec.errors import ExitCode
+from tests.conftest import isolated_env
 
 
 @pytest.fixture(scope="module")
@@ -56,7 +57,7 @@ def inferred(tmp_path_factory):
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="CRITICAL"),
         timeout=600,
     )
     assert generated.returncode == 0, generated.stderr
@@ -73,7 +74,7 @@ def _verdict(workspace, frame: pl.DataFrame) -> int:
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="CRITICAL"),
         timeout=600,
     ).returncode
 

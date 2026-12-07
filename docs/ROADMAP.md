@@ -32,6 +32,26 @@ engine, scheduler, distributed compute engine, or continuous stream processor.
 See [Choosing HeldToSpec](CHOOSING_HELDTOSPEC.md) for the complete fit and
 non-goal statement.
 
+## Known limitations
+
+Each of these is current behavior, pinned by a test, and waiting on a design
+decision rather than a bug fix.
+
+- **A join on a repeated key multiplies rows silently.** If the right-hand
+  table of a join repeats a key, the joined dataset gains rows, and metrics
+  such as `row_count` or `column_sum` describe the multiplied frame. This is
+  standard join semantics; HeldToSpec does not yet offer an option to reject
+  a non-unique join key.
+- **A config's `metadata:` block reaches no output.** The fields are accepted
+  and validated, but no result format includes them. Results identify the
+  configuration only by `config_identity`, a hash.
+- **`regex_match` dialect depends on the column type.** String columns are
+  matched with the Rust regex engine; other column types fall back to
+  Python's `re`. A few constructs differ between the two, such as POSIX
+  classes like `[[:digit:]]`.
+- **`pearson_r` skips Boolean, Date, Datetime and Duration columns** and
+  records `None` for them without saying why.
+
 ## Completed foundations
 
 | Outcome | Status |

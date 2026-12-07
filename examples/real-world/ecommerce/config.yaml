@@ -3,19 +3,24 @@
 # This example demonstrates data quality checks for a typical e-commerce order dataset.
 # It validates:
 # - Required fields are not null (order_id, customer_id, order_date)
-# - Price/amount fields are within valid ranges
-# - Basic data quality metrics across all columns
+# - Order IDs are unique
+# - Status values come from the allowed set
+# - Amount and count fields are not negative
+# - Currency codes are three uppercase letters
+# - Basic data quality metrics across all columns (reported, not gated)
 #
 # Run (from repo root):
 #   heldtospec -c examples/real-world/ecommerce/config.yaml
 #
-# The sample data intentionally contains some quality issues:
-# - Row 11: Missing customer_id (null)
-# - Row 13: Missing order_date (null)
-# - Row 14: Negative total_amount (-50.00) - invalid
-# - Row 15: Invalid status value "invalid_status"
-# - Row 5: Cancelled order with items_count = 0 (valid edge case)
-# - Row 19: Very high total_amount (9999.99) - potential outlier
+# The sample data intentionally contains some quality issues, so the run
+# exits 3 (threshold violation):
+# - Row 11: Missing customer_id (null)           -> required_fields fails
+# - Row 13: Missing order_date (null)            -> required_fields fails
+# - Row 14: Negative total_amount (-50.00)       -> non_negative_amounts fails
+# - Row 15: Invalid status value "invalid_status" -> valid_status fails
+# - Row 5: Cancelled order with items_count = 0 (valid edge case, passes)
+# - Row 19: Very high total_amount (9999.99) - potential outlier, shown by
+#   column_max in overall_quality but not gated
 
 data_sources:
   - name: orders
@@ -42,8 +47,73 @@ analysis_tasks:
           - column_max
           - column_mean
 
-    # Quality gates: fail if thresholds exceeded
+  # Check 2: Required fields must never be null
+  - name: required_fields
+    description: "order_id, customer_id and order_date must be present"
+    dataset: orders
+    scope: each_column
+    column_metrics:
+      - cols: ["order_id", "customer_id", "order_date"]
+        metrics:
+          - column_null_percentage
     thresholds:
-      # Critical fields should have no nulls
       column_null_percentage:
-        max: 5.0 # Allow up to 5% nulls (will flag issues in our sample data)
+        max: 0.0
+
+  # Check 3: Order IDs must be unique
+  - name: order_id_uniqueness
+    description: "Each order must have a unique ID"
+    dataset: orders
+    scope: each_column
+    column_metrics:
+      - cols: ["order_id"]
+        metrics:
+          - column_uniqueness_percentage
+    thresholds:
+      column_uniqueness_percentage:
+        min: 100.0
+
+  # Check 4: Status must be one of the known values
+  - name: valid_status
+    description: "Status must be one of the allowed values"
+    dataset: orders
+    scope: each_column
+    column_metrics:
+      - cols: ["status"]
+        metrics:
+          - name: allowed_values
+            parameters:
+              values: ["pending", "shipped", "completed", "cancelled", "refunded"]
+    thresholds:
+      allowed_values:
+        max: 0 # a count of rows outside the list, not a percentage
+
+  # Check 5: Monetary values and item counts must not be negative
+  - name: non_negative_amounts
+    description: "total_amount, discount_amount and items_count must be >= 0"
+    dataset: orders
+    scope: each_column
+    column_metrics:
+      - cols: ["total_amount", "discount_amount", "items_count"]
+        metrics:
+          - name: value_range
+            parameters:
+              min_value: 0
+    thresholds:
+      value_range:
+        max: 0 # a count of rows below min_value
+
+  # Check 6: Currency codes look like ISO 4217 codes
+  - name: currency_code_format
+    description: "Currency codes must be three uppercase letters"
+    dataset: orders
+    scope: each_column
+    column_metrics:
+      - cols: ["currency"]
+        metrics:
+          - name: regex_match
+            parameters:
+              pattern: "^[A-Z]{3}$"
+    thresholds:
+      regex_match:
+        min: 100.0

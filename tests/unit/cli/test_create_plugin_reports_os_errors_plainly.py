@@ -54,7 +54,9 @@ def test_the_message_still_names_the_cause(tmp_path):
     result = _create_plugin_into(blocker / "sub")
 
     combined = result.stdout + result.stderr
-    assert "afile" in combined, combined
+    # Rich wraps at 80 columns, and a long temporary path can break inside the
+    # name: under xdist this read "...afi\nle/sub".
+    assert "afile" in "".join(combined.split()), combined
 
 
 def test_a_usable_directory_still_works(tmp_path):

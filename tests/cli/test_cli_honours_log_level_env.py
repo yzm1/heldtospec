@@ -24,6 +24,7 @@ import pytest
 
 from heldtospec.cli.log import configure_logging
 from heldtospec.log import LOGGER_NAME
+from tests.conftest import isolated_env
 
 _ENV_VARS = ("HELDTOSPEC_LOG_LEVEL", "LOG_LEVEL")
 
@@ -104,7 +105,7 @@ def test_the_real_cli_is_quiet_when_the_environment_says_so(tmp_path):
     )
 
     def run(env_level: str | None) -> str:
-        env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}
+        env = isolated_env(HOME=str(tmp_path))
         if env_level:
             env["HELDTOSPEC_LOG_LEVEL"] = env_level
         completed = subprocess.run(

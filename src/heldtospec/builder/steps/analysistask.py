@@ -1,6 +1,5 @@
 from typing import Any
 
-import questionary  # type: ignore
 from pydantic import ValidationError as PydanticValidationError
 
 from ...config import (
@@ -12,6 +11,7 @@ from ...config import (
 )
 from ...errors import ConfigError
 from ...registry import get_all_metrics
+from ..utils import prompts as questionary
 from ..utils.inspection import _get_available_columns_for_estimator
 from .metrics import prompt_metric_parameters, prompt_thresholds
 

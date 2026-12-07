@@ -140,24 +140,38 @@ counts do not determine pass or fail.
 ## CI topology
 
 - **Every pull request and push to `main`:** Linux lint/format, typing, docs,
-  schema/API compatibility, the full supported-Python test matrix, coverage,
-  reproducible core and satellite builds, installed-artifact smoke tests on
-  every supported Python, strict dependency and full-history secret scans, and
-  the small performance regression suite. Windows/macOS endpoint coverage runs for public repositories
-  and on manual dispatch so private-repository billing does not multiply every
-  push.
+  schema/API compatibility, the test matrix, coverage, reproducible core and
+  satellite builds, installed-artifact smoke tests on every supported Python,
+  strict dependency and full-history secret scans, and the small performance
+  regression suite. The test matrix covers every supported Python on pushes to
+  `main` and, once the repository is public, on pull requests; while it is
+  private, a pull request tests the oldest and newest supported Python.
+  Windows/macOS endpoint coverage runs for public repositories and on manual
+  dispatch.
 - **Nightly:** the warning-clean suite with all optional connectors, expanded
   property campaigns, a large streaming-memory regression run, comprehensive
   scale/stress/difficult-data families, and local SQLite, DuckDB, and streaming
-  JSON connector benchmarks. Reports are compared with the previous successful
-  run and scheduled regressions create a GitHub issue.
-- **Weekly/manual performance:** a 15-minute leak soak runs weekly; PostgreSQL
-  and S3-compatible benchmarks run manually against repository-configured test
-  systems. Soak failures create an issue and automatically resolve it after
-  recovery.
+  JSON connector benchmarks. A scheduled run does this work only when the
+  repository is public and `main` has a new commit; a manual dispatch always
+  runs it. Reports are compared with the newest run that passed its own gate,
+  and scheduled regressions create a GitHub issue.
+- **Weekly/manual performance:** a 15-minute leak soak runs weekly under the
+  same rule as the nightly; PostgreSQL and S3-compatible benchmarks run
+  manually against repository-configured test systems. Soak failures create an
+  issue and automatically resolve it after recovery.
 - **Release:** build once, verify and sign those exact artifacts, generate a
   candidate-runtime-only SBOM and provenance, then publish the already-verified
   files.
+
+## Runner budget
+
+A private repository pays for every hosted-runner minute, so the workflows
+are held to a budget that `tests/unit/test_workflows_stay_within_their_minutes.py`
+enforces: every job has a timeout of at most 90 minutes, Windows and macOS
+runners wait for a public repository, no workflow is triggered by another,
+scheduled work waits for a public repository and a changed `main`, a newer
+push cancels the CI run it supersedes, every artifact expires, and
+Dependabot opens pull requests monthly.
 
 ## Change discipline
 

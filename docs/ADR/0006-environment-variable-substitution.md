@@ -23,7 +23,3 @@ We will implement environment variable substitution in the configuration loader.
 ### Negative
 - Adds a preprocessing step to config loading.
 - Users must ensure environment variables are set correctly.
-
-## References
-
-- Roadmap v1.0, Phase 2.1

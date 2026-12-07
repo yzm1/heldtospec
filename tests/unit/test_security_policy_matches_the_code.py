@@ -32,12 +32,16 @@ GROUP_SITES = {
 def _groups_in_source() -> set[str]:
     found = set()
     for path in SRC.rglob("*.py"):
-        found.update(re.findall(r'"(heldtospec\.[a-z_]+)"', path.read_text()))
+        found.update(
+            re.findall(r'"(heldtospec\.[a-z_]+)"', path.read_text(encoding="utf-8"))
+        )
     return found
 
 
 def test_every_documented_group_is_a_real_one():
-    documented = set(re.findall(r"`(heldtospec\.[a-z_]+)`", SECURITY.read_text()))
+    documented = set(
+        re.findall(r"`(heldtospec\.[a-z_]+)`", SECURITY.read_text(encoding="utf-8"))
+    )
     assert documented <= _groups_in_source(), (
         f"SECURITY.md names entry-point groups the source does not use: "
         f"{sorted(documented - _groups_in_source())}"
@@ -45,7 +49,9 @@ def test_every_documented_group_is_a_real_one():
 
 
 def test_every_discovery_group_is_documented():
-    documented = set(re.findall(r"`(heldtospec\.[a-z_]+)`", SECURITY.read_text()))
+    documented = set(
+        re.findall(r"`(heldtospec\.[a-z_]+)`", SECURITY.read_text(encoding="utf-8"))
+    )
     missing = sorted(set(GROUP_SITES) - documented)
     assert missing == [], (
         f"a config can get code imported through these groups, and SECURITY.md "
@@ -56,11 +62,11 @@ def test_every_discovery_group_is_documented():
 def test_each_group_is_still_named_where_expected():
     """Guard: the set above is only meaningful if these are the real sites."""
     for group, relative in GROUP_SITES.items():
-        text = (SRC / relative).read_text()
+        text = (SRC / relative).read_text(encoding="utf-8")
         assert group in text, f"{group} is no longer named in {relative}"
 
 
 def test_the_policy_states_that_a_config_is_executable():
-    text = SECURITY.read_text()
+    text = SECURITY.read_text(encoding="utf-8")
     assert "## What HeldToSpec trusts" in text
     assert "### In scope" in text and "### Out of scope" in text

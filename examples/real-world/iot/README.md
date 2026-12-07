@@ -18,7 +18,7 @@ The `sensor_readings.csv` file contains 54 sensor readings from 7 sensors with i
 | **Missing temperature** | SENS003 | 00:25 | Null temperature during critical battery |
 | **Temperature drop** | SENS005 | 00:15 | -40°C reading (invalid/impossible) |
 | **Missing battery** | SENS006 | 00:00 | Null battery_level on first reading |
-| **Stuck sensor** | SENS007 | all | All readings identical (zero variance) |
+| **Stuck sensor** | SENS007 | all | All readings identical (zero variance); not flagged by this config, see below |
 
 ## Validation checks
 
@@ -33,7 +33,7 @@ The `sensor_readings.csv` file contains 54 sensor readings from 7 sensors with i
 | Battery range | `column_min`/`column_max` | 0-100% | Valid percentage |
 | Status values | `regex_match` | min: 100% | Known status codes only |
 | Location format | `regex_match` | min: 100% | ZONE_X format |
-| Temperature variance | `column_stddev` | min: 0.1 | Detect stuck sensors |
+| Temperature variance | `column_stddev` | min: 0.1 | Flags a flat temperature column; computed across all sensors, so it does not flag SENS007 alone |
 
 ## Running the example
 

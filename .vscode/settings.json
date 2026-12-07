@@ -46,7 +46,7 @@
     "ruff.importStrategy": "fromEnvironment",
     // YAML schema mapping for HeldToSpec config files
     "yaml.schemas": {
-        "./docs/heldtospec-config-schema.json": [
+        "./docs/schemas/heldtospec-config-schema.json": [
             "examples/**/*.yaml",
             "examples/**/*.yml",
             "**/heldtospec*.yaml",

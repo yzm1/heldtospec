@@ -48,6 +48,7 @@ permission to commit secrets or place them in untrusted logs. See
 ## Documentation site
 
 The checked-in MkDocs configuration does not enable analytics or remote web
-fonts. A future documentation host may retain ordinary HTTP request metadata
-under that host's own privacy terms; any additional tracking must be documented
+fonts. GitHub Pages hosts the documentation at
+<https://yzm1.github.io/heldtospec/>. GitHub may retain ordinary HTTP request
+metadata under its own privacy terms; any additional tracking must be documented
 before it is enabled.

@@ -22,10 +22,16 @@ Split HeldToSpec into multiple packages:
 
 | Package | Dependencies | Purpose |
 |---------|--------------|---------|
-| `heldtospec` (core) | Polars, Pydantic, PyYAML, and small runtime utilities | Validation engine and built-in metrics; format/service dependencies are extras |
+| `heldtospec` (core) | Polars (with PyArrow), NumPy, Pydantic, PyYAML, and small runtime utilities | Validation engine and built-in metrics; format/service dependencies are extras |
 | `heldtospec-ml` | HeldToSpec, scikit-learn, Polars | ML and feature metrics |
 | `heldtospec-llm` | HeldToSpec and Polars; provider/embedding dependencies are extras | LLM and semantic metrics |
 | `heldtospec-stats` | HeldToSpec, SciPy, NumPy, Polars | Advanced statistical metrics |
+
+Note (0.4.0): beyond the three named in the Context, the core also depends on
+NumPy, PyArrow, Rich, questionary, requests, fsspec and a few smaller libraries.
+`[project].dependencies` in `pyproject.toml` is the authoritative list.
+Only the core package is on PyPI; the three extension packages install from a
+source checkout.
 
 Maintainers did not create the originally proposed Airflow, Dagster, and
 Prefect distributions. Orchestrators use the public Python API directly, as recorded in
@@ -46,15 +52,15 @@ heldtospec/                    # Monorepo root
 
 ```bash
 # Basic usage
-pip install heldtospec
+python -m pip install heldtospec
 
 # With every core connector and optional service integration
-pip install 'heldtospec[all]'
+python -m pip install "heldtospec[all]"
 
-# Repository extension packages during development
-pip install -e packages/heldtospec-ml
-pip install -e 'packages/heldtospec-llm[all]'
-pip install -e packages/heldtospec-stats
+# Extension packages: not on PyPI, install from a source checkout
+python -m pip install ./packages/heldtospec-ml
+python -m pip install "./packages/heldtospec-llm[all]"
+python -m pip install ./packages/heldtospec-stats
 ```
 
 `heldtospec[all]` covers optional features implemented by the core distribution;
@@ -84,6 +90,5 @@ Extension packages register their metrics via entry points (see ADR-0015). When 
 
 ## References
 
-- Task Tracker Phase 12: Package Splits
 - ADR-0015: Plugin Architecture
 - [Current plugin guide](../plugins.md)

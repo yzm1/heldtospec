@@ -15,10 +15,15 @@ its delta in bytes under a name ending `_mb`.
 
 The awkward part is that a *mocked* task allocates nothing, so the true delta
 is zero and several mutants produce zero too -- the test would pass against
-all of them. So the fake task allocates a known block and keeps it alive past
-the point where the executor takes its second reading, which is the only way
-the difference between "megabytes", "bytes" and "the sum of both readings" is
-visible at all.
+all of them. So the executor reads a meter the fake task advances by a known
+block, which is the only way the difference between "megabytes", "bytes" and
+"the sum of both readings" is visible at all.
+
+The meter is a stand-in, not the process's RSS. A real 32 MB allocation was
+used first and held the arithmetic on Linux, but read a delta of exactly 0.0
+on every macOS CI runner. What is under test is the executor's subtraction and
+division, which do not depend on the platform; how each platform reads memory
+is `test_a_memory_reading_is_bytes_by_either_route.py`'s subject.
 
 Both paths are covered because they are two copies of the same three lines,
 and a copy is what drifts: the failure path could start reporting bytes while
@@ -35,13 +40,15 @@ from heldtospec.config.models import AnalysisTask, DataSourceDefinition, RootCon
 from heldtospec.pipeline_executor import PipelineExecutor
 from heldtospec.results import ExecutionStatus
 
-#: Big enough to dwarf allocator noise, small enough to be free to allocate.
+#: What the fake task "allocates".
 BLOCK_MB = 32
 
-#: Kept module-level so the block outlives the call that made it: the executor
-#: reads memory again immediately after `run_analysis_task` returns, and a
-#: block freed on return would never appear in the delta.
-_held: list[bytearray] = []
+#: What the process already holds, so the sum of the two readings is far from
+#: their difference.
+BASELINE_BYTES = 400 * 1024 * 1024
+
+#: The reading the executor takes before and after the task.
+_meter = [BASELINE_BYTES]
 
 
 @pytest.fixture
@@ -62,15 +69,12 @@ def config():
 
 
 @pytest.fixture(autouse=True)
-def _release_the_block():
-    yield
-    _held.clear()
+def _reset_the_meter():
+    _meter[0] = BASELINE_BYTES
 
 
 def _allocate_and_answer(*args, **kwargs):
-    block = bytearray(BLOCK_MB * 1024 * 1024)
-    block[::4096] = b"\x01" * len(block[::4096])  # touch it, so RSS really grows
-    _held.append(block)
+    _meter[0] += BLOCK_MB * 1024 * 1024
     return ([{"metric": "row_count", "value": 1.0}], 0, [])
 
 
@@ -85,6 +89,10 @@ def run(config, task_behaviour):
         patch(
             "heldtospec.pipeline_executor.run_analysis_task",
             side_effect=task_behaviour,
+        ),
+        patch(
+            "heldtospec.pipeline_executor.get_current_memory_usage",
+            side_effect=lambda: _meter[0],
         ),
     ):
         return PipelineExecutor().execute(config).tasks[0]
@@ -101,13 +109,12 @@ class TestTheSuccessPath:
     def test_the_memory_delta_is_megabytes(self, config):
         """The unit, pinned by an allocation of a known size.
 
-        Reporting bytes gives ~33,000,000 and reporting the *sum* of the two
-        readings gives the whole process RSS, which is hundreds. Both are
-        outside this window; the real delta is the block just allocated.
+        Reporting bytes gives 33,554,432 and reporting the *sum* of the two
+        readings gives 832. The delta is the block, exactly.
         """
         task = run(config, _allocate_and_answer)
 
-        assert BLOCK_MB * 0.5 < task.memory_delta_mb < BLOCK_MB * 4, (
+        assert task.memory_delta_mb == BLOCK_MB, (
             f"{task.memory_delta_mb} MB reported after allocating {BLOCK_MB} MB"
         )
 
@@ -125,22 +132,22 @@ class TestTheFailurePath:
     def test_the_memory_delta_is_still_megabytes(self, config):
         task = run(config, _allocate_and_fail)
 
-        assert BLOCK_MB * 0.5 < task.memory_delta_mb < BLOCK_MB * 4, (
+        assert task.memory_delta_mb == BLOCK_MB, (
             f"{task.memory_delta_mb} MB reported after allocating {BLOCK_MB} MB"
         )
 
 
 def test_the_fixture_really_moves_the_reading(config):
-    """Without a real allocation every mutant reports zero and passes.
+    """Without an allocation every mutant reports zero and passes.
 
     This is the premise the two memory assertions rest on, so it is stated
-    rather than assumed: a task that allocates nothing shows a delta far below
-    the block size, and one that allocates shows it.
+    rather than assumed: a task that allocates nothing shows no delta, and one
+    that allocates shows it.
     """
     quiet = run(
         config, lambda *a, **k: ([{"metric": "row_count", "value": 1.0}], 0, [])
     )
     noisy = run(config, _allocate_and_answer)
 
-    assert quiet.memory_delta_mb < BLOCK_MB * 0.5
+    assert quiet.memory_delta_mb == 0
     assert noisy.memory_delta_mb > quiet.memory_delta_mb

@@ -27,11 +27,13 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
-python -m pip install -e packages/heldtospec-stats -e packages/heldtospec-ml -e packages/heldtospec-llm
+python -m pip install -e packages/heldtospec-llm -e packages/heldtospec-ml -e packages/heldtospec-stats
 ```
 
 The development extra includes the test, lint, type-check, documentation, and
 artifact-build dependencies plus the optional backends exercised by the suite.
+The second install adds the three extension packages, which the gate below
+tests and type-checks.
 
 ## Required checks
 
@@ -242,7 +244,7 @@ python -m heldtospec -c examples/ex_basic.yaml --validate-config
 
 - `src/heldtospec/`: core package, CLI, built-in metrics, scopes, and integrations
 - `packages/`: optional `heldtospec-ml`, `heldtospec-llm`, and `heldtospec-stats` packages
-- `tests/`: unit, integration, end-to-end, property, and feature tests
+- `tests/`: unit, integration, end-to-end, and property tests, plus per-area suites such as `cli/`, `contracts/`, and `metrics/`
 - `examples/`: executable configurations and extension examples
 - `docs/`: published guides, API reference, and architecture decisions
 - `benchmarks/`: reproducible performance workloads and regression tooling
@@ -252,8 +254,10 @@ python -m heldtospec -c examples/ex_basic.yaml --validate-config
 - Keep a pull request focused on one coherent change.
 - Add regression coverage for behavior changes and bug fixes.
 - Update examples and documentation in the same change as a public interface.
-- Regenerate `docs/heldtospec-config-schema.json` when `RootConfig` changes; the
-  documentation-accuracy test enforces an exact match.
+- Run `make derived` when you change the config model, the CLI parser or a
+  generator. It regenerates the configuration JSON Schema, `docs/CLI.md` and the
+  shell completions, and records the Boundver receipts for them; the tests
+  enforce an exact match and `boundver verify` rejects a stale receipt.
 - Regenerate the Boundver lock only for an intentional public-boundary change,
   and explain the compatibility impact in the pull request.
 - Do not weaken or skip a failing quality gate to make a change pass.

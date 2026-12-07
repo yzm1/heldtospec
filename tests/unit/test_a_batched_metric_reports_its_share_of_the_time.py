@@ -138,13 +138,19 @@ class TestTheFixtureItself:
         """Why the fixture exists, kept as an assertion so that removing it
         in favour of "just measure it" fails here first.
 
-        Against the real clock this batch takes far less than a millisecond,
-        so the correct share and a share divided by a thousand are both
-        indistinguishable from zero at any tolerance a test would use.
+        Against the real clock this batch takes a few milliseconds at most:
+        well under one on Linux, about 3 on a macOS CI runner. At that size
+        scheduling noise is as large as the measurement, so the correct share
+        and a wrong one cannot be told apart at any tolerance a test would use.
         """
-        results = _evaluate_batched_metrics(FRAME, _items(3), "task")
+        # The fastest of several: a cold first call on a loaded machine took
+        # about 5 ms, which is scheduling, not the cost of the batch.
+        fastest = min(
+            _evaluate_batched_metrics(FRAME, _items(3), "task")[0]["duration_ms"]
+            for _ in range(5)
+        )
 
-        assert results[0]["duration_ms"] < 1.0
+        assert fastest < 20.0
 
 
 class TestTheRestOfTheRowIsUnaffected:

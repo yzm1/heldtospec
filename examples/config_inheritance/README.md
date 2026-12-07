@@ -64,15 +64,22 @@ Later configs override earlier ones.
 
 ## Running the example
 
+Run these from the repository root. `extends` and `includes` resolve against
+the config file, but the data paths (`examples/config_inheritance/data/*.csv`)
+resolve against the working directory.
+
 ```bash
-# Validate schema and metric names without loading the placeholder data paths
-heldtospec -c production.yaml --validate-config
+# Run the composed config against the sample data in data/
+heldtospec -c examples/config_inheritance/production.yaml
+
+# Validate schema and metric names without loading the data
+heldtospec -c examples/config_inheritance/production.yaml --validate-config
 
 # See the fully resolved config
-heldtospec --config production.yaml --show-resolved
+heldtospec --config examples/config_inheritance/production.yaml --show-resolved
 ```
 
-This will display the complete merged configuration, showing:
+`--show-resolved` displays the complete merged configuration, showing:
 - 2 data sources: extra_dataset (from sources.yaml) + base_dataset (from base.yaml)
 - 3 analysis tasks: extra_check (from tasks.yaml) + base_check (from base.yaml) + prod_check (from production.yaml)
 

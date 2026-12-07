@@ -15,7 +15,7 @@ _EXAMPLES_DIR = _REPO_ROOT / "examples"
 #: reason. `ex_custom_outputs.yaml` uses an output type registered only when
 #: `examples/custom_outputs/run_example.py` imports it, and says so in its own
 #: header: "Running `heldtospec -c` on this file directly rejects
-#: `example_webhook` as an unknown output type, which is correct: nothing has
+#: `demo_webhook` as an unknown output type, which is correct: nothing has
 #: registered it."
 #:
 #: This list exists because the test below was green for the wrong reason.
@@ -26,7 +26,7 @@ _EXAMPLES_DIR = _REPO_ROOT / "examples"
 #: version: silently skipping it would let a *real* break in this file pass
 #: unnoticed.
 NOT_RUNNABLE_STANDALONE = {
-    "ex_custom_outputs.yaml": "example_webhook is registered by run_example.py",
+    "ex_custom_outputs.yaml": "demo_webhook is registered by run_example.py",
 }
 
 

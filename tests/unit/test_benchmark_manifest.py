@@ -1,4 +1,4 @@
-"""Every focused benchmark must belong to an automated benchmark tier."""
+"""Every focused benchmark must declare, truthfully, whether CI runs it."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BENCHMARK_DIR = REPO_ROOT / "benchmarks"
+WORKFLOW_DIR = REPO_ROOT / ".github" / "workflows"
 sys.path.insert(0, str(BENCHMARK_DIR))
 workloads = importlib.import_module("workloads")
 
@@ -24,6 +25,24 @@ def test_every_focused_benchmark_script_has_an_automation_tier() -> None:
     declared = set(_manifest()["scripts"])
 
     assert declared == scripts
+
+
+def test_a_script_tier_matches_whether_a_workflow_runs_it() -> None:
+    """`manual` means no workflow runs the script; any other tier means one does.
+
+    Every script once claimed a `pr` or `nightly` tier while CI ran only
+    `bench_streaming.py`; the rest were covered, at most, by similar
+    `ci_runner.py` workloads.
+    """
+    workflows = "\n".join(
+        path.read_text(encoding="utf-8") for path in WORKFLOW_DIR.glob("*.yml")
+    )
+    for name, entry in _manifest()["scripts"].items():
+        run_by_ci = f"benchmarks/{name}" in workflows
+        assert entry["tier"] in {"manual", "pr", "nightly"}, name
+        assert (entry["tier"] != "manual") == run_by_ci, (
+            f"{name}: tier {entry['tier']!r} but run by a workflow: {run_by_ci}"
+        )
 
 
 def test_manifest_accounts_for_every_profile_workload() -> None:

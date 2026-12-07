@@ -13,7 +13,7 @@ Many data quality checks require configuration (e.g., "check if column matches r
 ## Decision
 
 We will support parameterized metrics.
-1.  **Configuration**: Allow metrics to be specified as objects with parameters in YAML (e.g., `{name: "regex_match", params: {pattern: "^foo"}}`) in addition to simple strings.
+1.  **Configuration**: Allow metrics to be specified as objects with parameters in YAML (e.g., `{name: "regex_match", parameters: {pattern: "^foo"}}`) in addition to simple strings.
 2.  **Execution**: The evaluator will parse these specifications and inject parameters as `**kwargs` when calling the metric function.
 3.  **Validation**: We will eventually validate parameters against a schema defined in the registry.
 
@@ -26,7 +26,3 @@ We will support parameterized metrics.
 ### Negative
 - Increases complexity of the configuration schema and evaluator logic.
 - Metrics must be written to accept `**kwargs` or specific named arguments.
-
-## References
-
-- PLAN_parameter_injection_evaluator.md

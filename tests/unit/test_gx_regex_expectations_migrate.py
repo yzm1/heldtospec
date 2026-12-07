@@ -23,6 +23,7 @@ import subprocess
 import sys
 
 from heldtospec.errors import ExitCode
+from tests.conftest import isolated_env
 
 VALID = "id,email\n1,x@y.z\n2,p@q.r\n"
 HALF_VALID = "id,email\n1,x@y.z\n2,not-an-email\n"
@@ -49,7 +50,7 @@ def _migrate(tmp_path, suite: str) -> subprocess.CompletedProcess:
         capture_output=True,
         text=True,
         cwd=tmp_path,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="CRITICAL"),
         timeout=300,
     )
 
@@ -65,7 +66,7 @@ def _run_migrated(tmp_path, csv: str) -> int:
         capture_output=True,
         text=True,
         cwd=tmp_path,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="CRITICAL"),
         timeout=300,
     ).returncode
 

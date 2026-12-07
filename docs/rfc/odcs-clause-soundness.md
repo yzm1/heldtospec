@@ -97,7 +97,7 @@ schema:
               clause: customer_id/allowed_values
               answered_by: checker
               verdict: sound
-              engine: heldtospec 0.3.0
+              engine: heldtospec 0.4.0
               clause_digest: sha256:9f21c4a8b3e10d72
 ```
 

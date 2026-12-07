@@ -420,7 +420,7 @@ DuckDB is an embedded OLAP database that's useful for local analytics and multi-
 
 **Installation:**
 ```bash
-pip install -e ".[duckdb]"
+python -m pip install "heldtospec[duckdb]"
 ```
 
 **Basic table read:**
@@ -514,7 +514,7 @@ materialization behavior.
 
 Requires `heldtospec[db]` installation:
 ```bash
-pip install -e ".[db]"
+python -m pip install "heldtospec[db]"
 ```
 
 Supported via connection URIs:
@@ -1247,6 +1247,11 @@ honours it — `json`, `csv`, `parquet`, `junit`, `stdout` with a `path`, and
 A value that cannot be parsed as an octal mode is an error rather than a
 fallback to the umask: a security option that quietly fails open leaves the
 file exactly as exposed as it was, under a config that says otherwise.
+
+On Windows `file_mode` is an error for the same reason. Windows sets file
+permissions with ACLs, and a mode can only toggle the read-only flag, so
+`"0600"` would leave the file readable by every account that can read its
+directory. Restrict the output directory instead.
 
 HeldToSpec does not touch directories. A results file is only as private as the
 directory holding it, so `file_mode` is not a substitute for putting reports

@@ -3,7 +3,9 @@ import json
 import logging
 import os
 import pathlib
+import sys
 import tempfile
+import time
 
 import polars as pl
 
@@ -23,6 +25,29 @@ CACHE_DIR = (
     / "heldtospec"
     / "schemas"
 )
+
+
+#: Attempts at the final rename on Windows; see `_replace`.
+_REPLACE_ATTEMPTS = 5
+
+
+def _replace(source: pathlib.Path, target: pathlib.Path) -> None:
+    """`os.replace`, retried briefly on Windows.
+
+    Windows refuses to replace a file another handle has open, including one
+    that a concurrent `os.replace` is still finishing, and says "Access is
+    denied". Two tasks caching the same source at once then lost one save
+    with a warning. POSIX renames do not fail that way, so there a
+    PermissionError is a real permissions problem and is raised at once.
+    """
+    for attempt in range(_REPLACE_ATTEMPTS):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if sys.platform != "win32" or attempt == _REPLACE_ATTEMPTS - 1:
+                raise
+            time.sleep(0.01 * (attempt + 1))
 
 
 class SchemaCache:
@@ -120,7 +145,7 @@ class SchemaCache:
                     json.dump(data, stream)
                     stream.flush()
                     os.fsync(stream.fileno())
-                os.replace(tmp_file, cache_file)
+                _replace(tmp_file, cache_file)
             finally:
                 if tmp_file is not None:
                     tmp_file.unlink(missing_ok=True)

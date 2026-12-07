@@ -1,6 +1,6 @@
 # HeldToSpec feature list
 
-A comprehensive overview of the features available in HeldToSpec v0.4.0. These
+A comprehensive overview of the features available in HeldToSpec 0.4.0. These
 capabilities support one operating model: define a reviewable validation spec,
 enforce it from any batch pipeline that can launch a process—or through the
 Python API—and emit an automation-ready decision.
@@ -136,13 +136,18 @@ include:
 - `population_stability_index`, `ks_test` – Detect distribution drift
 - `volume_anomaly`, `value_anomaly_zscore` – Detect anomalous volume or values
 
-### Correlation and optional ML metrics
+### Correlation
 - `pearson_r` – Pearson correlation coefficient
-- `linreg_r2` – Linear regression R² from the optional `heldtospec-ml` package
 
-### Optional LLM metrics
-- `reasoning_quality_assessment_llm` – Length-based reasoning-quality heuristic
-- `reasoning_consistency_heuristic` – Flags uncertainty language paired with high scores
+### Metrics from the extension packages
+
+These are not built in. They come from the `heldtospec-ml` and
+`heldtospec-llm` packages under `packages/`. Those packages are not published
+to PyPI and install only from a clone of the repository.
+
+- `linreg_r2` – Linear regression R² (`heldtospec-ml`)
+- `reasoning_quality_assessment_llm` – Length-based reasoning-quality heuristic (`heldtospec-llm`)
+- `reasoning_consistency_heuristic` – Flags uncertainty language paired with high scores (`heldtospec-llm`)
 
 ---
 
@@ -351,10 +356,12 @@ python -m pip install heldtospec
 python -m pip install "heldtospec[db,excel]"
 ```
 
-See [Getting Started](GETTING_STARTED.md#optional-packages) for the
-source-only statistics, ML, and LLM extensions. See the
-[changelog](https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md)
-for version history.
+See [Getting Started](GETTING_STARTED.md#optional-packages) for the `stats`
+extra and the source-only ML and LLM extensions. See the
+[changelog](https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md) for
+version history.
+
+---
 
 ## See also
 

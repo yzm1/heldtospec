@@ -19,6 +19,7 @@ reporting nothing.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -159,7 +160,11 @@ class _Executor:
         from heldtospec.cli.runner import run_pipeline
 
         self._n += 1
-        path = self.workdir / f"{self._n:04d}_{label}.parquet"
+        # Clause paths read like `<table>/min_rows`, and Windows refuses `<`,
+        # `>` and several other characters in a file name. The counter keeps
+        # names unique, so the label only has to be readable.
+        safe = re.sub(r"[^\w.-]", "_", label)
+        path = self.workdir / f"{self._n:04d}_{safe}.parquet"
         frame.write_parquet(path)
         result = run_pipeline(checks_to_v1_config(self.checks, path))
 

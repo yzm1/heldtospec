@@ -1,0 +1,5 @@
+# Lets `dagster dev` (run from this directory) find repository.py.
+load_from:
+  - python_file:
+      relative_path: repository.py
+      working_directory: .

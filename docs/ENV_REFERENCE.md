@@ -6,11 +6,6 @@ own provider-specific variables.
 
 ## HeldToSpec variables
 
-<!-- The `HELDTOSPEC_FILE_CACHE_SIZE` row documents the size knob. The section
-"The file cache and changed files" below documents what the cache does with
-a file that changes, which is not the same thing and was not written down
-anywhere. -->
-
 | Variable | Default | Meaning |
 |---|---:|---|
 | `HELDTOSPEC_FILE_CACHE_SIZE` | `32` | Maximum size of file-loader LRU caches; set before starting Python. `0` disables those caches. |

@@ -32,6 +32,7 @@ import polars as pl
 import pytest
 
 from heldtospec.errors import ExitCode
+from tests.conftest import isolated_env
 
 
 def _config(tmp_path, thresholds: str, name: str) -> str:
@@ -73,7 +74,7 @@ def _generate(tmp_path, config: str) -> subprocess.CompletedProcess:
         capture_output=True,
         text=True,
         cwd=tmp_path,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="CRITICAL"),
         timeout=300,
     )
 
@@ -91,7 +92,7 @@ def _validate_generated(tmp_path, config: str) -> int:
         capture_output=True,
         text=True,
         cwd=tmp_path,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="CRITICAL"),
         timeout=300,
     ).returncode
 

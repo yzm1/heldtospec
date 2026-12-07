@@ -206,8 +206,10 @@ heldtospec -c config.yaml --workers 4
 
 When you use several workers and omit `--polars-threads`, HeldToSpec
 divides the detected CPU count across workers and sets
-`POLARS_MAX_THREADS` for each process. Set an explicit value when the default
-would oversubscribe a shared or memory-constrained machine:
+`POLARS_MAX_THREADS` for each process. If `POLARS_MAX_THREADS` is already set,
+HeldToSpec leaves it alone, which keeps a container CPU limit in force. Set
+an explicit value when the default would oversubscribe a shared or
+memory-constrained machine:
 
 ```bash
 heldtospec -c config.yaml --workers 4 --polars-threads 2
@@ -219,10 +221,10 @@ processes are not automatically faster.
 
 ## JSON streaming
 
-Install the optional streaming dependency from a source checkout:
+Install the optional streaming dependency:
 
 ```bash
-pip install -e ".[streaming]"
+python -m pip install "heldtospec[streaming]"
 ```
 
 Set `json_prefix` to parse items incrementally with `ijson`:

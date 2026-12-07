@@ -4,7 +4,13 @@ Date: 2026-01-04
 
 ## Status
 
-Accepted
+Superseded in part by [ADR-0023](0023-dsl-v2.md) and
+[ADR-0029](0029-rename-view-strategies-to-scope.md).
+
+Note (0.4.0): the code no longer contains the shims listed below. The
+configuration models still accept legacy spellings as aliases: `view`,
+`data_sources`, `analysis_tasks`, `default_metrics` and the older scope names.
+`heldtospec migrate config` upgrades older config versions.
 
 ## Context
 
@@ -25,7 +31,7 @@ This compat code:
 **Remove all backward compatibility shims.**
 
 Rationale:
-- HeldToSpec currently has a single user (the author)
+- At the time (January 2026), HeldToSpec had a single user, its author
 - No external users means no breaking change pain
 - Clean API is more valuable than migration support
 - Simpler codebase enables faster iteration
@@ -62,9 +68,5 @@ Once HeldToSpec has external users:
 - No migration path if others have adopted early
 
 ### Mitigations
-- Update all internal projects in a single batch (Task 10.6.13)
+- Update all internal projects in a single batch
 - Document the single supported replacement without ambiguity
-
-## References
-
-- Task Tracker 10.6.7-10.6.13

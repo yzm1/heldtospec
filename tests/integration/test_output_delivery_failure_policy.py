@@ -35,6 +35,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 #: sibling sweeps in `tests/unit/` exclude, for the same reason.
 NOT_FILE_BACKED = {"email", "s3", "slack", "teams", "webhook"}
 
+#: How the operating system says a path under a regular file cannot be made.
+#: Windows has no "Not a directory": creating the parent fails with WinError
+#: 183 and opening the file directly with "No such file or directory".
+PATH_UNDER_A_FILE = (
+    ("cannot create a file when that file already exists", "no such file or directory")
+    if sys.platform == "win32"
+    else ("not a directory",)
+)
+
 
 def _file_outputs() -> list[str]:
     """Every bundled output that writes a file, asked of the registry.
@@ -108,7 +117,7 @@ def test_the_destination_really_is_unwritable(output_type, tmp_path, data):
     target = _unwritable(data)
     _, output = _run(tmp_path, data, f"  - {{type: {output_type}, path: {target}}}")
     assert not target.exists()
-    assert "not a directory" in output.lower(), output[-800:]
+    assert any(m in output.lower() for m in PATH_UNDER_A_FILE), output[-800:]
 
 
 @pytest.mark.parametrize("output_type", FILE_OUTPUTS)

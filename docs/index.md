@@ -23,8 +23,10 @@ it through the Python API. The surrounding pipeline does not need to be written
 in Python.
 
 !!! note "Pre-1.0 project"
-    HeldToSpec is pre-1.0. See [GitHub Releases](https://github.com/yzm1/heldtospec/releases)
-    for available versions and the changelog for compatibility changes.
+    HeldToSpec is pre-1.0 and under active development. The released package
+    on PyPI covers the core command-line executable and Python library;
+    compatibility changes are documented in the
+    [changelog](https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md).
 
 ## The gap HeldToSpec fills
 

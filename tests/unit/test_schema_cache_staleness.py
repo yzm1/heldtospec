@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import pathlib
+import sys
 import threading
 
 import polars as pl
@@ -73,6 +74,11 @@ def test_same_size_rewrite_is_not_served(cache, tmp_path):
     )
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="st_ctime is the creation time on Windows, so a rewrite whose mtime "
+    "is put back leaves no trace in the metadata the cache compares",
+)
 def test_an_exact_mtime_restore_invalidates(cache, tmp_path):
     """A metadata-preserving rewrite must not make changed content a cache hit."""
     p = tmp_path / "d.csv"
@@ -171,3 +177,50 @@ def test_cache_can_be_disabled_by_env(tmp_path, monkeypatch):
     schema = _write(p, "a,b\n1,2\n")
     disabled.save(p, schema)
     assert disabled.get(p) is None
+
+
+class TestTheFinalRenameOnWindows:
+    """`_replace` retries the refusal Windows gives a concurrent rename, and
+    only there."""
+
+    @staticmethod
+    def _refuses(times):
+        calls = []
+
+        def replace(source, target):
+            calls.append((source, target))
+            if len(calls) <= times:
+                raise PermissionError(5, "Access is denied")
+
+        return replace, calls
+
+    def test_a_refusal_that_clears_is_retried(self, monkeypatch):
+        replace, calls = self._refuses(times=2)
+        monkeypatch.setattr(schema_cache_module.os, "replace", replace)
+        monkeypatch.setattr(schema_cache_module.sys, "platform", "win32")
+        monkeypatch.setattr(schema_cache_module.time, "sleep", lambda _s: None)
+
+        schema_cache_module._replace("a.tmp", "a.json")
+
+        assert len(calls) == 3
+
+    def test_a_refusal_that_persists_is_raised(self, monkeypatch):
+        replace, calls = self._refuses(times=99)
+        monkeypatch.setattr(schema_cache_module.os, "replace", replace)
+        monkeypatch.setattr(schema_cache_module.sys, "platform", "win32")
+        monkeypatch.setattr(schema_cache_module.time, "sleep", lambda _s: None)
+
+        with pytest.raises(PermissionError):
+            schema_cache_module._replace("a.tmp", "a.json")
+
+        assert len(calls) == schema_cache_module._REPLACE_ATTEMPTS
+
+    def test_elsewhere_a_refusal_is_a_real_permission_error(self, monkeypatch):
+        replace, calls = self._refuses(times=1)
+        monkeypatch.setattr(schema_cache_module.os, "replace", replace)
+        monkeypatch.setattr(schema_cache_module.sys, "platform", "linux")
+
+        with pytest.raises(PermissionError):
+            schema_cache_module._replace("a.tmp", "a.json")
+
+        assert len(calls) == 1

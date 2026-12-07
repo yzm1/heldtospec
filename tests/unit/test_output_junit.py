@@ -1,3 +1,6 @@
+import codecs
+import re
+import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -138,7 +141,16 @@ class TestTheJunitFileIsWrittenAsUtf8:
         """Guard: without this, the test below would pass in a UTF-8 container
         no matter what the code did."""
         completed, _ = self._run(tmp_path, self.ASCII_ENV)
-        assert "LOCALE=ANSI_X3.4-1968" in completed.stdout, completed.stdout
+        # glibc names it ANSI_X3.4-1968 and macOS US-ASCII; both are ASCII.
+        # Windows ignores LC_ALL and keeps its ANSI code page, usually cp1252.
+        # That is narrow too: its bytes for the column name are not UTF-8.
+        match = re.search(r"^LOCALE=(\S+)$", completed.stdout, re.MULTILINE)
+        assert match, completed.stdout
+        encoding = codecs.lookup(match.group(1)).name
+        if sys.platform == "win32":
+            assert encoding != "utf-8", completed.stdout
+        else:
+            assert encoding == "ascii", completed.stdout
 
     def test_a_non_ascii_column_name_writes_successfully(self, tmp_path):
         completed, target = self._run(tmp_path, self.ASCII_ENV)

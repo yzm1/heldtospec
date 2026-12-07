@@ -1,6 +1,9 @@
 #!/bin/bash
 set -e
 
+# Paths below are relative to the repository root, wherever this is run from.
+cd "$(dirname "$0")/../.."
+
 # 1. Infer config
 echo "Inferring config from data.csv..."
 python3 -m heldtospec infer examples/infer/data.csv -o examples/infer/config.yaml --strictness moderate

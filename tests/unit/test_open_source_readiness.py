@@ -73,9 +73,10 @@ def test_required_community_files_are_present_and_linked():
 
     for relative in COMMUNITY_FILES:
         assert (REPO_ROOT / relative).is_file(), f"missing {relative}"
-        assert (
-            f"](https://github.com/yzm1/heldtospec/blob/main/{relative})" in readme
-        ), f"README.md does not link to {relative}"
+        # README is also the PyPI long description, where relative links
+        # break, so it links the GitHub copy.
+        link = f"](https://github.com/yzm1/heldtospec/blob/main/{relative})"
+        assert link in readme, f"README.md does not link to {relative}"
 
 
 def test_citation_matches_package_identity():
@@ -265,9 +266,8 @@ def test_scope_privacy_and_maintenance_guides_are_publicly_linked():
 
     for relative in PUBLIC_GUIDES:
         assert (REPO_ROOT / relative).is_file(), f"missing {relative}"
-        assert (
-            f"](https://github.com/yzm1/heldtospec/blob/main/{relative})" in readme
-        ), f"README.md does not link to {relative}"
+        link = f"](https://yzm1.github.io/heldtospec/{Path(relative).stem}/)"
+        assert link in readme, f"README.md does not link to {relative}"
         assert Path(relative).name in mkdocs, f"mkdocs.yml does not publish {relative}"
 
     assert "lightning-fast" not in readme.lower()
@@ -328,6 +328,9 @@ def test_secret_scan_exceptions_are_exact_reviewed_fingerprints():
         "3dd23d6d244342d9bfb9068bc5598f0e61f129b0:examples/custom_providers/vault.py:generic-api-key:210",
         "e2f26e17203d5e566f4c0c601687cfa7d92adf0d:tests/unit/test_redaction.py:generic-api-key:40",
         "089c04faa5514b6d5575f18335a93a8ddb0ecde9:docs/plans/PLAN_log_redaction.md:generic-api-key:75",
+        # The fake password in the subcommand redaction test, before its
+        # value was made low-entropy.
+        "8cb2785fb6f0e6daa005771433f8e272c444e9b1:tests/unit/cli/test_subcommand_errors_do_not_print_credentials.py:generic-api-key:23",
         # Historical mutation baseline digests verified against source blobs.
         "28d7f19c639bf28fccd90b9d5d1cbdf200a5d86c:mutation-baseline.json:generic-api-key:415",
         "28d7f19c639bf28fccd90b9d5d1cbdf200a5d86c:mutation-baseline.json:generic-api-key:454",

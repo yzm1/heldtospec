@@ -99,10 +99,10 @@
       "src/heldtospec/contracts/clauses.py": "095721241202dedcdaabb1967336d8dc19c83858e09496fde229721059b38dd4",
       "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
       "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
+      "tests/contracts/test_which_promises_reach_the_runner.py": "b65278d555164f2b69c46abd0618b173555147a54ea0d180d06aeb732d6dd89f"
     },
     "killed": 26,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/contracts/clauses.py",
     "mutants": 26,
     "reach": [
@@ -118,10 +118,10 @@
       "src/heldtospec/contracts/prove/odcs.py": "76bd17df20d3a7e52674e70ffbbe9db30faa8c43638364f5294259e495b0fe3f",
       "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
       "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
+      "tests/contracts/test_which_promises_reach_the_runner.py": "b65278d555164f2b69c46abd0618b173555147a54ea0d180d06aeb732d6dd89f"
     },
     "killed": 32,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/contracts/prove/odcs.py",
     "mutants": 33,
     "reach": [
@@ -143,10 +143,10 @@
       "src/heldtospec/contracts/prove/operators.py": "7e27454b92981d0b91c8cc07ed0f0e2412ff866badf87fa0c1688ffaa3a885aa",
       "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
       "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
+      "tests/contracts/test_which_promises_reach_the_runner.py": "b65278d555164f2b69c46abd0618b173555147a54ea0d180d06aeb732d6dd89f"
     },
     "killed": 41,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/contracts/prove/operators.py",
     "mutants": 53,
     "reach": [
@@ -223,10 +223,10 @@
       "src/heldtospec/contracts/prove/register.py": "556dc836c22f199b9fa367e9178ebb7f745c4c8ad1a19a1deae1a817e1bddeb0",
       "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
       "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
+      "tests/contracts/test_which_promises_reach_the_runner.py": "b65278d555164f2b69c46abd0618b173555147a54ea0d180d06aeb732d6dd89f"
     },
     "killed": 21,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/contracts/prove/register.py",
     "mutants": 22,
     "reach": [
@@ -248,10 +248,10 @@
       "src/heldtospec/contracts/prove/witness.py": "43268380cbf4f4dcac36459ba8e0a0c077f9a72b644d1242164b8dca5316ee09",
       "tests/contracts/test_carrying_a_verdict_in_odcs.py": "b9a155b0e80620ff5462f03f263975f642c0546d211ae59a7de5ad6ef6a0dc60",
       "tests/contracts/test_what_a_check_is_worth.py": "573dfa7fe68277234ef23a051666af1dafa1239375d40ae7f98f5d2338438741",
-      "tests/contracts/test_which_promises_reach_the_runner.py": "23abaf86f49cb1759d065d89688399645dfe640c3fc4ca20bb00806ab9574c8d"
+      "tests/contracts/test_which_promises_reach_the_runner.py": "b65278d555164f2b69c46abd0618b173555147a54ea0d180d06aeb732d6dd89f"
     },
     "killed": 30,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-06",
     "module": "src/heldtospec/contracts/prove/witness.py",
     "mutants": 38,
     "reach": [
@@ -376,11 +376,11 @@
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
       "src/heldtospec/ingest/remote_guard.py": "bce4696f9e56ed5289e4cb0d5eb1a18b4f66af2e368eba40c8b9225d827fe5cf",
-      "tests/unit/test_an_error_carries_the_context_that_makes_it_actionable.py": "62e5bd6fb0be476e24ea75335afa6a0655923068bc82610e7ed072b2254a6c59",
+      "tests/unit/test_an_error_carries_the_context_that_makes_it_actionable.py": "0ecf8143d69e23224b19559936686ee8d0fda0972521decf649e3f3e6fb338c0",
       "tests/unit/test_what_the_remote_preflight_refuses.py": "b315f0e15f94ccd94224c49df9c06662bfe07179d1998694a304ad333c944923"
     },
     "killed": 29,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-07",
     "module": "src/heldtospec/ingest/remote_guard.py",
     "mutants": 29,
     "reach": [
@@ -436,10 +436,10 @@
       "tests/unit/migrate/gx/test_generator.py": "2257a6242cf383bf299f3d0786ae99b96892994677d7bdb61581d45400a52f7a",
       "tests/unit/migrate/gx/test_mappings.py": "a0bb43c4649fd3520d8f1d14583931dddfd09092b5663f38e3a15bf7b9399b1e",
       "tests/unit/migrate/gx/test_what_mostly_becomes.py": "b151c821cca32f07bc0bb1be76c8ee082239d9bb8bf56fdce296c4516f979393",
-      "tests/unit/test_gx_regex_expectations_migrate.py": "d8a37174ea4d5d938c947337a5f8d38e5052bc1a7e804f7c748b9881c3515697"
+      "tests/unit/test_gx_regex_expectations_migrate.py": "6b10df26aa629f60a70be46194e313046669bc85c6f0d43f71d2b4ae9bedab1f"
     },
     "killed": 34,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-07",
     "module": "src/heldtospec/migrate/gx/mappings.py",
     "mutants": 34,
     "reach": [
@@ -453,14 +453,14 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
-      "src/heldtospec/output/base.py": "b7fd475f529902abfd37c160d606440fec7689d7f993b54870bb648b8c130470",
-      "tests/unit/test_output_file_permissions.py": "527a4871667ed90384a5c0d1bc1de40357e9f9dad296d9c37f9c8b7e2e7f3241",
+      "src/heldtospec/output/base.py": "da55435d1f420e0afb4ee27c81a5ae4363cd993d6c005be7a9425e5f638d7c75",
+      "tests/unit/test_output_file_permissions.py": "46bf23b4c6389d8eff5c3ca0963faa2237c481114c0bc53a6e05787ca4a2a7e3",
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff"
     },
-    "killed": 6,
-    "measured_at": "2026-09-06",
+    "killed": 7,
+    "measured_at": "2026-12-07",
     "module": "src/heldtospec/output/base.py",
-    "mutants": 6,
+    "mutants": 7,
     "reach": [
       "tests/unit/test_output_file_permissions.py",
       "tests/unit/test_output_registration_is_complete.py"
@@ -496,10 +496,10 @@
       "src/heldtospec/output/junit.py": "46cbccf539ab187ac00d47fde0c162242a6d8f7e270f1a55ece70bfb168cbda1",
       "tests/integration/test_junit_ci_integration.py": "bffe2eb1e32c227f67c6230fab81b9edb295275c3d4823c70e7b8f7ef19437e1",
       "tests/unit/test_junit_xml_illegal_characters.py": "7ffc451d8f6fa450095cba587f24aee87ed7dfd94fef523f860a399a2fa59f32",
-      "tests/unit/test_output_junit.py": "a95f2a05cc5333cf11fd14cea4824e77990c57ccaf0637682973a1bf8aede821"
+      "tests/unit/test_output_junit.py": "30b05756a8126a7c7f5183d4c6a1078fa051dc440cd2d90aa6319316fc6226e7"
     },
     "killed": 21,
-    "measured_at": "2026-09-06",
+    "measured_at": "2026-12-07",
     "module": "src/heldtospec/output/junit.py",
     "mutants": 21,
     "reach": [
@@ -702,9 +702,9 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
-      "src/heldtospec/resources.py": "79b8bfc9c9548a290c1825b086d28ef985ca99e565bad451e89ae2e41aae8aa8",
+      "src/heldtospec/resources.py": "101f14ff091c7295111bd38d96073f7642544348a99223278939952efeab124a",
       "tests/integration/test_cleanup_integration.py": "48d3f2af9ec258e12f81fbcf3a5c7b7c60be2b90452077047c2f94a5a13239ee",
-      "tests/unit/test_a_memory_reading_is_bytes_by_either_route.py": "94a0e719fe86dc0562e0d278cbcc3ee1a9f0fbe4bcc1f0b89476c2153f24376e",
+      "tests/unit/test_a_memory_reading_is_bytes_by_either_route.py": "fad826e7f141b07e91caba4aa02fa6335b5af092605992dca34863599cf467ca",
       "tests/unit/test_cleanup_scope_threading.py": "00449a428ff2d2ce7920929f0b09e0cd90654905cac496186345b4926521c7ac",
       "tests/unit/test_resources.py": "531c5507e3f85cd7c827fc5dd98b3a8d285f041806f71d5359bd99b51d74d801",
       "tests/unit/test_resources_dataframe.py": "ecb1b0e9dc577cfd7f4b1431ad5acde0f6111653c694a5ac90f28489b2f6efa4",
@@ -713,10 +713,10 @@
       "tests/unit/test_resources_helpers.py": "38c7e972f8ebe2e7e22995409c5be23f279736ce801a5a8ec1dc5ede0fddf21f",
       "tests/unit/test_two_memory_functions_two_units.py": "7eb01d723b0ee0ee2658553e2df6fa9bbf3108ec0fef02460e5e91a09e75c5a0"
     },
-    "killed": 88,
-    "measured_at": "2026-09-06",
+    "killed": 93,
+    "measured_at": "2026-12-07",
     "module": "src/heldtospec/resources.py",
-    "mutants": 90,
+    "mutants": 95,
     "reach": [
       "tests/integration/test_cleanup_integration.py",
       "tests/unit/test_a_memory_reading_is_bytes_by_either_route.py",
@@ -731,12 +731,12 @@
     "survivors": [
       {
         "from": ">",
-        "line": 175,
+        "line": 201,
         "to": ">="
       },
       {
         "from": ">",
-        "line": 256,
+        "line": 282,
         "to": ">="
       }
     ]
@@ -744,17 +744,17 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
-      "src/heldtospec/schema_cache.py": "2b14de9948c09bb6209933b752473bac1bd1a14648940626908e6a2b679e3f6f",
+      "src/heldtospec/schema_cache.py": "4bd78160baaeaa8eb7ee98590478b4a596eb27870405e24be547d1e416904d6d",
       "tests/integration/test_schema_cache_covers_every_text_format.py": "cf880aed0176bde603f8e40dcd93443d6c1d5a924ca3451a50656159adcbbe68",
       "tests/unit/test_fips_safe_hashing.py": "c0105f4448d6ee4ec2266da0c8fe65ae8477cd55427642927917f1be5e06d1f4",
       "tests/unit/test_ingest_schema_cache_not_poisoned.py": "14ff0bfe48e35c3a7211903e8eda05a30d244b4fd56e4c55d39d863c21318c8b",
       "tests/unit/test_schema_cache_integration.py": "c952aebd9bd05760261f02f63bb30a5f53264899005fc6079fa85408e926ddc9",
-      "tests/unit/test_schema_cache_staleness.py": "06ca42c63e39db43e1da4965802493bcd23f0509eda0afc06b8b93e5eeec4a3f"
+      "tests/unit/test_schema_cache_staleness.py": "81385692a0f19eeb82138044a2eb7bee33d77d2c463da6ac20ac92fffb4dd97c"
     },
-    "killed": 22,
-    "measured_at": "2026-09-06",
+    "killed": 29,
+    "measured_at": "2026-12-07",
     "module": "src/heldtospec/schema_cache.py",
-    "mutants": 22,
+    "mutants": 29,
     "reach": [
       "tests/integration/test_schema_cache_covers_every_text_format.py",
       "tests/unit/test_fips_safe_hashing.py",

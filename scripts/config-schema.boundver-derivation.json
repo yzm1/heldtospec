@@ -1,0 +1,13 @@
+{
+  "schema": "boundver-derivation/v1",
+  "derivation": "config-schema",
+  "generator": "heldtospec/generate_config_schema/v1",
+  "inputs": {
+    "files": 13,
+    "digest": "70d920b71575cabf1fcce06cfef8b0decd121b276107573174f2c9f27553fdbb"
+  },
+  "outputs": {
+    "files": 1,
+    "digest": "e005e99e69b89c55f7a4bb26520d7538150ad21a676d94643cb7a8772e58e848"
+  }
+}

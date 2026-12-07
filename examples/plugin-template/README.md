@@ -4,7 +4,7 @@ A minimal example demonstrating how to create a HeldToSpec plugin package.
 
 **Target HeldToSpec series:** 0.4.x
 
-> **📖 Documentation:** See [docs/PLUGIN_API_VERSIONING.md](../../docs/PLUGIN_API_VERSIONING.md) for versioning strategy
+> **📖 Documentation:** See the [HeldToSpec plugin compatibility guide](https://github.com/yzm1/heldtospec/blob/main/docs/PLUGIN_API_VERSIONING.md) for the versioning strategy.
 
 ## Overview
 
@@ -149,8 +149,9 @@ Function signature: `(path: Path) -> pl.LazyFrame`
 "my_output" = "my_plugin.outputs:MyOutputClass"
 ```
 
-Class must implement the `OutputTarget` protocol from `heldtospec.outputs`.
+Class must implement the `OutputTarget` protocol, importable from `heldtospec.output`.
 
 ## License
 
-MIT - See LICENSE file for details.
+The license is your choice. The template's `pyproject.toml` declares MIT;
+change that field if you choose another, and add a matching `LICENSE` file.

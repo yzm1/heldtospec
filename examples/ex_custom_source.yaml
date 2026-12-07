@@ -1,11 +1,22 @@
+# Example: a custom data source plugin (examples/custom_sources/api_source.py)
+#
+# Run (needs no network):
+#   python examples/custom_sources/run_example.py
+#
+# The script registers RestApiPlugin, serves examples/data/users.json from a
+# local HTTP server, and sets USERS_API_URL to a URL ending in `.json-api`, the
+# marker the plugin handles. The plugin then fetches the users and row_count
+# below sees one row per user.
+#
+# Run with `heldtospec -c` directly, USERS_API_URL is unset, the path falls back
+# to the local file, and the built-in JSON loader reads the whole document as a
+# single row. The plugin is not involved in that case.
 version: "0.2"
 sources:
   - name: api_data
     files:
       - alias: users
-        # Using a JSON file URL with explicit extension for format detection
-        # For production, use your own API endpoint or local file
-        path: "examples/data/users.json"
+        path: "${USERS_API_URL:-examples/data/users.json}"
 
 validate:
   - name: count_users

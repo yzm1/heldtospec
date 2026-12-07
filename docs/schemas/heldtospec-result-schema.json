@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://yzm1.github.io/heldtospec/heldtospec-result-schema.json",
+  "$id": "https://yzm1.github.io/heldtospec/schemas/heldtospec-result-schema.json",
   "title": "HeldToSpec validation result envelope",
   "description": "Version 2.0 of the canonical result returned by ValidationResult.to_dict() and configured JSON outputs.",
   "type": "object",

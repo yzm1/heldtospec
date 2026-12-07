@@ -5,69 +5,8 @@ from rich.table import Table
 from rich.text import Text
 
 from .. import registry
-from ..capabilities import ScopeCapability
-from ..config import AnalysisTask
-from ..config.utils import get_all_metrics_from_task
 from ..dry_run import PlanDiagnostic
-from ..errors import ConfigError
 from ..log import logger
-
-
-def validate_metric_capabilities(
-    task_config: AnalysisTask, strategy_capabilities: set[ScopeCapability]
-) -> None:
-    for metric_name, _ in get_all_metrics_from_task(task_config):
-        try:
-            # Capabilities live on the registry metadata, which is where
-            # `@register(capabilities=...)` puts them. This used to read a
-            # `requires_capabilities` attribute off the unwrapped callable -
-            # an attribute `register()` never sets - so `required_caps` was
-            # always None and every metric hit the `continue` below. The check
-            # has therefore never rejected anything in production; only the
-            # copy in validator.py, which no production code calls, read the
-            # metadata and worked.
-            # An unknown metric must still raise from here.
-            #
-            # validator.py deliberately swallows this case (Finding 47),
-            # because `validate_analysis_task` runs a dedicated existence
-            # check right beside it that reports the name with a "did you
-            # mean ...?" suggestion. This path has no such companion: the old
-            # code called `registry.metric(metric_name)`, which raises for an
-            # unknown metric, and re-raised it - so this function was, by
-            # accident, the only thing failing a config that named a metric
-            # that does not exist. Swallowing it here silently weakened
-            # validation, which tests/integration/test_junit_ci_integration.py
-            # caught.
-            metadata = registry.get_metric_metadata(metric_name)
-            required_caps = metadata.capabilities if metadata else None
-
-            if required_caps is None:
-                logger.debug(
-                    f"Metric '{metric_name}' in task '{task_config.name}' no 'requires_capabilities'. Skipping."
-                )  # Debug level
-                continue
-            if not isinstance(required_caps, set):
-                logger.error(
-                    f"Metric '{metric_name}' 'requires_capabilities' not a set. Type: {type(required_caps)}."
-                )
-                continue
-            if not required_caps.issubset(strategy_capabilities):
-                missing_caps = required_caps - strategy_capabilities
-                # Sorted for reproducibility: set iteration order varies
-                # between processes.
-                raise ConfigError(
-                    f"Task '{task_config.name}': Metric '{metric_name}' needs "
-                    f"{sorted(str(c) for c in required_caps)}, "
-                    f"not fully provided by scope '{task_config.scope}' "
-                    f"(provides {sorted(str(c) for c in strategy_capabilities)}). "
-                    f"Missing: {sorted(str(c) for c in missing_caps)}."
-                )
-        except ConfigError as e:
-            raise e
-        except Exception as e:
-            raise ConfigError(
-                f"Error validating capabilities for metric '{metric_name}' in task '{task_config.name}': {e}"
-            ) from e
 
 
 def print_execution_plan(plan: PlanDiagnostic) -> None:

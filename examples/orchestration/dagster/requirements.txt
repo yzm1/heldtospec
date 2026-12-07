@@ -10,5 +10,6 @@ dagster-webserver==1.13.1
 # Minimum patched versions for dependencies selected by the orchestrator.
 filelock>=4.3.0
 
-# Install HeldToSpec from the repository root after this file:
-# pip install -e ../../..
+# Install HeldToSpec after this file:
+# python -m pip install heldtospec
+# (contributors in a checkout: python -m pip install -e ../../..)

@@ -135,7 +135,7 @@ format as an automation contract.
 
 ## Editor support
 
-The checked-in [JSON Schema](heldtospec-config-schema.json) provides validation,
+The checked-in [JSON Schema](schemas/heldtospec-config-schema.json) provides validation,
 completion, and field descriptions in editors that support YAML schemas. The
 repository maps it to example and HeldToSpec configuration filenames for the
 VS Code YAML extension.

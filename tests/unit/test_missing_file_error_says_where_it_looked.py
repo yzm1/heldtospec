@@ -40,7 +40,7 @@ def test_a_relative_path_reports_where_it_resolved_to(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     error = _missing("data/orders.csv")
 
-    assert "data/orders.csv" in error.message
+    assert str(pathlib.Path("data/orders.csv")) in error.message
     assert str((tmp_path / "data" / "orders.csv").resolve()) in error.guidance
 
 

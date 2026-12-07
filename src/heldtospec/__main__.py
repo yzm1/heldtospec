@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import sys
 
+from ._streams import make_output_encodable
+
 #: 128 + SIGINT, the shell's convention for "terminated by an interrupt". This
 #: is not `ExitCode.CANCELLED` (9), which means a *run* was stopped part way:
 #: here there is no run yet, and reporting one would be a lie. It matches what
@@ -30,6 +32,7 @@ INTERRUPTED_EXIT_CODE = 130
 
 def main() -> None:
     """Run the CLI, turning an interrupt during startup into a clean exit."""
+    make_output_encodable()
     try:
         from .cli.main import main as _run
 

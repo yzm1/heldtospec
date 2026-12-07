@@ -27,6 +27,7 @@ import sys
 import pytest
 
 from heldtospec.errors import ExitCode
+from tests.conftest import isolated_env
 
 BASELINE = "id,name,amount\n1,alice,10.5\n2,bob,20.5\n"
 
@@ -61,7 +62,7 @@ def _verify(workspace, csv: str):
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="CRITICAL"),
         timeout=300,
     )
 

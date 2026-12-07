@@ -34,3 +34,4 @@ f9745be01d70343d69076c8428ca986f1a86a87d:mutation-baseline.json:generic-api-key:
 2383da8cd3b04b42893f850df6778f05d613cd01:mutation-baseline.json:generic-api-key:4
 2383da8cd3b04b42893f850df6778f05d613cd01:mutation-baseline.json:generic-api-key:5
 2383da8cd3b04b42893f850df6778f05d613cd01:mutation-baseline.json:generic-api-key:7
+8cb2785fb6f0e6daa005771433f8e272c444e9b1:tests/unit/cli/test_subcommand_errors_do_not_print_credentials.py:generic-api-key:23

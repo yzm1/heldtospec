@@ -2,11 +2,10 @@ import contextlib
 import json
 from typing import Any
 
-import questionary  # type: ignore
-
 from ...config import MetricSpec, ParameterizedMetric, ThresholdRule
 from ...errors import ConfigError
 from ...registry import get_metric_metadata
+from ..utils import prompts as questionary
 
 _TRUE_WORDS = frozenset({"true", "yes", "y", "1", "t", "on"})
 _FALSE_WORDS = frozenset({"false", "no", "n", "0", "f", "off"})

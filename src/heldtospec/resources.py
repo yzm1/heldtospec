@@ -3,6 +3,7 @@ import contextlib
 import os
 import shutil
 import signal
+import sys
 import tempfile
 import threading
 from abc import ABC, abstractmethod
@@ -17,12 +18,25 @@ from .signal_safety import write_signal_safe
 
 
 def get_current_memory_usage() -> int:
+    """Return the process's resident set size in bytes, or 0 if unreadable.
+
+    Sources, in order:
+
+    1. `/proc/self/status` (Linux): current RSS.
+    2. psutil, when installed (`heldtospec[memory]`): current RSS on every
+       platform.
+    3. `resource.getrusage`: *peak* RSS, in kilobytes on Linux but bytes on
+       macOS. Multiplying the macOS figure by 1024 reported a 500 MB process
+       as half a terabyte, and a peak cannot fall, so per-task deltas read 0.
     """
-    Returns the current Resident Set Size (RSS) memory usage in bytes.
-    Tries reading /proc/self/status (Linux) for accurate current usage.
-    Falls back to resource.getrusage() (Peak usage) or 0.
-    """
-    # Linux-specific exact RSS
+    for source in (_rss_from_proc, _rss_from_psutil, _peak_rss_from_getrusage):
+        reading = source()
+        if reading is not None:
+            return reading
+    return 0
+
+
+def _rss_from_proc() -> int | None:
     try:
         if os.path.exists("/proc/self/status"):
             with open("/proc/self/status") as f:
@@ -34,17 +48,29 @@ def get_current_memory_usage() -> int:
                             return int(parts[1]) * 1024
     except Exception:
         pass
+    return None
 
-    # Fallback to peak RSS via resource module
+
+def _rss_from_psutil() -> int | None:
+    try:
+        import psutil
+    except ImportError:
+        return None
+    try:
+        return int(psutil.Process().memory_info().rss)
+    except Exception as e:  # psutil.Error, or a sandbox that hides the process
+        logger.debug(f"psutil could not read memory usage: {e}")
+        return None
+
+
+def _peak_rss_from_getrusage() -> int | None:
     try:
         import resource
-
-        # ru_maxrss is in kilobytes on Linux
-        usage_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        return usage_kb * 1024
-    except ImportError as e:
+    except ImportError as e:  # Windows
         logger.debug(f"Failed to get memory usage: {e}")
-        return 0
+        return None
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak if sys.platform == "darwin" else peak * 1024
 
 
 def force_memory_reclaim() -> int:

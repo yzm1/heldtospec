@@ -298,7 +298,12 @@ def test_config_only_validation_reports_success_and_failures(monkeypatch, capsys
     args = cli_args(validate_config_only=True)
 
     monkeypatch.setattr(main_mod, "discover_and_load_all_metrics", MagicMock())
-    with patch("heldtospec.validator.validate_analysis_task"):
+    # Discovery is mocked, so planning would see whatever registry an earlier
+    # test left behind: alone, this failed on "Metric 'row_count' not found".
+    with (
+        patch("heldtospec.validator.validate_analysis_task"),
+        patch("heldtospec.planning.build_execution_plan"),
+    ):
         with pytest.raises(SystemExit, match="0"):
             main_mod._handle_validate_config_only(args, config)
     assert "Data files were not read" in capsys.readouterr().out
@@ -309,7 +314,7 @@ def test_config_only_validation_reports_success_and_failures(monkeypatch, capsys
         suggestion="register it",
     )
 
-    def add_issue(_task, _cache, _datasets, issues):
+    def add_issue(_task, _cache, _datasets, issues, *, data_inspected=True):
         issues.append(issue)
 
     with patch("heldtospec.validator.validate_analysis_task", side_effect=add_issue):

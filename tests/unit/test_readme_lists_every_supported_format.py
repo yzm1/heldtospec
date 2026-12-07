@@ -60,7 +60,7 @@ ALIASES = {
 
 @pytest.fixture(scope="module")
 def data_sources_section() -> str:
-    text = README.read_text()
+    text = README.read_text(encoding="utf-8")
     section = text.split("## Supported data sources", 1)[1]
     return section.split("\n## ", 1)[0]
 

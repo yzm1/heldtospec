@@ -73,10 +73,17 @@ def _validate_task_source(
     dataset_schemas: dict[str, pl.Schema],
     all_data_source_names: list[str],
     issues: list[ValidationIssue],
+    *,
+    data_inspected: bool = True,
 ) -> bool:
     if task.data_source_name in dataset_schemas:
         return True
     if task.data_source_name in all_data_source_names:
+        if not data_inspected:
+            # Config-only validation reads no data, so there is no schema to
+            # check columns against. Saying the dataset "failed validation"
+            # here was printed for every task of every valid config.
+            return True
         logger.warning(
             f"  [SKIP] Skipping column validation for task '{task.name}' because dataset '{task.data_source_name}' failed validation."
         )
@@ -297,12 +304,24 @@ def validate_analysis_task(
     dataset_schemas: dict[str, pl.Schema],
     all_data_source_names: list[str],
     issues: list[ValidationIssue],
+    *,
+    data_inspected: bool = True,
 ) -> bool:
-    """Validate one analysis task and append each discovered issue."""
+    """Validate one analysis task and append each discovered issue.
+
+    Pass `data_inspected=False` when no data source was read, so a missing
+    schema is not reported as a failed dataset.
+    """
     logger.info(f"Validating task '{task.name}'...")
     task_valid = all(
         (
-            _validate_task_source(task, dataset_schemas, all_data_source_names, issues),
+            _validate_task_source(
+                task,
+                dataset_schemas,
+                all_data_source_names,
+                issues,
+                data_inspected=data_inspected,
+            ),
             _validate_task_references(task, all_data_source_names, issues),
             _validate_task_metrics(task, issues),
             _validate_task_scope(task, issues),
@@ -693,7 +712,7 @@ def collect_config_issues(config: "RootConfig") -> list["ValidationIssue"]:
     issues: list[ValidationIssue] = []
     dataset_names = [source.name for source in config.data_sources]
     for task in config.analysis_tasks:
-        validate_analysis_task(task, {}, dataset_names, issues)
+        validate_analysis_task(task, {}, dataset_names, issues, data_inspected=False)
     validate_outputs(config, issues)
 
     if not issues:

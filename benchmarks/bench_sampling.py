@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Benchmark sampling performance (Random vs Head vs Optimized)."""
 
+import argparse
 import logging
 import sys
 import time
@@ -44,7 +45,7 @@ def run_benchmark_with_sampling(
     sampling_config: SamplingConfig,
     label: str,
     expected_rows: int,
-):
+) -> tuple[float, float]:
     print(f"Running {label}...")
     start = time.perf_counter()
     with MemoryTracker() as tracker:
@@ -54,8 +55,12 @@ def run_benchmark_with_sampling(
     peak_mem = tracker.stats.peak_memory_mb if tracker.stats else 0.0
     duration = end - start
 
+    # The RSS is sampled in this one process, so it includes the interpreter
+    # and any memory still held from earlier strategies: not a per-strategy
+    # figure.
     print(
-        f"{label}: Duration={duration:.4f}s, Peak Mem={peak_mem:.2f}MB, Status={result.status}"
+        f"{label}: Duration={duration:.4f}s, "
+        f"Proc RSS peak={peak_mem:.2f}MB, Status={result.status}"
     )
     row_counts = [
         record["value"]
@@ -72,12 +77,33 @@ def run_benchmark_with_sampling(
     return duration, peak_mem
 
 
-def main():
-    out_dir = Path("benchmarks/data")
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--rows",
+        type=int,
+        default=10_000_000,
+        help="Rows in the input; large enough to make sampling visible (default: 10000000)",
+    )
+    parser.add_argument(
+        "--sample-size",
+        type=int,
+        default=100_000,
+        help="Rows kept by the head and random strategies (default: 100000)",
+    )
+    parser.add_argument(
+        "--data-dir",
+        type=Path,
+        default=Path("benchmarks/data"),
+        help="Directory for generated inputs (default: benchmarks/data)",
+    )
+    args = parser.parse_args()
+    if not 0 < args.sample_size < args.rows:
+        parser.error("--sample-size must be positive and smaller than --rows")
+    out_dir = args.data_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # 10 Million rows to make optimization visible
-    rows = 10_000_000
+    rows = args.rows
     fmt = "parquet"
     path = ensure_data(rows, fmt, out_dir)
 
@@ -98,7 +124,13 @@ def main():
     config = RootConfig(data_sources=[ds_def], analysis_tasks=[task])
 
     executor = PipelineExecutor()
-    sample_size = 100_000  # 1% sampling
+    sample_size = args.sample_size
+
+    # Untimed warm-up so the first strategy does not also pay for imports,
+    # metric discovery, and a cold OS file cache.
+    run_benchmark_with_sampling(
+        executor, config, SamplingConfig(enabled=False), "Warm-up (untimed)", rows
+    )
 
     # 1. No Sampling
     run_benchmark_with_sampling(
@@ -128,7 +160,8 @@ def main():
         "Random Sampling (Optimized)",
         sample_size,
     )
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

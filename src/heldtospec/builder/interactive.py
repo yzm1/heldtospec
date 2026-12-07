@@ -1,6 +1,5 @@
 from pathlib import Path
 
-import questionary  # type: ignore
 import yaml
 from pydantic import ValidationError as PydanticValidationError
 
@@ -9,6 +8,7 @@ from ..errors import ConfigError
 from ..log import logger
 from .steps.analysistask import prompt_estimator
 from .steps.datasource import prompt_dataset
+from .utils import prompts as questionary
 from .utils.inspection import inspect_file_schema as _inspect_file_schema
 
 

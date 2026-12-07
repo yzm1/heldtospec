@@ -1,8 +1,8 @@
 # examples/analysis_tasks_showcase.yaml
 # Demonstrates different data view strategies.
-# Assumes 'sample_basic.csv' (created by tests/conftest.py) is in a 'data/' subdirectory
-# relative to where you run HeldToSpec, or adjust path.
-# For simplicity, let's assume it's: examples/data/sample_basic.csv
+# Reads tests/data/sample_basic.csv, which ships with the repository.
+# Run from the repository root:
+#   heldtospec -c examples/analysis_tasks_showcase.yaml
 
 sources:
   - name: sample_source

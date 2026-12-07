@@ -60,8 +60,7 @@ over the executor.
 
 `heldtospec.__all__` exports 37 exception classes. All of them are rendered
 below, because a name a caller can `except` is a name they need to be able to
-look up. An earlier version of this page listed five by hand, so the other
-thirty-two were exported as public API and documented nowhere.
+look up.
 
 ::: heldtospec.errors
     options:

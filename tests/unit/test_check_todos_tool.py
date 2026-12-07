@@ -110,9 +110,8 @@ class TestItSaysWhenItCouldNotLook:
     paths did not -- a file that cannot be decoded, and a named file that does
     not exist -- and both exited 0 in silence.
 
-    Found by the audit `docs/OBLIGATION_SURVEY.md` asks for under **V2**:
-    call each shipping checker on an input it cannot parse and see whether the
-    result is distinguishable from a clean tree. It was not.
+    Found by calling each shipping checker on an input it cannot parse and
+    seeing whether the result is distinguishable from a clean tree. It was not.
 
     The two are treated differently on purpose. Undecodable bytes are not
     source text, so skipping them is right and the scan still did its job --

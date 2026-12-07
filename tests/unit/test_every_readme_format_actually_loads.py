@@ -135,7 +135,9 @@ def test_enough_formats_are_installed_to_be_worth_running():
 def test_the_readme_still_claims_these_formats():
     """Ties this file to the front page, so a format dropped from the README
     stops being tested here rather than drifting into testing nothing."""
-    readme = (pathlib.Path(__file__).resolve().parents[2] / "README.md").read_text()
+    readme = (pathlib.Path(__file__).resolve().parents[2] / "README.md").read_text(
+        encoding="utf-8"
+    )
     for word in ("CSV", "TSV", "JSON", "Parquet", "Avro", "Excel", "YAML", "XML"):
         assert word in readme, f"README no longer claims {word}"
 

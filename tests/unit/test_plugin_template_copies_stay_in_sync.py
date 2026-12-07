@@ -1,16 +1,16 @@
 """The plugin scaffold exists twice and nothing kept the copies together.
 
 `heldtospec create-plugin` copies `src/heldtospec/cli/templates/plugin/`;
-`examples/plugin-template/` is the same project shown in the repository. Eight
-files each, currently identical but for one line, and no test referenced the
-examples copy at all - so editing one and forgetting the other would go
-unnoticed until a user compared them.
+`examples/plugin-template/` is the same project shown in the repository. No
+test referenced the examples copy at all, so editing one and forgetting the
+other would go unnoticed until a user compared them.
 
-The single intended difference is the documentation link. The repository copy
-uses a relative path, which resolves where it sits; the scaffold copy uses an
-absolute URL, because it is copied into somebody else's project where a
-relative path points at nothing. That is deliberate, so it is named here rather
-than smoothed over.
+The copies are now byte-identical. The README's documentation link used to be
+relative in the repository copy; it is absolute in both, because the scaffold
+is copied into somebody else's project where a relative path points at
+nothing, and an absolute link works in the repository too. Boundver enforces
+the same rule (`vendored_copies` on the `plugin-template` component); this test
+names the differing file, which the lock check does not.
 """
 
 import pathlib
@@ -20,11 +20,6 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHOWN = REPO_ROOT / "examples" / "plugin-template"
 SCAFFOLD = REPO_ROOT / "src" / "heldtospec" / "cli" / "templates" / "plugin"
-
-#: Files allowed to differ, with the reason. Anything else must match.
-MAY_DIFFER = {
-    "README.md": "relative doc link in the repo, absolute URL once copied out",
-}
 
 IGNORED_DIRS = {"__pycache__", "build", ".egg-info"}
 
@@ -60,29 +55,7 @@ def test_the_file_matches_unless_it_is_allowed_to_differ(relative):
     shown = (SHOWN / relative).read_text(encoding="utf-8")
     scaffold = (SCAFFOLD / relative).read_text(encoding="utf-8")
 
-    if relative in MAY_DIFFER:
-        pytest.skip(f"{relative}: {MAY_DIFFER[relative]}")
     assert shown == scaffold, (
         f"{relative} differs between examples/plugin-template and the "
-        f"create-plugin scaffold; change both, or record the reason in MAY_DIFFER"
+        "create-plugin scaffold; change both"
     )
-
-
-def test_the_documented_difference_is_still_only_the_link():
-    """An allowance that stops being narrow stops being an allowance.
-
-    Without this, `README.md` could drift arbitrarily under cover of the
-    exception above.
-    """
-    shown = (SHOWN / "README.md").read_text(encoding="utf-8").splitlines()
-    scaffold = (SCAFFOLD / "README.md").read_text(encoding="utf-8").splitlines()
-
-    assert len(shown) == len(scaffold)
-    differing = [
-        i for i, (a, b) in enumerate(zip(shown, scaffold, strict=True)) if a != b
-    ]
-    assert len(differing) == 1, (
-        f"README.md now differs on {len(differing)} lines, not just the "
-        f"documentation link: lines {differing}"
-    )
-    assert "PLUGIN_API_VERSIONING.md" in shown[differing[0]]

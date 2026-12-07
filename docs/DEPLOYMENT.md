@@ -12,8 +12,8 @@ Installing the distribution exposes `heldtospec` on Linux and macOS and
 semantic process exit code, and can write JSON, YAML, JUnit, CSV, Parquet, or
 Markdown for downstream automation.
 
-The current release workflow is configured to publish a Python wheel and source
-distribution. The installed command is therefore not a self-contained binary:
+HeldToSpec is published to PyPI as a Python wheel and source distribution.
+The installed command is therefore not a self-contained binary:
 its environment must provide a supported Python runtime and any connector
 extras used by the configuration. The calling pipeline itself can be written
 in any language.
@@ -44,10 +44,13 @@ docker run --rm \
 ```
 
 Paths inside the mounted configuration must refer to container paths such as
-`/app/data/orders.parquet`, not paths from the host.
+`/app/data/orders.parquet`, not paths from the host. The image runs as an
+unprivileged `heldtospec` user (UID 10001). Mounted files and directories must
+be readable by that user, and any output path must be writable by it.
 
-The ML and LLM extensions are separate packages under `packages/`; add them in
-a derived image if that deployment uses their metrics.
+The ML and LLM extensions are separate packages under `packages/` and are not
+published to PyPI. Add them in a derived image if that deployment uses their
+metrics.
 
 ## Kubernetes
 
@@ -122,7 +125,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install heldtospec==0.4.0
+      - run: python -m pip install "heldtospec==0.4.0"
       - run: heldtospec -c config/ci_validation.yaml --validate-config
       - run: heldtospec -c config/ci_validation.yaml
 ```

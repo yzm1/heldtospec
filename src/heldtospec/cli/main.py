@@ -20,6 +20,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.progress import Progress
 
+from .._streams import make_output_encodable
 from ..actions import (
     ResultAction,
     configured_output_actions,
@@ -56,7 +57,12 @@ from ..validation.formatters import (
 from .completion import handle_completion_commands
 from .config_loader import load_configs_from_paths
 from .diff import handle_diff_command
-from .errors import format_config_error, print_error, report_failed_run
+from .errors import (
+    format_config_error,
+    print_error,
+    report_failed_run,
+    set_display_redaction,
+)
 from .generate import handle_generate_command
 from .infer import handle_infer_command
 from .init import handle_init_command
@@ -248,6 +254,7 @@ def _build_cli_output_action(args: Namespace) -> ResultAction:
 def _configure_cli_environment(args: Namespace) -> bool:
     """Apply process-level logging, cache, and profiler options."""
     redact = getattr(args, "redact_secrets", True)
+    set_display_redaction(redact)
     configure_logging(
         verbosity=args.verbose,
         quiet=args.quiet,
@@ -815,6 +822,7 @@ def _run_pipeline_command(args: Namespace, config: RootConfig) -> None:
 
 
 def main() -> None:
+    make_output_encodable()
     parser = create_parser()
     args = parser.parse_args()
 

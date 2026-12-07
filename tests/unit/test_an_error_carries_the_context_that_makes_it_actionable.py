@@ -254,7 +254,7 @@ class TestTheContextThatIsTransformedOnTheWayIn:
 
         error = errors.ConfigError("bad", config_path=pathlib.Path("/etc/c.yaml"))
 
-        assert error.details["config_path"] == "/etc/c.yaml"
+        assert error.details["config_path"] == str(pathlib.Path("/etc/c.yaml"))
         assert isinstance(error.details["config_path"], str)
 
     def test_the_last_error_becomes_the_cause_rather_than_a_detail(self):

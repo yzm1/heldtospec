@@ -14,12 +14,11 @@ review is the gate. Which is precisely why it was worth closing. A trap that
 is harmless today is one nobody looks at on the day it stops being harmless,
 and giving that report a threshold is an obvious future change.
 
-Found by asking the question `docs/OBLIGATION_SURVEY.md` puts under **V2**:
-does each checker run somewhere that fires? The four other pipes in these
-workflows are safe, and it is worth saying why rather than listing them --
-`sha256sum --check` and `tr` are the last command in their pipelines, so their
-failure *is* the step's, and `echo` cannot fail. Only a pipeline whose
-non-final command can fail masks anything.
+Found by asking of each checker: does it run somewhere that fires? The four
+other pipes in these workflows are safe, and it is worth saying why rather
+than listing them -- `sha256sum --check` and `tr` are the last command in
+their pipelines, so their failure *is* the step's, and `echo` cannot fail.
+Only a pipeline whose non-final command can fail masks anything.
 
 This test is narrow on purpose. It does not try to judge which arbitrary shell
 pipeline is safe. It asserts one thing that is always true: **a tool from this

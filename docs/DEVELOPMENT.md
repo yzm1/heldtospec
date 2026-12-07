@@ -15,6 +15,8 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
+python -m pip install -e packages/heldtospec-llm -e packages/heldtospec-ml -e packages/heldtospec-stats
+python -m pip install -r requirements/quality-tools.txt   # CI-pinned Boundver, Bandit, mypy, Ruff
 ```
 
 ## Common commands
@@ -39,7 +41,9 @@ python -m twine check dist/*
 ```
 
 The Makefile provides equivalent convenience targets: `make install-dev`,
-`make test`, `make lint`, `make format`, `make typecheck`, and `make check`.
+`make test`, `make lint`, `make format`, `make typecheck`, `make boundary`, and
+`make check`, which runs lint, type check, the Boundver lock check and tests the
+way CI does.
 
 ## Repository structure
 
@@ -54,7 +58,7 @@ heldtospec/
 │   ├── scopes/             # Data slicing strategies
 │   └── validation/         # Configuration diagnostics
 ├── packages/               # Optional ML, LLM, and statistics distributions
-├── tests/                  # Unit, integration, e2e, property, and feature tests
+├── tests/                  # Unit, integration, e2e, property, and per-area tests
 ├── examples/               # Executable configs and extension examples
 ├── docs/                   # Guides, API reference, and ADRs
 └── benchmarks/             # Performance workloads and regression tools
@@ -174,6 +178,29 @@ update the compatibility documentation and regenerate with:
 python -m boundver generate --source working-tree
 python -m boundver verify --source working-tree --transitive
 ```
+
+`boundary.config.json` splits the package by subsystem: the core facade, each
+subpackage with a documented import surface (`config`, `ingest`, `output`,
+`scopes`, `hooks`, `generate`, `contracts`, `metrics`, `cli`), and the CLI
+features with none (`infer`, `profile`, `diff`, `migrate`, `builder`, `lineage`,
+`validation`). A drift report therefore names the subsystem that moved, and
+whether only its behavior moved or its import surface too. `examples/plugin-template`
+is declared a vendored copy of the scaffold and must stay byte-identical.
+
+Three artifacts are generated, and Boundver records a receipt binding each
+output to its inputs: the configuration JSON Schema (from the config model),
+`docs/CLI.md` and the shell completions (both from the parser). Changing an
+input makes `verify` fail until the artifact is regenerated and its receipt
+recorded again:
+
+```bash
+make derived          # run the generators and record the receipts
+python -m boundver generate --source working-tree
+```
+
+`python -m boundver coverage --source working-tree --strict` fails when a
+tracked file is neither selected by a declaration nor excluded with a reason
+in `boundary.config.json`. CI runs it; `make boundary` runs it locally.
 
 ## Release verification
 

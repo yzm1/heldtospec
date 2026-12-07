@@ -87,14 +87,21 @@ def test_every_dispatched_handler_is_covered():
 
 @pytest.fixture
 def expired():
-    """A context whose deadline has already passed."""
+    """A context whose deadline has already passed.
+
+    Waits until the context says so rather than sleeping a fixed time: on
+    Windows, Python 3.10's monotonic clock ticks every 15.6 ms, so a 10 ms
+    sleep could read as no time at all and the deadline had not passed.
+    """
+    import time
+
     context = TimeoutContext(seconds=0.001)
     with context:
-        time_to_expire = context
-        import time
-
-        time.sleep(0.01)
-        yield time_to_expire
+        give_up = time.perf_counter() + 5
+        while not context.is_expired:
+            assert time.perf_counter() < give_up, "the deadline never passed"
+            time.sleep(0.005)
+        yield context
 
 
 @pytest.mark.parametrize("name", sorted(HANDLERS))

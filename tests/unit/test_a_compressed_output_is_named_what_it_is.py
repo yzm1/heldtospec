@@ -94,6 +94,24 @@ class TestTheMessageNamesTheFileThatExists:
         assert f"{name}.gz" not in printed, printed
         assert name in printed, printed
 
+    @pytest.mark.parametrize(
+        ("plugin", "stem"), [(JsonOutput(), "r.json"), (CsvOutput(), "r.csv")]
+    )
+    def test_a_long_path_is_printed_on_one_line(self, plugin, stem, tmp_path, capsys):
+        """Without a terminal the console is 120 columns wide, and a Windows
+        runner's temp directory alone is nearly that. Rich wrapped the path
+        mid-name, so the line a reader copied named no file."""
+        # Only as deep as it takes: Windows refuses paths over 260 characters.
+        deep = tmp_path
+        while len(str(deep / f"{stem}.gz")) <= 125:
+            deep = deep / "a_long_directory_name"
+        deep.mkdir(parents=True, exist_ok=True)
+        written = deep / f"{stem}.gz"
+
+        printed = write(plugin, deep / stem, capsys)
+
+        assert str(written) in printed.splitlines()[-1], printed
+
 
 class TestTheBytesAreReallyCompressed:
     """A `.gz` name on a plain-text file is the other half of the mistake."""

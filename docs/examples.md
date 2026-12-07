@@ -1,8 +1,9 @@
 # Examples
 
 The repository ships runnable configurations for common HeldToSpec workflows.
-Run the commands on this page from the repository root after installing the
-project with `pip install -e .`.
+Install HeldToSpec with `python -m pip install heldtospec`. The examples read
+files from the repository, so run the commands on this page from the root of a
+clone of the repository.
 
 An exit code of `0` means the data met the configured thresholds. Exit code `3`
 means the example found an intentional quality violation; it does not mean the

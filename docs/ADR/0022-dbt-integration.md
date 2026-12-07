@@ -56,12 +56,18 @@ empty schema.
 
 ### Boundary
 
-HeldToSpec does not currently:
+The `export-dbt` command does not:
 
 - parse `manifest.json` or `run_results.json`;
 - discover model storage paths from a dbt project;
 - run as a dbt adapter or dbt Cloud integration; or
 - provide `heldtospec dbt import` or `--dbt-project` commands.
+
+Note (0.4.0): a separate Python API, `heldtospec.contracts.prove.dbt`, does read
+`manifest.json`, run `dbt test` over generated seeds and read `run_results.json`
+back, to grade whether a dbt project's tests would catch a violation.
+[Contract prove](../CONTRACT_PROVE.md#grading-a-dbt-project) documents it. It
+does not change the export boundary above.
 
 dbt runs and HeldToSpec runs remain separately scheduled. The generated YAML is a
 portability aid for the assertions both systems can express.

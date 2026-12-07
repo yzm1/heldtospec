@@ -155,8 +155,13 @@ def main(argv: list[str] | None = None) -> int:
         runs: list[dict[str, Any]] = []
         if args.previous_history and args.previous_history.is_file():
             runs = load_history(args.previous_history)
+        # Compare with the newest run that passed its own gate. A regressing
+        # run is kept in the history as evidence, but it must not become the
+        # baseline: if it did, one bad night would be accepted by the next.
+        # Runs recorded before the gate was recorded count as passed.
+        passed = [run for run in runs if run.get("gate") != "failed"]
         previous = (
-            _run_measurements(runs[-1], "previous benchmark run") if runs else None
+            _run_measurements(passed[-1], "previous benchmark run") if passed else None
         )
         failed = False
         if previous is not None:
@@ -176,6 +181,7 @@ def main(argv: list[str] | None = None) -> int:
         "run_id": os.environ.get("GITHUB_RUN_ID", "local"),
         "metadata": payload.get("metadata", {}),
         "results": payload["results"],
+        "gate": "failed" if failed else "passed",
     }
     retained = (runs + [run])[-args.max_runs :]
     history = {
