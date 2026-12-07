@@ -1,5 +1,6 @@
 """Regression checks for repository-owned open-source community metadata."""
 
+import re
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -271,6 +272,13 @@ def test_scope_privacy_and_maintenance_guides_are_publicly_linked():
 
     assert "lightning-fast" not in readme.lower()
     assert "](https://github.com/yzm1/heldtospec/releases)" in readme
+
+
+def test_package_readme_links_and_images_work_outside_the_repository():
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    targets = re.findall(r'\]\(([^)]+)\)|(?:href|src)="([^"]+)"', readme)
+    assert targets
+    assert all((markdown or html).startswith("https://") for markdown, html in targets)
 
 
 def test_documentation_config_has_canonical_public_url_and_no_tracking():

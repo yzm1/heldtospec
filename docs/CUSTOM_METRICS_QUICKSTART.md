@@ -74,11 +74,11 @@ validate:
         min: 100
 ```
 
-The `heldtospec` command does not import modules from the current directory, so
-put `my-project/` on the import path. From `my-project/`, run:
+From `my-project/`, launch HeldToSpec as a Python module so Python can import
+`my_metrics` from the current directory.
 
 ```bash
-PYTHONPATH=. heldtospec -c config.yaml
+python -m heldtospec -c config.yaml
 ```
 
 On Windows, or anywhere setting `PYTHONPATH` is awkward, run

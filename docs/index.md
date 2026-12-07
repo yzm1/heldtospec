@@ -61,15 +61,15 @@ for their distinct schemas and enforcement semantics.
 python -m pip install heldtospec
 ```
 
-Create `data.csv`:
+Create `data.csv` in your current directory.
 
 ```csv
 id,name
-1,Alice
-2,Bob
+1,Ada
+2,Grace
 ```
 
-Create `config.yaml` beside it:
+Create `config.yaml` beside it.
 
 ```yaml
 sources:

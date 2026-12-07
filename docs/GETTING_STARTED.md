@@ -80,22 +80,9 @@ validate:  # Define validation checks (aliases: analysis_tasks)
 heldtospec -c config.yaml
 ```
 
-**Output** (progress logs go to standard error; `duration_ms` varies by run):
-
-```
-                                             Validation Results
-┏━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━┓
-┃ task_name     ┃ metric                 ┃ column ┃ value             ┃ dataset ┃ scope       ┃ duration_ms ┃
-┡━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━━━┩
-│ basic_quality │ row_count              │        │ 4.0               │ my_data │ each_column │ 2.291       │
-│ basic_quality │ column_mean            │ name   │                   │ my_data │ each_column │ 0.524       │
-│ basic_quality │ column_null_percentage │ id     │ 0.0               │ my_data │ each_column │ 10.44       │
-│ basic_quality │ column_mean            │ id     │ 2.5               │ my_data │ each_column │ 10.44       │
-│ basic_quality │ column_null_percentage │ name   │ 0.0               │ my_data │ each_column │ 10.44       │
-│ basic_quality │ column_null_percentage │ score  │ 25.0              │ my_data │ each_column │ 10.44       │
-│ basic_quality │ column_mean            │ score  │ 91.33333333333333 │ my_data │ each_column │ 10.44       │
-└───────────────┴────────────────────────┴────────┴───────────────────┴─────────┴─────────────┴─────────────┘
-```
+The table reports one row count of `4`. For the `score` column it reports
+`25.0%` nulls and a mean of about `91.33`. The other columns have no nulls.
+Use `--format json` for the individual records.
 
 Metric input shape controls dispatch. In this mixed `each_column` task,
 `row_count` consumes the complete slice once while the two column metrics run

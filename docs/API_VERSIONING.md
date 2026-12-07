@@ -7,7 +7,8 @@ HeldToSpec has three distinct versions:
 - the YAML configuration schema version, currently `v0.2`;
 - the serialized `ValidationResult` envelope version, currently `2.0`.
 
-The package version currently reads `0.4.x`; that does not imply a `v0.4` config schema.
+The package and configuration schema use independent versions. HeldToSpec
+`0.4.0` still reads configuration schema `v0.2`.
 Neither package nor configuration versions imply a result-envelope version.
 
 ## Configuration schema

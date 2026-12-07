@@ -221,6 +221,9 @@ nav:
       - Changelog: https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md
 
 # Validation
+exclude_docs: |
+  TESTING_STRATEGY.md
+
 strict: true
 validation:
   # ADRs and supplemental guides are linked from index pages without making

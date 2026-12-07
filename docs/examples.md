@@ -54,12 +54,11 @@ heldtospec -c examples/ex_cross_format_join.yaml
 
 ### Load a custom metric module
 
-The configuration imports `examples.custom_metrics.metrics` to register its
-metrics. The `heldtospec` command does not import from the current directory,
-so put the repository root on `PYTHONPATH`:
+From the repository root, launch HeldToSpec as a Python module so Python can
+import `examples.custom_metrics.metrics` from the current directory.
 
 ```bash
-PYTHONPATH=. heldtospec -c examples/ex_custom_metrics.yaml
+python -m heldtospec -c examples/ex_custom_metrics.yaml
 ```
 
 [View the configuration](https://github.com/yzm1/heldtospec/blob/main/examples/ex_custom_metrics.yaml)

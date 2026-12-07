@@ -156,7 +156,7 @@ to PyPI and install only from a clone of the repository.
 ### Config format
 | Feature | Description |
 |---------|-------------|
-| **YAML v0.2** | Current config schema version (independent of package 0.4.0) |
+| **YAML v0.2** | Current config schema version (independent of the package version) |
 | **Version Migration** | Automatic migration from v0.1 → v0.2 |
 | **Config Inheritance** | Merge multiple config files |
 | **Aliasing** | Legacy keys supported via aliases |
@@ -352,30 +352,14 @@ class MyOutput(OutputTarget):
 ## Installation options
 
 ```bash
-# Core
 python -m pip install heldtospec
-
-# With database support
-python -m pip install "heldtospec[db]"
-
-# With Excel support
-python -m pip install "heldtospec[excel]"
-
-# All optional features in the core distribution
-python -m pip install "heldtospec[all]"
-
-# ML and LLM metrics: not on PyPI; install from a clone of the repository
-python -m pip install ./packages/heldtospec-ml
-python -m pip install ./packages/heldtospec-llm
+python -m pip install "heldtospec[db,excel]"
 ```
 
----
-
-## Version history
-
-| Version | Status | Notes |
-|---------|--------|-------|
-| 0.4.0 | Current | First public release |
+See [Getting Started](GETTING_STARTED.md#optional-packages) for the `stats`
+extra and the source-only ML and LLM extensions. See the
+[changelog](https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md) for
+version history.
 
 ---
 
