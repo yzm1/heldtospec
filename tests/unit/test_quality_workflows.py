@@ -448,6 +448,25 @@ def test_release_sbom_describes_the_candidate_environment_not_its_generator():
     assert 'root["name"] == project["name"]' in commands
     assert 'root["version"] == project["version"]' in commands
 
+
+def test_release_sbom_has_the_serial_number_attestation_requires():
+    """actions/attest rejects CycloneDX without a serialNumber ("Unsupported
+    SBOM format"), and --output-reproducible leaves it out. The first release
+    run after the repository went public failed exactly there. The serial must
+    be derived from the wheel, not random, or the SBOM stops being
+    reproducible."""
+    build = _workflow("release.yml")["jobs"]["build"]
+    step = next(
+        step
+        for step in build["steps"]
+        if step.get("name", "").endswith("CycloneDX SBOM")
+    )
+    commands = step["run"]
+
+    assert 'sbom["serialNumber"] = uuid.uuid5(' in commands
+    assert "uuid4" not in commands
+    assert "digest" in commands.split('sbom["serialNumber"]')[1].split(".urn")[0]
+
     candidate_install = next(
         line
         for line in _run_text(build).splitlines()

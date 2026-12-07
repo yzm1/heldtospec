@@ -199,6 +199,25 @@ jobs:
           }
           unexpected = components & generator_or_installer
           assert not unexpected, f"non-runtime SBOM components: {sorted(unexpected)}"
+
+          # actions/attest accepts CycloneDX only with a serialNumber, and
+          # --output-reproducible omits it, because a random one would differ
+          # on every build. A UUIDv5 of the wheel's digest is both: the same
+          # wheel always gets the same serial, and no other wheel gets it.
+          import glob
+          import hashlib
+          import uuid
+
+          (wheel,) = glob.glob("dist/release/*.whl")
+          with open(wheel, "rb") as stream:
+              digest = hashlib.sha256(stream.read()).hexdigest()
+          sbom["serialNumber"] = uuid.uuid5(
+              uuid.NAMESPACE_URL,
+              f"https://pypi.org/project/{project['name']}/{project['version']}/#sha256={digest}",
+          ).urn
+          with open("dist/heldtospec.cdx.json", "w", encoding="utf-8") as stream:
+              json.dump(sbom, stream, indent=2)
+              stream.write("\n")
           PY
           sha256sum dist/release/* > dist/SHA256SUMS
 
