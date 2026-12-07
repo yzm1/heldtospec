@@ -20,7 +20,9 @@ from heldtospec.cli import contract as contract_cli
 from heldtospec.cli import contract_init, create_plugin, doctor
 from heldtospec.errors import ExitCode
 
-PASSWORD = "SUBCMDLEAK456"
+# Low entropy on purpose: a random-looking value trips the secret scan on
+# every commit that touches this line.
+PASSWORD = "SUBCMDLEAKLEAK"
 URL = f"https://alice:{PASSWORD}@files.internal/exports/orders.csv"
 
 

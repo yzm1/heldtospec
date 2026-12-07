@@ -22,6 +22,23 @@ from hypothesis import strategies as st
 settings.register_profile("heldtospec", deadline=None)
 settings.load_profile("heldtospec")
 
+
+@pytest.fixture(autouse=True)
+def _console_redaction_starts_on():
+    """Give every test the default `--redact-secrets`.
+
+    `main()` applies the flag to a module-level switch, and a test that calls
+    it with `redact_secrets=False` used to leave redaction off for whatever
+    ran next in the same worker. Eight redaction tests then failed, but only
+    in CI, where fewer workers put more files in each process.
+    """
+    from heldtospec.cli.errors import set_display_redaction
+
+    set_display_redaction(True)
+    yield
+    set_display_redaction(True)
+
+
 # --- Directory Fixtures (Unchanged) ---
 
 

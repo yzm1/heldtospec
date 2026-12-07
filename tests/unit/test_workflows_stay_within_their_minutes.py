@@ -59,7 +59,10 @@ def test_every_job_has_a_timeout(workflow, name, job):
 @pytest.mark.parametrize(("workflow", "name", "job"), list(_jobs()))
 def test_expensive_runners_wait_for_a_public_repository(workflow, name, job):
     """Windows bills 2x and macOS 10x a Linux minute on a private repository."""
-    text = json.dumps(job)
+    # Only `runs-on` and the matrix choose the runner. A step's script may
+    # name a platform without running on it, as the PyPI preflight does when
+    # it checks that the Windows and macOS jobs passed.
+    text = json.dumps([job.get("runs-on"), job.get("strategy")])
     if not re.search(r"windows|macos", text, re.IGNORECASE):
         return
     condition = job.get("if", "")
