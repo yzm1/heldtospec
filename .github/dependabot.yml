@@ -12,9 +12,12 @@ updates:
         patterns: ["*"]
     ignore:
       # Polars 2 does not pass the suite yet (see pyproject.toml); a pull
-      # request widening the cap would only fail CI every month.
+      # request widening the cap would only fail CI every month. A version
+      # range, not update-types: polars is a range in pyproject.toml with no
+      # resolved version, so Dependabot cannot classify 2.0 as "major" and the
+      # update-types form never matched (#16, #19).
       - dependency-name: polars
-        update-types: ["version-update:semver-major"]
+        versions: [">=2"]
 
   - package-ecosystem: github-actions
     directory: /
