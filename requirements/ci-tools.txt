@@ -1,5 +1,5 @@
 # Exact test and audit executables used by blocking CI gates.
-diff-cover==10.5.1
+diff-cover==10.6.0
 # This profile requires Python 3.11+ for pip-audit's HTTP cache.
 pip-audit==2.10.1
 filelock==4.3.3

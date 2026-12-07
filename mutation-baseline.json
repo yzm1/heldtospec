@@ -594,17 +594,17 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
-      "src/heldtospec/output/slack.py": "c86dd4dd1ff52e1bee2eab8a16e02285c9b095fa0b0166aacd9da58894148dd0",
+      "src/heldtospec/output/slack.py": "5ac5e4bde45d28beac32ecee838f9c619b82d28a7ad17f7edf09056859630179",
       "tests/unit/test_credential_masking.py": "c94245ca114ba91fb88dc6a157d3cb30954a25c6ec3d2d89dba71a0fab852bec",
       "tests/unit/test_notifications_disclose_sampling.py": "4c7b56203a7fcee745e3f9657903779b3dab5e2934861aaaadcae684fa43dd5e",
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff",
-      "tests/unit/test_output_slack.py": "f3c735a45ee66a5a09cd707dc6366b2dd1927dac2715b69f94914a10a80909e9",
+      "tests/unit/test_output_slack.py": "71340b1be88f8129b6789030cd0da9c68045149054b323d96ade7b6932a8534e",
       "tests/unit/test_what_the_slack_message_says_about_how_many.py": "35584fc2a4b94fb62017b687506c5903caa785b09814514a05cf837e29209a94"
     },
-    "killed": 32,
-    "measured_at": "2026-09-06",
+    "killed": 35,
+    "measured_at": "2026-12-07",
     "module": "src/heldtospec/output/slack.py",
-    "mutants": 32,
+    "mutants": 35,
     "reach": [
       "tests/unit/test_credential_masking.py",
       "tests/unit/test_notifications_disclose_sampling.py",
@@ -617,17 +617,17 @@
   {
     "driver": "51017b45e4640a16d13deed088f72ccc082d20708ab9224a2598ba48359552d4",
     "hashes": {
-      "src/heldtospec/output/teams.py": "fb191c5a32ea43a8fcc1edc1bd800dad314ff40cee67db39c2a1bc3d98182f47",
+      "src/heldtospec/output/teams.py": "7030f25317f31775a7b62c50f2bbeed7f73911039ddbb120402a856e6e474f46",
       "tests/unit/test_credential_masking.py": "c94245ca114ba91fb88dc6a157d3cb30954a25c6ec3d2d89dba71a0fab852bec",
       "tests/unit/test_notifications_disclose_sampling.py": "4c7b56203a7fcee745e3f9657903779b3dab5e2934861aaaadcae684fa43dd5e",
       "tests/unit/test_output_registration_is_complete.py": "75f2463d9c464d98eac85baa69d1dfadf05dc975e9b2314cef76dac008304aff",
-      "tests/unit/test_output_teams.py": "84c88c082e476f4e72cb37785c64885e29d5b5a10095fcdf5dc56c113132c02a",
+      "tests/unit/test_output_teams.py": "96cc761f75938934abdc532baca3e1e5d8f17403c71464549d3edf2c659a29d8",
       "tests/unit/test_what_the_teams_card_says_and_when.py": "06e5117658686fcd3b6f923cbe275400e76d801cb1746b69382ceebe37aa293c"
     },
-    "killed": 36,
-    "measured_at": "2026-09-06",
+    "killed": 39,
+    "measured_at": "2026-12-07",
     "module": "src/heldtospec/output/teams.py",
-    "mutants": 36,
+    "mutants": 39,
     "reach": [
       "tests/unit/test_credential_masking.py",
       "tests/unit/test_notifications_disclose_sampling.py",

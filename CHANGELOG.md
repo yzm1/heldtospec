@@ -22,7 +22,14 @@ status and verification evidence.
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-06
+### Fixed
+
+- The Slack and Teams outputs now compare a webhook URL's parsed host when
+  choosing how to mask it in logs. A relay URL that only mentioned
+  `hooks.slack.com` or `office.com` in its path or query was logged as if it
+  were Slack or Teams. The token was masked either way.
+
+## [0.4.0] - 2026-12-07
 
 ### Added
 
