@@ -5,7 +5,7 @@
 #
 # `.dockerignore` is an allowlist: only the files needed to build the package
 # reach the image, so a local `.env`, virtualenv or Git history cannot.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ARG HELDTOSPEC_EXTRAS=""
 
