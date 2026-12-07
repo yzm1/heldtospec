@@ -1,5 +1,6 @@
 import os
 import tempfile
+from pathlib import Path
 
 import polars as pl
 import pytest
@@ -46,6 +47,9 @@ def test_read_iceberg():
         catalog_name,
         **{
             "uri": f"sqlite:///{db_path}",
+            # On Windows this is file://C:\..., with the drive where a URI's
+            # host goes. pyiceberg cannot open the well-formed file:///C:/...,
+            # so this is the location a real Windows catalog records.
             "warehouse": f"file://{warehouse_path}",
         },
     )
@@ -83,7 +87,7 @@ def test_read_iceberg():
         if not metadata_location.startswith(
             "file://"
         ) and not metadata_location.startswith("s3://"):
-            metadata_location = f"file://{metadata_location}"
+            metadata_location = Path(metadata_location).as_uri()
 
         # Polars scan_iceberg should handle this
         lf = read_iceberg(metadata_location)
@@ -113,3 +117,14 @@ def test_read_iceberg_not_found():
     # assertion was "something was raised". It raises `DataIngestError`.
     with pytest.raises(DataIngestError):
         read_iceberg("non_existent_iceberg_path").collect()
+
+
+def test_a_drive_in_the_host_position_is_read_as_a_local_path():
+    """pyiceberg on Windows records `file://C:\\wh/default/t`; the eager
+    existence check must look at `C:\\wh/default/t`, not `/default/t`."""
+    from urllib.parse import urlparse
+
+    from heldtospec.ingest.iceberg import _local_path
+
+    parsed = urlparse("file://C:\\wh/default/my%20t")
+    assert _local_path(parsed) == "C:\\wh/default/my t"

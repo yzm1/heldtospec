@@ -20,6 +20,7 @@ import sys
 import pytest
 
 from heldtospec.cli.create_plugin import create_plugin
+from tests.conftest import isolated_env
 
 TEMPLATE_MARKERS = ("heldtospec_example_plugin", "heldtospec-example-plugin")
 
@@ -55,7 +56,7 @@ class TestGeneratedProjectIsUsable:
             capture_output=True,
             text=True,
             timeout=300,
-            env={"PYTHONPATH": "src", "PATH": "/usr/bin:/bin:/usr/local/bin"},
+            env=isolated_env("/usr/bin:/bin:/usr/local/bin", PYTHONPATH="src"),
         )
         assert result.returncode == 0, result.stdout[-3000:] + result.stderr[-2000:]
         assert "ModuleNotFoundError" not in result.stdout + result.stderr

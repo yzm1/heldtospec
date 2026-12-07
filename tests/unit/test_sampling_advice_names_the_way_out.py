@@ -25,6 +25,8 @@ import textwrap
 import polars as pl
 import pytest
 
+from tests.conftest import isolated_env
+
 
 @pytest.fixture
 def workspace(tmp_path):
@@ -50,7 +52,7 @@ def _run(workspace, scope_options: str):
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "ERROR"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="ERROR"),
         timeout=300,
     )
 

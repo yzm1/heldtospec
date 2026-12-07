@@ -1,10 +1,10 @@
 from pathlib import Path
 from typing import Literal
 
-import questionary  # type: ignore
 from pydantic import ValidationError as PydanticValidationError
 
 from ...config import DatabaseSource, DataSourceDefinition, FileSource, JoinRule
+from ..utils import prompts as questionary
 from ..utils.inspection import inspect_file_schema
 
 ColumnSelection = list[str] | Literal["All", "None"]

@@ -4,10 +4,10 @@
   "generator": "heldtospec/show-completion/v1",
   "inputs": {
     "files": 34,
-    "digest": "30e18f128eaa6686a5e1e9ac1d7dadd323d71ecb6e752b96ddd63bed0c223fdb"
+    "digest": "497128ca5027c66785257fb743780b93fc24a9fa7c7d8b4f38397429f19348fc"
   },
   "outputs": {
     "files": 3,
-    "digest": "568bc9642c7c46eb2228474a7ebfd75ff0191fe9bf927056874a310dce8b78c8"
+    "digest": "f217309f4a572d1a8b4efec04917d91f97893aec65403be58c0ec07143838fe8"
   }
 }

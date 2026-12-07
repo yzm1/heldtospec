@@ -46,7 +46,9 @@ def test_a_bare_path_is_rejected_clearly(config_file, as_str):
     message = str(exc.value)
     assert "list of paths" in message
     assert "heldtospec" not in message.lower() or "resolve" not in message
-    assert str(config_file) in message, "the message should show what was passed"
+    # Shown as written in code: a str repr doubles Windows backslashes, and a
+    # Path repr is WindowsPath('C:/...') with forward slashes.
+    assert repr(arg) in message, "the message should show what was passed"
 
 
 def test_bare_string_is_not_walked_character_by_character(config_file):

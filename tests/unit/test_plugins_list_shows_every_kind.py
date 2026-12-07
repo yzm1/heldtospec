@@ -53,9 +53,10 @@ def full_listing() -> str:
 def _rendered(text: str, name: str) -> bool:
     """Rich wraps a cell wider than its column, so a long name is split across
     lines. Matching the head of the name avoids reporting a wrapped row as
-    missing - which an earlier version of this check did."""
+    missing - which an earlier version of this check did. The column rule is
+    "|" where Rich falls back to ASCII, as on a Windows pipe in cp1252."""
     head = name[:24]
-    return re.search(rf"│ {re.escape(head)}", text) is not None
+    return re.search(rf"[│|] {re.escape(head)}", text) is not None
 
 
 def test_every_registered_scope_is_listed(full_listing):

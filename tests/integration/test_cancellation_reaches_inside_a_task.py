@@ -32,6 +32,15 @@ import pytest
 
 from heldtospec.errors import ExitCode
 
+# These interrupt a child from outside. Windows has no way to: Ctrl+C cannot be
+# aimed at another process group (GenerateConsoleCtrlEvent accepts the call and
+# delivers nothing), and Ctrl+Break arrives as SIGBREAK, not SIGINT.
+# test_interrupt_during_startup_is_clean raises SIGINT inside the process and
+# runs everywhere.
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32", reason="no cross-process SIGINT on Windows"
+)
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ROWS = 2_000_000
 COLUMNS = 8

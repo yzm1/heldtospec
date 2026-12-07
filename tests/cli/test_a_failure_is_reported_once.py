@@ -30,6 +30,7 @@ import textwrap
 import pytest
 
 from heldtospec.errors import ExitCode
+from tests.conftest import isolated_env
 
 
 def _write(tmp_path, name, body):
@@ -44,7 +45,7 @@ def _run(config, *extra):
         capture_output=True,
         text=True,
         cwd=config.parent,
-        env={"PATH": "/usr/bin:/bin"},
+        env=isolated_env(),
         timeout=300,
     )
 
@@ -79,14 +80,18 @@ def test_the_layers_still_say_which_task_and_dataset_failed(missing_file_config)
 
 def test_json_logging_gets_a_record_and_no_panel(missing_file_config):
     completed = _run(missing_file_config, "--log-format", "json")
-    assert "╭" not in completed.stderr, (
+    assert "╭" not in completed.stderr and "\n+---" not in completed.stderr, (
         "a Rich panel in a structured log stream:\n" + completed.stderr[-600:]
     )
 
 
 def test_text_logging_gets_a_panel(missing_file_config):
     completed = _run(missing_file_config)
-    assert "╭" in completed.stderr, completed.stderr[-600:]
+    # Rich draws the box in ASCII on a stream that cannot hold "╭", such as a
+    # Windows pipe in cp1252.
+    assert "╭" in completed.stderr or "\n+---" in completed.stderr, completed.stderr[
+        -600:
+    ]
 
 
 def test_degradation_still_reports_the_error_in_full(tmp_path):

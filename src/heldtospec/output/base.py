@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
@@ -80,6 +81,15 @@ def resolve_file_mode(config: dict[str, Any]) -> int | None:
         )
     if not 0 <= mode <= 0o7777:
         raise ConfigError(f"Invalid file_mode {raw!r}: outside 0o0000-0o7777")
+    if sys.platform == "win32":
+        # Windows maps chmod onto the read-only flag and nothing else, so
+        # "0600" would leave the file readable by every account that can read
+        # the directory: the fail-open this function exists to refuse.
+        raise ConfigError(
+            f"file_mode {raw!r} cannot be applied on Windows, where file "
+            "permissions are set with ACLs, not a mode. Remove file_mode and "
+            "restrict the output directory instead."
+        )
     return mode
 
 

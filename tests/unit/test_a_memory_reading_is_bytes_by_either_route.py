@@ -1,9 +1,11 @@
 """Two routes to the same reading, and the units must agree on both.
 
-`get_current_memory_usage` reads `/proc/self/status` where it can and falls
-back to `resource.getrusage` where it cannot. Both report kilobytes and both
-multiply by 1024, and `resources.py` measured 84 of 90 with the fallback's
-multiplication among the survivors.
+`get_current_memory_usage` reads `/proc/self/status` where it can, then
+psutil, then `resource.getrusage`. `/proc` and Linux's `getrusage` report
+kilobytes and are multiplied by 1024, and `resources.py` measured 84 of 90
+with the fallback's multiplication among the survivors. macOS's `getrusage`
+reports bytes; multiplying it too made a 500 MB process read as half a
+terabyte, which only the first macOS run of this suite showed.
 
 `test_two_memory_functions_two_units` already asserts that this function
 answers in bytes -- and it exercises only the `/proc` route, because that is
@@ -32,9 +34,12 @@ log text, which is the trade `validation/thresholds.py` records for its own.
 from __future__ import annotations
 
 import io
+import sys
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import polars as pl
+import pytest
 
 from heldtospec import resources
 
@@ -51,23 +56,46 @@ class TestTheReadingIsBytesWhicheverRouteIsTaken:
         assert PLAUSIBLE_LOWER < reading < PLAUSIBLE_UPPER
 
     def test_the_fallback_route_reports_bytes_too(self):
-        """`getrusage` gives kilobytes on Linux and this is the only place
-        that converts them. Nobody running this suite reaches it, so nothing
-        held it."""
-        with patch.object(resources.os.path, "exists", return_value=False):
-            reading = resources.get_current_memory_usage()
+        """`getrusage` is the only place that converts its own unit. Nobody
+        running this suite on Linux reaches it, so nothing held it."""
+        pytest.importorskip("resource")
+        reading = resources._peak_rss_from_getrusage()
 
+        assert reading is not None
+        assert PLAUSIBLE_LOWER < reading < PLAUSIBLE_UPPER
+
+    def test_the_psutil_route_reports_bytes_too(self):
+        pytest.importorskip("psutil")
+        reading = resources._rss_from_psutil()
+
+        assert reading is not None
         assert PLAUSIBLE_LOWER < reading < PLAUSIBLE_UPPER
 
     def test_the_two_routes_agree_to_within_an_order_of_magnitude(self):
         """They measure different things -- current RSS against peak -- so
         they will not be equal. They must be the same *unit*, which is what a
         factor of a million apart would disprove."""
+        pytest.importorskip("resource")
         direct = resources.get_current_memory_usage()
-        with patch.object(resources.os.path, "exists", return_value=False):
-            fallback = resources.get_current_memory_usage()
+        fallback = resources._peak_rss_from_getrusage()
 
+        assert fallback is not None
         assert 0.1 < direct / fallback < 10.0, (direct, fallback)
+
+    @pytest.mark.parametrize(
+        ("platform", "expected"), [("linux", 1234 * 1024), ("darwin", 1234)]
+    )
+    def test_getrusage_is_read_in_each_platforms_unit(
+        self, platform, expected, monkeypatch
+    ):
+        """Kilobytes on Linux, bytes on macOS, checked on any machine."""
+        fake = SimpleNamespace(
+            RUSAGE_SELF=0, getrusage=lambda _who: SimpleNamespace(ru_maxrss=1234)
+        )
+        monkeypatch.setitem(sys.modules, "resource", fake)
+        monkeypatch.setattr(resources.sys, "platform", platform)
+
+        assert resources._peak_rss_from_getrusage() == expected
 
     def test_a_division_would_be_visible_at_this_scale(self):
         """Non-vacuity for the bounds above: state what the wrong answer looks
@@ -80,7 +108,11 @@ class TestParsingTheProcLine:
 
     @staticmethod
     def _with_status(text: str) -> int:
-        with patch("builtins.open", lambda *a, **k: io.StringIO(text)):
+        # Pretend the file exists, so the parse is tested off Linux too.
+        with (
+            patch.object(resources.os.path, "exists", return_value=True),
+            patch("builtins.open", lambda *a, **k: io.StringIO(text)),
+        ):
             return resources.get_current_memory_usage()
 
     def test_the_ordinary_three_field_line_is_read(self):

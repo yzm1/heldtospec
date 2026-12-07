@@ -20,6 +20,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.progress import Progress
 
+from .._streams import make_output_encodable
 from ..actions import (
     ResultAction,
     configured_output_actions,
@@ -821,6 +822,7 @@ def _run_pipeline_command(args: Namespace, config: RootConfig) -> None:
 
 
 def main() -> None:
+    make_output_encodable()
     parser = create_parser()
     args = parser.parse_args()
 

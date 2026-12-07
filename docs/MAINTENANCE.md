@@ -6,10 +6,10 @@ release date or fixed release cadence.
 ## Supported environments
 
 - Python 3.10 through 3.14 is the current supported interpreter range.
-- Linux is the primary CI platform and runs on every pull request and push to
-  `main`.
+- Linux, macOS, and Windows are supported. Linux CI tests every supported
+  Python on every pull request and push to `main`.
 - Windows and macOS test the oldest and newest supported Python versions on
-  manual dispatch and automatically when the repository is public.
+  the same pull requests and pushes.
 - Optional connectors and outputs require their documented extras and may also
   depend on platform-specific system libraries or external services.
 

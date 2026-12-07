@@ -25,6 +25,7 @@ import textwrap
 import pytest
 
 from heldtospec.errors import ExitCode
+from tests.conftest import isolated_env
 
 
 def _write(tmp_path, name, body):
@@ -39,7 +40,7 @@ def _run(config, *extra):
         capture_output=True,
         text=True,
         cwd=config.parent,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="CRITICAL"),
         timeout=300,
     )
 

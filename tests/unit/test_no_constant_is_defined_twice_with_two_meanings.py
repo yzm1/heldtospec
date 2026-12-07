@@ -84,7 +84,10 @@ def _module_level_constants() -> dict[str, list[tuple[str, str]]]:
                 name = getattr(target, "id", "")
                 if name.isupper() and len(name) > 3 and node.value is not None:
                     found[name].append(
-                        (str(path.relative_to(SOURCE_ROOT)), ast.unparse(node.value))
+                        (
+                            path.relative_to(SOURCE_ROOT).as_posix(),
+                            ast.unparse(node.value),
+                        )
                     )
     return found
 

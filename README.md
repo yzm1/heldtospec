@@ -130,10 +130,11 @@ not presented as guarantees for every dataset or host.
 
 ## Supported environment
 
-HeldToSpec supports Python 3.10 through 3.14. Linux is the primary CI platform;
-Windows and macOS endpoint jobs run manually while the repository is private
-and automatically once it is public. Optional connectors require their
-documented extras and external services. See the
+HeldToSpec supports Python 3.10 through 3.14 on Linux, macOS, and Windows.
+CI tests every supported Python on Linux, and the oldest and newest on macOS
+and Windows. On Windows, `file_mode` is refused because Windows sets file
+permissions with ACLs. Optional connectors require their documented extras and
+external services. See the
 [maintenance policy](https://yzm1.github.io/heldtospec/MAINTENANCE/) for version and deprecation rules.
 
 ---

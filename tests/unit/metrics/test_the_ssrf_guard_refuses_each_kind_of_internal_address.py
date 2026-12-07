@@ -35,6 +35,7 @@ the metric will connect to.
 from __future__ import annotations
 
 import ipaddress
+import socket
 
 import pytest
 
@@ -129,6 +130,18 @@ class TestAnInternalAddressWrittenAnotherWay:
         ids=sorted(DISGUISED_LOOPBACK, key=DISGUISED_LOOPBACK.get),
     )
     def test_a_disguised_loopback_is_still_loopback(self, spelling: str):
+        # The guard judges what the resolver returns, and the connection goes
+        # wherever the same resolver says. macOS reads `0177.0.0.1` as decimal
+        # 177.0.0.1, a public address, so there the request never reaches
+        # loopback and there is nothing to refuse.
+        # Windows resolves none of the numeric spellings, and a host that
+        # does not resolve is refused too.
+        try:
+            resolved = {info[4][0] for info in socket.getaddrinfo(spelling, None)}
+        except OSError:
+            resolved = set()
+        if resolved and not any(ipaddress.ip_address(a).is_loopback for a in resolved):
+            pytest.skip(f"{spelling} resolves to {sorted(resolved)} here")
         assert _is_private_host(spelling) is True
 
     def test_and_the_url_check_refuses_it_too(self):

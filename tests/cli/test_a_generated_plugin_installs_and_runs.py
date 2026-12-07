@@ -23,6 +23,7 @@ the worker, which is the hazard
 
 from __future__ import annotations
 
+import re
 import site
 import subprocess
 import sys
@@ -30,6 +31,8 @@ import textwrap
 from pathlib import Path
 
 import pytest
+
+from tests.conftest import isolated_env
 
 
 @pytest.fixture(scope="module")
@@ -58,7 +61,11 @@ def installed_plugin(tmp_path_factory):
         check=True,
         timeout=300,
     )
-    python = venv / "bin" / "python"
+    python = (
+        venv / "Scripts" / "python.exe"
+        if sys.platform == "win32"
+        else venv / "bin" / "python"
+    )
     inner_site = subprocess.run(
         [str(python), "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
         capture_output=True,
@@ -97,7 +104,7 @@ def _heldtospec(python, cwd, *args, **env):
         capture_output=True,
         text=True,
         cwd=cwd,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL", **env},
+        env=isolated_env(**{"HELDTOSPEC_LOG_LEVEL": "CRITICAL", **env}),
         timeout=600,
     )
 
@@ -154,7 +161,8 @@ def test_its_metric_computes_the_right_answer(data):
     completed = _heldtospec(python, workspace, "-c", config)
 
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    assert "│ 2" in completed.stdout.replace("  ", " "), (
+    # "|" where Rich draws in ASCII, as on a Windows pipe in cp1252.
+    assert re.search(r"[│|] +2\b", completed.stdout), (
         "two of 1, 5, 9 exceed 3.0:\n" + completed.stdout
     )
 

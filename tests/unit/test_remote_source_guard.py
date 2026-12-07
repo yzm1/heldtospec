@@ -44,7 +44,7 @@ def server(tmp_path_factory):
     (root / "good.csv").write_text("id,name\n1,ada\n2,grace\n")
     # Exactly one KiB, so the ceiling can be probed from both sides of its
     # own boundary and the refusal's units can be read back.
-    (root / "kib.csv").write_text("x" * 1023 + "\n")
+    (root / "kib.csv").write_bytes(b"x" * 1023 + b"\n")  # no CRLF on Windows
     (root / "report.html").write_text(HTML_PAGE)
 
     class Handler(http.server.SimpleHTTPRequestHandler):

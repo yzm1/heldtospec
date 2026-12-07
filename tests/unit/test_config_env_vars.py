@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 
 from heldtospec.config.utils import substitute_env_vars
@@ -128,6 +130,10 @@ class TestDefaultAppliesToEmptyValues:
         monkeypatch.setenv("MAYBE_EMPTY", "real")
         assert substitute_env_vars("${MAYBE_EMPTY:-fallback}") == "real"
 
+    @pytest.mark.skipif(
+        sys.platform == "win32",
+        reason="bash on Windows is Git Bash or WSL, not the shell this compares with",
+    )
     def test_it_matches_the_shell(self, monkeypatch):
         """The operator is borrowed, so the semantics should be too."""
         import subprocess

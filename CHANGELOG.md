@@ -112,6 +112,25 @@ status and verification evidence.
 - The remote pre-flight no longer walks cloud credential chains. It cost 85
   seconds on `abfs://` and 24 seconds on `gs://` before every read. HeldToSpec now skips it on
   protocols where it cannot answer anything unless a byte ceiling exists.
+- Output to a stream that cannot hold the CLI's symbols no longer crashes.
+  On Windows a pipe or redirect gets the ANSI code page, and the first check
+  mark raised `UnicodeEncodeError`, reported as an internal bug with exit 5.
+  The same happened under an ASCII locale on Linux and macOS. Characters the
+  stream cannot encode are now replaced.
+- Memory readings on macOS were 1,024 times too large: `getrusage` reports
+  bytes there and kilobytes on Linux. macOS and Windows now read current
+  memory through `psutil` when the `memory` extra is installed; without it,
+  Windows reports 0 as before.
+- Bash completion works with the bash 3.2 that macOS ships, which has no
+  `mapfile`.
+- On Windows: the interactive builder no longer needs a real console to print;
+  `contract prove` names its files without characters Windows forbids; the
+  health server fails to start on a port another process holds instead of
+  sharing it; Iceberg `file://` metadata locations resolve to a local path;
+  and `init` with no terminal names `--non-interactive`, although Windows'
+  `NUL` device reports itself as one.
+- `file_mode` is refused on Windows with a configuration error. Windows sets
+  file permissions with ACLs, so the mode was silently ignored.
 
 
 - Correctness defects across joins, inference, migrations, streaming readers,

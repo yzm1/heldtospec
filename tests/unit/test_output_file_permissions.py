@@ -18,12 +18,15 @@ hand, so an output added later either honours the option or fails here.
 
 import os
 import stat
+import sys
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
 
 from heldtospec.api import ValidationResult
 from heldtospec.errors import ConfigError
+from heldtospec.output import base as output_base
 from heldtospec.output import output_registry
 from heldtospec.output.base import resolve_file_mode
 
@@ -35,6 +38,23 @@ NON_FILE_OUTPUTS = {"email", "slack", "teams", "webhook", "s3"}
 EXTRA_CONFIG = {
     "prometheus": {},
 }
+
+
+#: Windows has no POSIX modes, so `resolve_file_mode` refuses there; see
+#: `test_windows_refuses_a_mode_it_cannot_apply`.
+POSIX_ONLY = pytest.mark.skipif(
+    sys.platform == "win32", reason="file_mode is refused on Windows"
+)
+
+
+@pytest.fixture(autouse=True)
+def _parse_as_posix(request, monkeypatch):
+    """Run the parsing tests on every machine, Windows included.
+
+    The tests that write a file and read its mode back are `POSIX_ONLY`.
+    """
+    if request.node.get_closest_marker("skipif") is None:
+        monkeypatch.setattr(output_base, "sys", SimpleNamespace(platform="linux"))
 
 
 def _result() -> ValidationResult:
@@ -56,6 +76,7 @@ def _file_writing_outputs() -> list[str]:
     return names
 
 
+@POSIX_ONLY
 @pytest.mark.parametrize("name", _file_writing_outputs())
 def test_every_file_writing_output_honours_file_mode(name, tmp_path):
     target = tmp_path / f"{name}.out"
@@ -89,6 +110,7 @@ def _process_umask() -> int:
     return current
 
 
+@POSIX_ONLY
 def test_an_existing_world_readable_file_is_tightened(tmp_path):
     """A second run over yesterday's results must not leave them exposed.
 
@@ -107,6 +129,7 @@ def test_an_existing_world_readable_file_is_tightened(tmp_path):
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 
+@POSIX_ONLY
 def test_the_content_never_lands_in_a_loose_file_first(tmp_path):
     """The file is created restricted, then written -- not written then chmod-ed.
 
@@ -202,3 +225,17 @@ def test_the_range_message_names_the_bounds():
 def test_no_file_mode_means_no_opinion():
     assert resolve_file_mode({}) is None
     assert resolve_file_mode({"file_mode": None}) is None
+
+
+def test_windows_refuses_a_mode_it_cannot_apply(monkeypatch):
+    """chmod on Windows only toggles read-only, so "0600" would fail open."""
+    monkeypatch.setattr(output_base, "sys", SimpleNamespace(platform="win32"))
+
+    with pytest.raises(ConfigError, match="Windows"):
+        resolve_file_mode({"file_mode": "0600"})
+
+
+def test_without_a_mode_windows_follows_the_default(monkeypatch):
+    monkeypatch.setattr(output_base, "sys", SimpleNamespace(platform="win32"))
+
+    assert resolve_file_mode({}) is None

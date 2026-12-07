@@ -11,13 +11,20 @@ from pathlib import Path
 
 # Bash completion script
 BASH_COMPLETION = """# bash completion for heldtospec
+# Works in bash 3.2, which macOS still ships as /bin/bash: no `mapfile`.
+_heldtospec_reply() {
+    COMPREPLY=()
+    local line
+    while IFS= read -r line; do COMPREPLY+=("$line"); done
+}
+
 _heldtospec_completion() {
     local cur="${COMP_WORDS[COMP_CWORD]}"
     local prev="${COMP_WORDS[COMP_CWORD-1]}"
 
     # Complete subcommands
     if [[ ${COMP_CWORD} -eq 1 ]]; then
-        mapfile -t COMPREPLY < <(compgen -W "{commands} --help --version --install-completion --show-completion" -- "$cur")
+        _heldtospec_reply < <(compgen -W "{commands} --help --version --install-completion --show-completion" -- "$cur")
         return 0
     fi
 
@@ -30,7 +37,7 @@ _heldtospec_completion() {
 
     # Complete config files after -c or --config
     if [[ "$prev" == "-c" || "$prev" == "--config" ]]; then
-        mapfile -t COMPREPLY < <(
+        _heldtospec_reply < <(
             compgen -f -X '!*.yaml' -- "$cur"
             compgen -f -X '!*.yml' -- "$cur"
         )
@@ -39,15 +46,15 @@ _heldtospec_completion() {
 
     # Complete output formats
     if [[ "$prev" == "--format" ]]; then
-        mapfile -t COMPREPLY < <(compgen -W "{formats}" -- "$cur")
+        _heldtospec_reply < <(compgen -W "{formats}" -- "$cur")
         return 0
     fi
 
     # Complete file paths
     if [[ "$cur" == -* ]]; then
-        mapfile -t COMPREPLY < <(compgen -W "--config --out --format --no-cache --streaming --sample --help" -- "$cur")
+        _heldtospec_reply < <(compgen -W "--config --out --format --no-cache --streaming --sample --help" -- "$cur")
     else
-        mapfile -t COMPREPLY < <(compgen -f -- "$cur")
+        _heldtospec_reply < <(compgen -f -- "$cur")
     fi
 }
 
@@ -205,7 +212,7 @@ def _fill(template: str, shell: str) -> str:
 
     if shell == "bash":
         cases = "\n".join(
-            f'            {parent}) mapfile -t COMPREPLY < <(compgen -W "{" ".join(children)}" -- "$cur"); return 0 ;;'
+            f'            {parent}) _heldtospec_reply < <(compgen -W "{" ".join(children)}" -- "$cur"); return 0 ;;'
             for parent, children in nested.items()
         )
         return template.replace("{commands}", " ".join(names)).replace(

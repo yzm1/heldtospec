@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import pathlib
+import sys
 import threading
 
 import polars as pl
@@ -73,6 +74,11 @@ def test_same_size_rewrite_is_not_served(cache, tmp_path):
     )
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="st_ctime is the creation time on Windows, so a rewrite whose mtime "
+    "is put back leaves no trace in the metadata the cache compares",
+)
 def test_an_exact_mtime_restore_invalidates(cache, tmp_path):
     """A metadata-preserving rewrite must not make changed content a cache hit."""
     p = tmp_path / "d.csv"

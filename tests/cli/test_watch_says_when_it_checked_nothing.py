@@ -24,6 +24,8 @@ import sys
 import polars as pl
 import pytest
 
+from tests.conftest import isolated_env
+
 STABLE = [100, 102, 98, 101, 99, 103, 97, 100, 101, 99, 100, 102]
 
 
@@ -43,7 +45,7 @@ def _run(workspace, *args):
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="CRITICAL"),
         timeout=600,
     )
 

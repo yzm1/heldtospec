@@ -97,10 +97,13 @@ def handle_init_command(args: Namespace) -> int:
             )
             return int(ExitCode.CONFIG_ERROR)
         except EOFError:
-            # A pipe that closes part-way through the wizard reaches here even
-            # though stdin looked like a terminal when it started.
+            # Stdin looked like a terminal but was not one, or stopped being
+            # one: a pipe that closes part-way through the wizard, or Windows'
+            # NUL device, which reports itself as a TTY.
             print(
-                "\nheldtospec init: input ended before the wizard finished.",
+                "\nheldtospec init: input ended before the wizard finished.\n"
+                "Without a terminal, use: heldtospec init --non-interactive "
+                "[--template basic]",
                 file=sys.stderr,
             )
             return int(ExitCode.CONFIG_ERROR)

@@ -23,6 +23,8 @@ import sys
 
 import pytest
 
+from tests.conftest import isolated_env
+
 BASELINE = "id,name,amt\n1,alice,10\n2,bob,20\n3,carol,30\n"
 
 
@@ -39,7 +41,7 @@ def _diff(workspace, new_csv: str, *extra):
         capture_output=True,
         text=True,
         cwd=workspace,
-        env={"PATH": "/usr/bin:/bin", "HELDTOSPEC_LOG_LEVEL": "CRITICAL"},
+        env=isolated_env(HELDTOSPEC_LOG_LEVEL="CRITICAL"),
         timeout=300,
     )
 

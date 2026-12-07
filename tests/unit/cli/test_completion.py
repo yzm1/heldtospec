@@ -14,11 +14,18 @@ import argparse
 import pathlib
 import shutil
 import subprocess
+import sys
 
 import pytest
 
 from heldtospec.cli import completion
 from heldtospec.cli.parser import create_parser
+
+NOT_ON_WINDOWS = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="bash on Windows is Git Bash or WSL; the scripts and the shell "
+    "semantics are checked on Linux and macOS",
+)
 
 SHELLS = ["bash", "zsh", "fish"]
 
@@ -99,12 +106,16 @@ class TestCommandsMatchTheParser:
             for child in children:
                 assert child in script
 
+    @NOT_ON_WINDOWS
     def test_bash_completes_contract_children(self, tmp_path):
         if shutil.which("bash") is None:
             pytest.skip("bash not installed")
         path = tmp_path / "q.bash"
         path.write_text(completion.get_completion_script("bash"), encoding="utf-8")
+        # `enable -n mapfile` stands in for bash 3.2, which macOS still ships
+        # and which has no mapfile: a script using it completed nothing there.
         command = (
+            "enable -n mapfile readarray; "
             f'source "{path}"; COMP_WORDS=(heldtospec contract ""); COMP_CWORD=2; '
             '_heldtospec_completion; printf "%s\\n" "${COMPREPLY[@]}"'
         )
@@ -127,6 +138,7 @@ class TestCommandsMatchTheParser:
 
 
 class TestGeneratedScriptsAreValid:
+    @NOT_ON_WINDOWS
     @pytest.mark.parametrize("shell", ["bash", "zsh"])
     def test_syntax(self, shell, tmp_path):
         """A stray quote in a subcommand's help would break the whole script."""

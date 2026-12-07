@@ -23,6 +23,42 @@ settings.register_profile("heldtospec", deadline=None)
 settings.load_profile("heldtospec")
 
 
+#: What a Windows process needs to start at all. Without SYSTEMROOT and its
+#: neighbours, Polars cannot even detect the CPU ("unknown feature flag:
+#: 'sse3'") and every CLI subprocess failed before reaching our code.
+_WINDOWS_SYSTEM_VARS = (
+    "PATH",
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "WINDIR",
+    "TEMP",
+    "TMP",
+    "USERPROFILE",
+    "LOCALAPPDATA",
+    "APPDATA",
+    "PATHEXT",
+    "COMSPEC",
+    "PROCESSOR_ARCHITECTURE",
+    "NUMBER_OF_PROCESSORS",
+)
+
+
+def isolated_env(posix_path: str = "/usr/bin:/bin", **extra: str) -> dict[str, str]:
+    """A minimal environment for running the CLI in a subprocess.
+
+    Nothing of the caller's environment leaks in, so a HELDTOSPEC_* variable
+    on the machine running the suite cannot change a result. On Windows the
+    system variables above are kept, because a process cannot start without
+    them.
+    """
+    if sys.platform == "win32":
+        env = {k: os.environ[k] for k in _WINDOWS_SYSTEM_VARS if k in os.environ}
+    else:
+        env = {"PATH": posix_path}
+    env.update(extra)
+    return env
+
+
 @pytest.fixture(autouse=True)
 def _console_redaction_starts_on():
     """Give every test the default `--redact-secrets`.

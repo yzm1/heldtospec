@@ -67,16 +67,16 @@ def _entry(module: Path, reach: Path, *, killed: int = 6, mutants: int = 6) -> d
     trusted, and every entry the current driver writes carries it.
     """
     return {
-        "module": str(module.relative_to(REPO_ROOT)),
+        "module": module.relative_to(REPO_ROOT).as_posix(),
         "killed": killed,
         "mutants": mutants,
         "driver": hashlib.sha256(
             (REPO_ROOT / "tools" / "mutate.py").read_bytes()
         ).hexdigest(),
         "survivors": [],
-        "reach": [str(reach.relative_to(REPO_ROOT))],
+        "reach": [reach.relative_to(REPO_ROOT).as_posix()],
         "hashes": {
-            str(path.relative_to(REPO_ROOT)): hashlib.sha256(
+            path.relative_to(REPO_ROOT).as_posix(): hashlib.sha256(
                 path.read_bytes()
             ).hexdigest()
             for path in (module, reach)
@@ -116,7 +116,7 @@ class TestTheCheckerIsProvenAbleToFail:
         file, which would leave the working tree dirty if this test failed
         part way."""
         entry = _entry(MODULE, REACH)
-        entry["hashes"][str(MODULE.relative_to(REPO_ROOT))] = "0" * 64
+        entry["hashes"][MODULE.relative_to(REPO_ROOT).as_posix()] = "0" * 64
 
         result = _run(baseline=a_baseline(entry))
 

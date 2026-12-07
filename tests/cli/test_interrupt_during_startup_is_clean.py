@@ -124,12 +124,15 @@ def test_a_real_process_interrupted_mid_import_prints_no_traceback(config):
     cannot cover -- and only then arms a timer and calls `main()`, so the
     signal is guaranteed to arrive while `heldtospec.cli.main` is importing,
     however slow or fast the machine is.
+
+    `raise_signal` rather than `os.kill`: on Windows `os.kill` with SIGINT
+    terminates the process outright, so nothing is interrupted at all.
     """
     helper = """
-import os, signal, sys, threading
+import signal, sys, threading
 import heldtospec                       # the unguarded window, paid up front
 import heldtospec.__main__ as entry
-threading.Timer(0.05, lambda: os.kill(os.getpid(), signal.SIGINT)).start()
+threading.Timer(0.05, lambda: signal.raise_signal(signal.SIGINT)).start()
 sys.argv = ["heldtospec", "-c", %r]
 entry.main()
 """
