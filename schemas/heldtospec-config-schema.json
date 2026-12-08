@@ -1,0 +1,1285 @@
+{
+  "$defs": {
+    "AnalysisTask": {
+      "additionalProperties": false,
+      "description": "Configuration for an analysis task.\n\nAttributes:\n    name: Unique name for this task.\n    data_source_name: Name (alias) of the data source to analyze (YAML key: dataset).\n    scope: Validation scope strategy (e.g. \"each_column\", \"table\").\n    scope_options: Additional options for the scope strategy.\n    group_by: Shorthand for group_by option.\n    order_by: Shorthand for order_by option.\n    sample_size: Shorthand for sampling options (n).\n    sample_seed: Shorthand for sampling seed.\n    expr: Direct SQL expression to evaluate (added to default_metrics).\n    columns: Dictionary of column-specific metrics.\n    table: List of table-level metrics.\n    references: Mapping of aliases to other data sources for cross-table metrics.\n    default_metrics: List of metrics to apply to everything in scope.\n    column_metrics: Internal list of column-specific rules.\n    thresholds: Table-level metric thresholds.\n    column_thresholds: Column-level metric thresholds.\n    validators: Table-level validator configurations.\n    column_validators: Column-level validator configurations.\n    anomaly_detection: Configuration for anomaly detection.",
+      "properties": {
+        "name": {
+          "description": "Unique name for this task",
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional human-readable description of the validation task",
+          "title": "Description"
+        },
+        "dataset": {
+          "description": "Name of the source dataset this task validates.",
+          "title": "Dataset",
+          "type": "string"
+        },
+        "scope": {
+          "description": "Registered scope that determines the rows and columns metrics see.",
+          "minLength": 1,
+          "title": "Scope",
+          "type": "string"
+        },
+        "scope_options": {
+          "additionalProperties": true,
+          "description": "Options passed to the selected scope implementation.",
+          "title": "Scope Options",
+          "type": "object"
+        },
+        "group_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Shorthand for the scope's group_by option.",
+          "title": "Group By"
+        },
+        "order_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Shorthand for the scope's order_by option.",
+          "title": "Order By"
+        },
+        "sample_size": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Shorthand for the scope's row-count sampling option.",
+          "title": "Sample Size"
+        },
+        "sample_seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Shorthand seed for deterministic sampling.",
+          "title": "Sample Seed"
+        },
+        "expr": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Shorthand Polars SQL expression added as an expr_check metric.",
+          "title": "Expr"
+        },
+        "columns": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/$defs/ParameterizedMetric"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Shorthand mapping from individual columns to their metrics.",
+          "title": "Columns"
+        },
+        "table": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/ParameterizedMetric"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Metrics evaluated once against the complete table.",
+          "title": "Table"
+        },
+        "references": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Alias → data_source_name mapping for cross-table metrics. Metrics that accept a 'references' parameter can access these tables.",
+          "title": "References",
+          "type": "object"
+        },
+        "checks": {
+          "description": "Metrics applied to the slices produced by this task's scope.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/ParameterizedMetric"
+              }
+            ]
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "column_metrics": {
+          "description": "Column selectors and the metrics evaluated for each selection.",
+          "items": {
+            "$ref": "#/$defs/ColumnMetricRule"
+          },
+          "title": "Column Metrics",
+          "type": "array"
+        },
+        "thresholds": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ThresholdRule"
+          },
+          "description": "Default accepted bounds keyed by metric name.",
+          "title": "Thresholds",
+          "type": "object"
+        },
+        "column_thresholds": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/$defs/ThresholdRule"
+            },
+            "type": "object"
+          },
+          "description": "Column-specific accepted bounds keyed by column and metric.",
+          "title": "Column Thresholds",
+          "type": "object"
+        },
+        "validators": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ValidatorConfig"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Mapping of metric names to validator configurations. Validators override thresholds if both are specified for the same metric.",
+          "title": "Validators"
+        },
+        "column_validators": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/ValidatorConfig"
+                },
+                "type": "object"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column-specific validator configurations: {column: {metric: config}}",
+          "title": "Column Validators"
+        },
+        "anomaly_detection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnomalyDetectionConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional comparison of metric values with learned history."
+        }
+      },
+      "required": [
+        "name",
+        "dataset",
+        "scope"
+      ],
+      "title": "AnalysisTask",
+      "type": "object"
+    },
+    "AnomalyDetectionConfig": {
+      "additionalProperties": false,
+      "description": "Configuration for anomaly detection within an AnalysisTask.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Evaluate this task's metrics against stored baselines.",
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "sensitivity": {
+          "default": "medium",
+          "description": "Detection sensitivity; higher values flag smaller deviations.",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Sensitivity",
+          "type": "string"
+        },
+        "algorithm": {
+          "default": "zscore",
+          "description": "Statistical method used to compare a value with its baseline.",
+          "enum": [
+            "zscore",
+            "iqr",
+            "mad"
+          ],
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "min_samples": {
+          "default": 10,
+          "description": "Baseline observations required before judging a value.",
+          "minimum": 1,
+          "title": "Min Samples",
+          "type": "integer"
+        }
+      },
+      "title": "AnomalyDetectionConfig",
+      "type": "object"
+    },
+    "ColumnMetricRule": {
+      "additionalProperties": false,
+      "properties": {
+        "cols": {
+          "description": "Column names or regular-expression selectors for this metric group.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Cols",
+          "type": "array"
+        },
+        "metrics": {
+          "description": "Metrics evaluated for every selected column.",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/ParameterizedMetric"
+              }
+            ]
+          },
+          "title": "Metrics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cols",
+        "metrics"
+      ],
+      "title": "ColumnMetricRule",
+      "type": "object"
+    },
+    "ConfigMetadata": {
+      "additionalProperties": true,
+      "description": "User-defined metadata for the configuration.\n\nAllows storing arbitrary information like version, author, description,\nenvironment, etc. for documentation and tooling purposes.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of this configuration",
+          "title": "Name"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Version identifier",
+          "title": "Version"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Human-readable description",
+          "title": "Description"
+        },
+        "author": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Author or team name",
+          "title": "Author"
+        },
+        "environment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Target environment (e.g., dev, staging, prod)",
+          "title": "Environment"
+        },
+        "tags": {
+          "description": "Arbitrary tags for categorization",
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "custom": {
+          "additionalProperties": true,
+          "description": "Additional custom metadata",
+          "title": "Custom",
+          "type": "object"
+        }
+      },
+      "title": "ConfigMetadata",
+      "type": "object"
+    },
+    "DataSourceDefinition": {
+      "additionalProperties": false,
+      "description": "Data source definition.\n\nAttributes:\n    name: Data source name/alias\n    files: List of file or database sources\n    join: Join rules for multiple sources",
+      "properties": {
+        "name": {
+          "description": "Unique dataset name referenced by validation tasks.",
+          "title": "Name",
+          "type": "string"
+        },
+        "files": {
+          "description": "File, table, or query sources used to construct this dataset.",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FileSource"
+              },
+              {
+                "$ref": "#/$defs/DatabaseSource"
+              }
+            ]
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "join": {
+          "description": "Ordered joins combining multiple source aliases.",
+          "items": {
+            "$ref": "#/$defs/JoinRule"
+          },
+          "title": "Join",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "files"
+      ],
+      "title": "DataSourceDefinition",
+      "type": "object"
+    },
+    "DatabaseSource": {
+      "additionalProperties": false,
+      "properties": {
+        "alias": {
+          "description": "Unique alias used to address this query result.",
+          "title": "Alias",
+          "type": "string"
+        },
+        "connection_uri": {
+          "description": "Database connection URI; use environment expansion for secrets.",
+          "title": "Connection Uri",
+          "type": "string"
+        },
+        "query": {
+          "description": "SQL query whose result becomes this source.",
+          "title": "Query",
+          "type": "string"
+        },
+        "row_filter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional predicate applied to the loaded query result.",
+          "title": "Row Filter"
+        },
+        "cols": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "enum": [
+                "All",
+                "None"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "All",
+          "description": "Columns to retain from the query result.",
+          "title": "Cols"
+        },
+        "rename": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Mapping from query-result column names to validation names.",
+          "title": "Rename",
+          "type": "object"
+        },
+        "sampling": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SamplingConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional sampling applied to the query result."
+        }
+      },
+      "required": [
+        "alias",
+        "connection_uri",
+        "query"
+      ],
+      "title": "DatabaseSource",
+      "type": "object"
+    },
+    "DegradationPolicy": {
+      "additionalProperties": false,
+      "description": "Configuration for handling partial failures during execution.",
+      "properties": {
+        "continue_on_error": {
+          "default": false,
+          "description": "If True, execution continues even if a task or source fails.",
+          "title": "Continue On Error",
+          "type": "boolean"
+        },
+        "max_failures": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Maximum number of allowed failures before aborting. None means infinite if continue_on_error is True.",
+          "title": "Max Failures"
+        },
+        "max_failure_percentage": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Maximum percentage of allowed failures (0.0 to 1.0). Overrides max_failures if set.",
+          "title": "Max Failure Percentage"
+        }
+      },
+      "title": "DegradationPolicy",
+      "type": "object"
+    },
+    "DocumentCheck": {
+      "additionalProperties": false,
+      "description": "A single check for document validation (non-tabular JSON/YAML/TOML).\n\nSupports JSONPath queries for extracting values and various assertions.",
+      "properties": {
+        "path": {
+          "description": "JSONPath expression to select value(s) from document. Examples: '$.version', '$.data.items[*].id'",
+          "title": "Path",
+          "type": "string"
+        },
+        "exists": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assert that the path exists (True) or does not exist (False).",
+          "title": "Exists"
+        },
+        "equals": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assert that the value equals this exactly.",
+          "title": "Equals"
+        },
+        "contains": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assert that the string value contains this substring.",
+          "title": "Contains"
+        },
+        "matches": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assert that the string value matches this regex pattern.",
+          "title": "Matches"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "enum": [
+                "string",
+                "number",
+                "boolean",
+                "array",
+                "object",
+                "null"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assert the value type: 'string', 'number', 'boolean', 'array', 'object', 'null'.",
+          "title": "Type"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assert numeric value >= min.",
+          "title": "Min"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assert numeric value <= max.",
+          "title": "Max"
+        },
+        "min_length": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assert string length or array length >= min_length.",
+          "title": "Min Length"
+        },
+        "max_length": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assert string length or array length <= max_length.",
+          "title": "Max Length"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "DocumentCheck",
+      "type": "object"
+    },
+    "DocumentValidation": {
+      "additionalProperties": false,
+      "description": "Validation rules for a non-tabular document (JSON, YAML, TOML).\n\nUsed for validating API responses, configuration files, metadata, etc.\n\nExample YAML:\n    document:\n      - name: api_response_checks\n        source: api_response.json\n        checks:\n          - path: \"$.status\"\n            equals: \"success\"\n          - path: \"$.data.items\"\n            type: array\n            min_length: 1",
+      "properties": {
+        "name": {
+          "description": "Unique name for this document validation task.",
+          "title": "Name",
+          "type": "string"
+        },
+        "source": {
+          "description": "Path or fsspec URL to a JSON, YAML, or TOML document.",
+          "title": "Source",
+          "type": "string"
+        },
+        "checks": {
+          "description": "List of checks to perform on the document.",
+          "items": {
+            "$ref": "#/$defs/DocumentCheck"
+          },
+          "minItems": 1,
+          "title": "Checks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "source",
+        "checks"
+      ],
+      "title": "DocumentValidation",
+      "type": "object"
+    },
+    "FileSource": {
+      "additionalProperties": false,
+      "description": "Configuration for a data source file.\n\nAttributes:\n    alias: Unique identifier for this data source.\n    path: File path or URL (s3://, http://).\n    cols: Columns to select (\"All\", \"None\", or list of names).\n    rename: Dictionary mapping old column names to new names.\n    row_filter: Optional SQL-like filter expression (e.g., \"age > 21\").\n    data_path: Path to data list within JSON/YAML structure (e.g. \"results.items\").\n    xpath: XPath expression for extracting records from XML.\n    json_prefix: ijson-style prefix for streaming large JSON files.\n    json_columns_to_normalize: List of JSON/Struct columns to flatten/normalize.\n    table: Table name for database or multi-component sources (e.g. SQLite).\n    query: SQL query for database sources.\n    sampling: Configuration for downsampling the data.",
+      "properties": {
+        "alias": {
+          "description": "Unique identifier for this data source",
+          "title": "Alias",
+          "type": "string"
+        },
+        "path": {
+          "description": "File path or URL",
+          "title": "Path",
+          "type": "string"
+        },
+        "cols": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "enum": [
+                "All",
+                "None"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "All",
+          "description": "Columns to load, or 'All'/'None' for the corresponding selection.",
+          "title": "Cols"
+        },
+        "rename": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Mapping from source column names to names used during validation.",
+          "title": "Rename",
+          "type": "object"
+        },
+        "row_query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional Polars SQL predicate applied after loading the source.",
+          "title": "Row Query"
+        },
+        "data_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dotted path selecting the record collection in JSON, YAML, or TOML.",
+          "title": "Data Path"
+        },
+        "xpath": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "XPath expression selecting record elements from an XML document.",
+          "title": "Xpath"
+        },
+        "json_prefix": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ijson-style prefix path for streaming large JSON files. Examples: 'item' for top-level arrays, 'data.records.item' for nested arrays. When set, enables streaming mode via ijson (requires heldtospec[streaming]).",
+          "title": "Json Prefix"
+        },
+        "json_columns_to_normalize": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Struct or JSON columns to flatten after loading.",
+          "title": "Json Columns To Normalize"
+        },
+        "table": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Table to read from a database or table-format source.",
+          "title": "Table"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SQL query to execute instead of reading a complete table.",
+          "title": "Query"
+        },
+        "sampling": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SamplingConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional source-level sampling configuration."
+        }
+      },
+      "required": [
+        "alias",
+        "path"
+      ],
+      "title": "FileSource",
+      "type": "object"
+    },
+    "HealthConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "Start the opt-in health and metrics HTTP server for this run.",
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "port": {
+          "default": 8080,
+          "description": "TCP port for the health server; zero asks the OS to choose one.",
+          "maximum": 65535,
+          "minimum": 0,
+          "title": "Port",
+          "type": "integer"
+        },
+        "host": {
+          "default": "127.0.0.1",
+          "description": "Health-server bind address; use 0.0.0.0 only intentionally.",
+          "title": "Host",
+          "type": "string"
+        }
+      },
+      "title": "HealthConfig",
+      "type": "object"
+    },
+    "JoinRule": {
+      "additionalProperties": false,
+      "description": "A join between two file aliases within a data source.\n\n`outer` is accepted and still works, but Polars renamed it to `full` in\n0.20.29 and warns on every use. Both spellings are allowed here so\nexisting configs keep loading; `outer` is normalised to `full` before\nreaching Polars.",
+      "properties": {
+        "left": {
+          "description": "Left join key in '<source alias>.<column>' form.",
+          "title": "Left",
+          "type": "string"
+        },
+        "right": {
+          "description": "Right join key in '<source alias>.<column>' form.",
+          "title": "Right",
+          "type": "string"
+        },
+        "how": {
+          "default": "inner",
+          "description": "Join strategy; 'outer' is accepted as a deprecated alias of 'full'.",
+          "enum": [
+            "inner",
+            "left",
+            "right",
+            "outer",
+            "full",
+            "cross",
+            "semi",
+            "anti"
+          ],
+          "title": "How",
+          "type": "string"
+        }
+      },
+      "required": [
+        "left",
+        "right"
+      ],
+      "title": "JoinRule",
+      "type": "object"
+    },
+    "LoggingConfig": {
+      "additionalProperties": false,
+      "description": "Configuration for application logging.",
+      "properties": {
+        "format": {
+          "default": "text",
+          "description": "Log serialization format.",
+          "enum": [
+            "text",
+            "json"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "level": {
+          "default": "INFO",
+          "description": "Minimum emitted log severity.",
+          "enum": [
+            "DEBUG",
+            "INFO",
+            "WARNING",
+            "ERROR",
+            "CRITICAL"
+          ],
+          "title": "Level",
+          "type": "string"
+        }
+      },
+      "title": "LoggingConfig",
+      "type": "object"
+    },
+    "ParameterizedMetric": {
+      "additionalProperties": false,
+      "description": "Represents a metric with parameters.\n\nUsed in YAML configs for metrics that accept runtime parameters.\n\nExample YAML:\n    metrics:\n      - name: regex_match\n        parameters:\n          pattern: \"^[A-Z]{3}$\"\n          case_sensitive: true",
+      "properties": {
+        "name": {
+          "description": "Registered metric name.",
+          "title": "Name",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "description": "Keyword arguments validated against the metric's parameter schema.",
+          "title": "Parameters",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ParameterizedMetric",
+      "type": "object"
+    },
+    "RuntimeConfig": {
+      "additionalProperties": false,
+      "description": "Runtime configuration for execution behavior.\n\nAttributes:\n    health: Health check configuration\n    logging: Logging configuration",
+      "properties": {
+        "health": {
+          "$ref": "#/$defs/HealthConfig",
+          "description": "Opt-in health-server configuration."
+        },
+        "logging": {
+          "$ref": "#/$defs/LoggingConfig",
+          "description": "Log level and serialization settings."
+        }
+      },
+      "title": "RuntimeConfig",
+      "type": "object"
+    },
+    "SamplingConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "strategy": {
+          "$ref": "#/$defs/SamplingStrategy",
+          "default": "head",
+          "description": "Method to use for sampling"
+        },
+        "size": {
+          "default": 1000,
+          "description": "Target sample size (number of rows)",
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 42,
+          "description": "Random seed for deterministic sampling",
+          "title": "Seed"
+        },
+        "stratify_col": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Column to stratify on (required for STRATIFIED strategy)",
+          "title": "Stratify Col"
+        },
+        "enabled": {
+          "default": true,
+          "description": "Whether sampling is active",
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "title": "SamplingConfig",
+      "type": "object"
+    },
+    "SamplingStrategy": {
+      "enum": [
+        "head",
+        "tail",
+        "random",
+        "stratified",
+        "auto"
+      ],
+      "title": "SamplingStrategy",
+      "type": "string"
+    },
+    "ThresholdRule": {
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Inclusive minimum accepted metric value.",
+          "title": "Min"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Inclusive maximum accepted metric value.",
+          "title": "Max"
+        },
+        "eq": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Exact accepted metric value.",
+          "title": "Eq"
+        }
+      },
+      "title": "ThresholdRule",
+      "type": "object"
+    },
+    "ValidatorConfig": {
+      "additionalProperties": false,
+      "description": "Configuration for a pluggable validator (11.8.4).\n\nUsed in YAML configs to specify validators by type and parameters.\nValidators are created lazily when needed using the validator registry.\n\nExample YAML:\n    validators:\n      null_count:\n        type: max\n        params:\n          max_value: 0\n      distinct_count:\n        type: range\n        params:\n          min_value: 10\n          max_value: 1000",
+      "properties": {
+        "type": {
+          "description": "Validator type name from registry: 'min', 'max', 'range', 'equals', 'threshold'",
+          "title": "Type",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": true,
+          "description": "Parameters passed to the validator factory",
+          "title": "Params",
+          "type": "object"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "ValidatorConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Root configuration for HeldToSpec.\n\nSupports config inheritance and composition via extends/includes fields.\n\nAttributes:\n    extends: Path to parent config file to inherit from (optional)\n    includes: List of partial config files to merge (optional)\n    metadata: Configuration metadata\n    data_sources: Data source definitions\n    analysis_tasks: Validation tasks\n    document: Document validation tasks\n    metric_packages: Custom metric packages\n    degradation: Degradation policy\n    outputs: Output configurations\n    runtime: Runtime execution configuration",
+  "properties": {
+    "version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Config schema version (e.g. '0.3'). Used by the migration layer to decide which upgrades to apply.",
+      "title": "Version"
+    },
+    "extends": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Path to parent config file to inherit from (single inheritance)",
+      "title": "Extends"
+    },
+    "includes": {
+      "description": "List of partial config files to merge (composition)",
+      "items": {
+        "type": "string"
+      },
+      "title": "Includes",
+      "type": "array"
+    },
+    "metadata": {
+      "$ref": "#/$defs/ConfigMetadata",
+      "description": "Optional metadata about this configuration (name, version, description, etc.)."
+    },
+    "sources": {
+      "description": "Named file, table, query, or joined datasets available to tasks.",
+      "items": {
+        "$ref": "#/$defs/DataSourceDefinition"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "validate": {
+      "description": "Validation tasks that select data, metrics, and accepted bounds.",
+      "items": {
+        "$ref": "#/$defs/AnalysisTask"
+      },
+      "title": "Validate",
+      "type": "array"
+    },
+    "document": {
+      "description": "Non-tabular document validation tasks (JSON, YAML, TOML files).",
+      "items": {
+        "$ref": "#/$defs/DocumentValidation"
+      },
+      "title": "Document",
+      "type": "array"
+    },
+    "metric_packages": {
+      "description": "Trusted Python modules imported to register custom metrics.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Metric Packages",
+      "type": "array"
+    },
+    "degradation": {
+      "$ref": "#/$defs/DegradationPolicy",
+      "description": "Policy controlling whether independent failures stop the run."
+    },
+    "outputs": {
+      "description": "Ordered configured result destinations and action policies.",
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Outputs",
+      "type": "array"
+    },
+    "runtime": {
+      "$ref": "#/$defs/RuntimeConfig",
+      "description": "Runtime execution configuration (health and logging)"
+    }
+  },
+  "title": "RootConfig",
+  "type": "object"
+}

@@ -1,0 +1,187 @@
+/* HeldToSpec documentation brand system */
+
+:root {
+    --hts-ink: #121826;
+    --hts-ink-raised: #202a40;
+    --hts-rule: #7180ff;
+    --hts-rule-accessible: #4355e5;
+    --hts-proof: #35d0a0;
+    --hts-paper: #f7f9fc;
+    --hts-slate: #526078;
+    --hts-line: #dbe1ec;
+    --hts-warning: #e5a329;
+    --md-primary-fg-color: var(--hts-rule-accessible);
+    --md-accent-fg-color: #087f65;
+}
+
+[data-md-color-scheme="default"] {
+    --md-default-bg-color: var(--hts-paper);
+    --md-default-fg-color: var(--hts-ink);
+    --md-typeset-a-color: var(--hts-rule-accessible);
+    --md-code-bg-color: #eef1f7;
+}
+
+[data-md-color-scheme="slate"] {
+    --md-default-bg-color: var(--hts-ink);
+    --md-default-fg-color: #e9edf5;
+    --md-typeset-a-color: #aeb6ff;
+    --md-code-bg-color: var(--hts-ink-raised);
+}
+
+body {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+}
+
+.md-header,
+.md-tabs {
+    background-color: var(--hts-ink);
+}
+
+.md-header__button.md-logo img,
+.md-header__button.md-logo svg {
+    height: 2rem;
+    width: 2rem;
+}
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3 {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.md-typeset code,
+.doc-signature {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+        "Liberation Mono", monospace;
+}
+
+.md-typeset code {
+    font-size: 0.85em;
+}
+
+.md-typeset table:not([class]) {
+    border: 1px solid var(--hts-line);
+    border-radius: 0.45rem;
+    font-size: 0.9em;
+    overflow: hidden;
+}
+
+.md-typeset table:not([class]) th {
+    background: rgba(113, 128, 255, 0.1);
+    font-weight: 700;
+}
+
+.md-typeset .admonition {
+    border-radius: 0.5rem;
+    box-shadow: 0 0.2rem 0.5rem rgba(18, 24, 38, 0.06);
+}
+
+.md-typeset .md-button {
+    border-radius: 0.45rem;
+    font-weight: 700;
+}
+
+.md-typeset .md-button--primary {
+    background-color: var(--hts-proof);
+    border-color: var(--hts-proof);
+    color: var(--hts-ink);
+}
+
+.md-typeset .md-button--primary:focus,
+.md-typeset .md-button--primary:hover {
+    background-color: #69dfbb;
+    border-color: #69dfbb;
+    color: var(--hts-ink);
+}
+
+.hts-hero {
+    background:
+        radial-gradient(circle at 92% 12%, rgba(113, 128, 255, 0.2), transparent 32%),
+        radial-gradient(circle at 82% 100%, rgba(53, 208, 160, 0.13), transparent 30%),
+        linear-gradient(145deg, var(--hts-ink), var(--hts-ink-raised));
+    border: 1px solid #34405a;
+    border-radius: 1rem;
+    color: #e9edf5;
+    margin: 0 0 2rem;
+    overflow: hidden;
+    padding: 2.6rem 2.8rem 2.8rem;
+    position: relative;
+}
+
+.hts-hero::after {
+    background-image:
+        linear-gradient(rgba(113, 128, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(113, 128, 255, 0.06) 1px, transparent 1px);
+    background-size: 2rem 2rem;
+    content: "";
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
+}
+
+.hts-hero > * {
+    position: relative;
+    z-index: 1;
+}
+
+.hts-hero__mark {
+    height: 4rem;
+    width: 4rem;
+}
+
+.hts-eyebrow {
+    color: #aeb6ff;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    margin: 1.3rem 0 0.75rem;
+}
+
+.md-typeset .hts-hero h1 {
+    color: #f7f9fc;
+    font-size: clamp(2rem, 5vw, 3.25rem);
+    letter-spacing: -0.045em;
+    line-height: 1.04;
+    margin: 0;
+    max-width: 19ch;
+}
+
+.hts-hero__lede {
+    color: #c7cfdf;
+    font-size: 1.05rem;
+    line-height: 1.65;
+    margin: 1.25rem 0 1.8rem;
+    max-width: 39rem;
+}
+
+.hts-hero .md-button:not(.md-button--primary) {
+    border-color: #66738f;
+    color: #f7f9fc;
+    margin-left: 0.4rem;
+}
+
+.hts-hero .md-button:not(.md-button--primary):focus,
+.hts-hero .md-button:not(.md-button--primary):hover {
+    background: rgba(247, 249, 252, 0.08);
+    border-color: #aeb6ff;
+}
+
+@media screen and (max-width: 44rem) {
+    .hts-hero {
+        border-radius: 0.75rem;
+        padding: 1.7rem 1.4rem 1.9rem;
+    }
+
+    .hts-hero .md-button {
+        display: block;
+        margin: 0.6rem 0 0;
+        text-align: center;
+        width: 100%;
+    }
+
+    .hts-hero .md-button:not(.md-button--primary) {
+        margin-left: 0;
+    }
+}

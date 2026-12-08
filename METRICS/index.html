@@ -1,0 +1,3595 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Open-source data quality gates for batch pipelines.">
+      
+      
+        <meta name="author" content="HeldToSpec Contributors">
+      
+      
+        <link rel="canonical" href="https://yzm1.github.io/heldtospec/METRICS/">
+      
+      
+        <link rel="prev" href="../CONFIG_REFERENCE/">
+      
+      
+        <link rel="next" href="../CUSTOM_METRICS/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/brand/favicon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Metrics Library - HeldToSpec</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HeldToSpec">
+  <meta property="og:title" content="Metrics Library · HeldToSpec">
+  <meta property="og:description" content="Open-source data quality gates for batch pipelines.">
+  <meta property="og:url" content="https://yzm1.github.io/heldtospec/METRICS/">
+  <meta property="og:image" content="https://yzm1.github.io/heldtospec/assets/brand/heldtospec-social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Metrics Library · HeldToSpec">
+  <meta name="twitter:description" content="Open-source data quality gates for batch pipelines.">
+  <meta name="twitter:image" content="https://yzm1.github.io/heldtospec/assets/brand/heldtospec-social-preview.png">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#built-in-metrics-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="HeldToSpec" class="md-header__button md-logo" aria-label="HeldToSpec" data-md-component="logo">
+      
+  <img src="../assets/brand/heldtospec-mark.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            HeldToSpec
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Metrics Library
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/yzm1/heldtospec" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    yzm1/heldtospec
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href=".." class="md-tabs__link">
+          
+  
+  
+  Home
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../GETTING_STARTED/" class="md-tabs__link">
+          
+  
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../FEATURES/" class="md-tabs__link">
+          
+  
+  
+  User Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../CUSTOM_METRICS_QUICKSTART/" class="md-tabs__link">
+          
+  
+  
+  Extensions
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../CONFIG_REFERENCE/" class="md-tabs__link">
+          
+  
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../PERFORMANCE/" class="md-tabs__link">
+          
+  
+  
+  Advanced
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/core/" class="md-tabs__link">
+          
+  
+  
+  API Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../ROADMAP/" class="md-tabs__link">
+          
+  
+  
+  Development
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../FAQ/" class="md-tabs__link">
+          
+  
+  
+  About
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="HeldToSpec" class="md-nav__button md-logo" aria-label="HeldToSpec" data-md-component="logo">
+      
+  <img src="../assets/brand/heldtospec-mark.svg" alt="logo">
+
+    </a>
+    HeldToSpec
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/yzm1/heldtospec" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    yzm1/heldtospec
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Home
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../GETTING_STARTED/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CHOOSING_HELDTOSPEC/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing HeldToSpec
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CONFIGURATION/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Basics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../FEATURES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CONTRACTS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contracts & SLOs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CONTRACT_PROVE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract proof
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../DESIGN_CONTRACT_SOUNDNESS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract proof design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../TEST_DATA/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test Data Generation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../DIFF/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Diff Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../LINEAGE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lineage Tracking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PROFILING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../HISTORY_FEATURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History & Baselines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ANOMALY_DETECTION/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Anomaly Detection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../SCHEMA_INFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schema Inference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extensions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Extensions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CUSTOM_METRICS_QUICKSTART/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom Metrics Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CUSTOM_SCOPES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom Scopes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CUSTOM_DATA_SOURCES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom Data Sources
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CUSTOM_OUTPUTS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom Outputs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plugin System
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PLUGIN_API_VERSIONING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plugin Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CONFIG_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics Library
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#table-of-contents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Table of contents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#quick-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Quick reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#all-metrics-alphabetical" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All metrics (alphabetical)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#basic-statistics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Basic statistics
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#completeness" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Completeness
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#validity-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Validity checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#referential-integrity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Referential integrity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#table-health" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Table health
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#advanced-stability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced &amp; stability
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#research-experimental" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Research &amp; experimental
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CUSTOM_METRICS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom Metrics Handbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CLI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../RESULT_FORMATS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Result Formats
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ENV_REFERENCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environment Variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../GLOSSARY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Advanced
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Advanced
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PERFORMANCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance Optimization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../LIBRARY_USAGE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Library Usage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ORCHESTRATORS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Orchestrator Integration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../API_VERSIONING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../STORAGE_PROTOCOLS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Storage Protocols
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../DEPLOYMENT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../DEBUGGING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debugging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../SECURITY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security and Trust Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../PRIVACY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privacy and Network Access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/core/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/evaluator/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaluator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/ingest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ingestion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/output/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Output
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ROADMAP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../BRAND/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Brand Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/yzm1/heldtospec/blob/main/CONTRIBUTING.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../DEVELOPMENT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../MAINTENANCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maintenance Policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../RELEASING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../INCIDENT_RESPONSE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Incident Response
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../QUALITY_STANDARD/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quality Standard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ADR/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture Decision Records
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../MIGRATING_FROM_GX/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating from Great Expectations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    About
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    About
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../FAQ/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frequently Asked Questions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/yzm1/heldtospec/blob/main/SUPPORT.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Support Policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/yzm1/heldtospec/blob/main/CODE_OF_CONDUCT.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code of Conduct
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/yzm1/heldtospec/blob/main/LICENSE" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/yzm1/heldtospec/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="built-in-metrics-reference">Built-in metrics reference<a class="headerlink" href="#built-in-metrics-reference" title="Permanent link">&para;</a></h1>
+<p>This document is a reference for the metrics built into HeldToSpec itself,
+organised by category. It does <strong>not</strong> cover the optional packages under
+<code>packages/</code>, which register metrics of their own once installed. They are not
+published to PyPI and install only from a clone of the repository.</p>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Metrics it adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>heldtospec-ml</code></td>
+<td><code>linreg_r2</code></td>
+</tr>
+<tr>
+<td><code>heldtospec-llm</code></td>
+<td><code>reasoning_consistency_heuristic</code>, <code>reasoning_quality_assessment_llm</code></td>
+</tr>
+</tbody>
+</table>
+<p>Those are documented in each package's own README and in
+<a href="../FEATURES/">Features</a>. <code>heldtospec plugins list</code> shows everything registered in
+your environment, which is the answer that accounts for both.</p>
+<h2 id="table-of-contents">Table of contents<a class="headerlink" href="#table-of-contents" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="#overview">Overview</a></li>
+<li><a href="#quick-reference">Quick Reference</a></li>
+<li><a href="#basic-statistics">Basic Statistics</a></li>
+<li><a href="#completeness">Completeness</a></li>
+<li><a href="#validity-checks">Validity Checks</a></li>
+<li><a href="#referential-integrity">Referential Integrity</a></li>
+<li><a href="#table-health">Table Health</a></li>
+<li><a href="#advanced-stability">Advanced &amp; Stability</a></li>
+<li><a href="#research-experimental">Research &amp; Experimental</a></li>
+</ul>
+<hr />
+<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<p>HeldToSpec includes 83 registered core metric names across several categories. One
+of those names, <code>ResearchSourceUrlValidity</code>, is a compatibility alias for the
+snake-case spelling.</p>
+<ul>
+<li><strong>Non-parameterized:</strong> Simple metrics that require no configuration</li>
+<li><strong>Parameterized:</strong> Metrics that accept parameters to customize behavior</li>
+</ul>
+<p>Every metric has an input shape used during planning and dispatch:</p>
+<ul>
+<li><strong>Column:</strong> the default; one invocation receives one selected column.</li>
+<li><strong>Slice:</strong> one invocation receives the complete yielded slice. The registered
+  slice metrics are <code>cardinality_match</code>, <code>cardinality_ratio</code>,
+  <code>cardinality_violations</code>, <code>column_existence</code>, <code>column_order_check</code>,
+  <code>composite_key_unique</code>, <code>correlation_bounds</code>, <code>data_age_hours</code>,
+  <code>data_exists_in_slice</code>, <code>duplicate_row_count</code>, <code>expr_check</code>,
+  <code>foreign_key_null_rate</code>, <code>freshness_check</code>, <code>join_cardinality</code>,
+  <code>join_key_uniqueness</code>, <code>judge_expert_score_consistency</code>, <code>ks_test</code>,
+  <code>lookup_coverage</code>, <code>no_extra_columns</code>, <code>orphan_count</code>, <code>orphan_rows</code>,
+  <code>partition_balance</code>, <code>population_stability_index</code>, <code>primary_key_valid</code>,
+  <code>referential_integrity</code>, <code>referential_integrity_legacy</code>,
+  <code>referential_integrity_percentage</code>, <code>row_count</code>, <code>row_count_range</code>,
+  <code>schema_drift</code>, <code>schema_match</code>, <code>timestamp_ordering</code>, <code>unique_key_check</code>, and
+  <code>volume_anomaly</code>.</li>
+<li><strong>Predictor/target:</strong> <code>pearson_r</code> receives the pair emitted by the
+  <code>correlation</code> scope.</li>
+</ul>
+<p><code>heldtospec --list-metrics</code> reports the input shape for installed core and plugin
+metrics. Null and empty-input semantics are metric-specific; consult the
+individual metric description before choosing a threshold.</p>
+<hr />
+<h2 id="quick-reference">Quick reference<a class="headerlink" href="#quick-reference" title="Permanent link">&para;</a></h2>
+<h3 id="all-metrics-alphabetical">All metrics (alphabetical)<a class="headerlink" href="#all-metrics-alphabetical" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Metric Name</th>
+<th>Category</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>allowed_values</code></td>
+<td>Validity</td>
+<td>Checks if values are in a whitelist.</td>
+</tr>
+<tr>
+<td><code>business_hours_check</code></td>
+<td>Table</td>
+<td>Checks if timestamps are within business hours.</td>
+</tr>
+<tr>
+<td><code>cardinality_match</code></td>
+<td>Integrity</td>
+<td>Checks detected join cardinality against an expected type.</td>
+</tr>
+<tr>
+<td><code>cardinality_ratio</code></td>
+<td>Integrity</td>
+<td>Calculates FK:PK ratio (children per parent).</td>
+</tr>
+<tr>
+<td><code>cardinality_violations</code></td>
+<td>Integrity</td>
+<td>Counts keys that violate an expected cardinality.</td>
+</tr>
+<tr>
+<td><code>column_cardinality</code></td>
+<td>Completeness</td>
+<td>Counts unique values.</td>
+</tr>
+<tr>
+<td><code>column_entropy</code></td>
+<td>Advanced</td>
+<td>Shannon entropy of a value distribution.</td>
+</tr>
+<tr>
+<td><code>column_existence</code></td>
+<td>Completeness</td>
+<td>Checks if columns exist.</td>
+</tr>
+<tr>
+<td><code>column_kurtosis</code></td>
+<td>Advanced</td>
+<td>Kurtosis of a numeric distribution.</td>
+</tr>
+<tr>
+<td><code>column_length_stats</code></td>
+<td>Basic Stats</td>
+<td>String length statistics.</td>
+</tr>
+<tr>
+<td><code>column_max</code></td>
+<td>Basic Stats</td>
+<td>Max value.</td>
+</tr>
+<tr>
+<td><code>column_max_length</code></td>
+<td>Basic Stats</td>
+<td>Max string length.</td>
+</tr>
+<tr>
+<td><code>column_mean</code></td>
+<td>Basic Stats</td>
+<td>Mean value.</td>
+</tr>
+<tr>
+<td><code>column_median</code></td>
+<td>Basic Stats</td>
+<td>Median value.</td>
+</tr>
+<tr>
+<td><code>column_min</code></td>
+<td>Basic Stats</td>
+<td>Min value.</td>
+</tr>
+<tr>
+<td><code>column_min_length</code></td>
+<td>Basic Stats</td>
+<td>Min string length.</td>
+</tr>
+<tr>
+<td><code>column_null_percentage</code></td>
+<td>Basic Stats</td>
+<td>Percentage of nulls.</td>
+</tr>
+<tr>
+<td><code>column_order_check</code></td>
+<td>Table</td>
+<td>Checks column order.</td>
+</tr>
+<tr>
+<td><code>column_percentile</code></td>
+<td>Basic Stats</td>
+<td>Computes p-th percentile.</td>
+</tr>
+<tr>
+<td><code>column_skewness</code></td>
+<td>Advanced</td>
+<td>Skewness of a numeric distribution.</td>
+</tr>
+<tr>
+<td><code>column_stddev</code></td>
+<td>Basic Stats</td>
+<td>Standard deviation.</td>
+</tr>
+<tr>
+<td><code>column_sum</code></td>
+<td>Basic Stats</td>
+<td>Sum of values.</td>
+</tr>
+<tr>
+<td><code>column_uniqueness_percentage</code></td>
+<td>Basic Stats</td>
+<td>Percentage of unique values.</td>
+</tr>
+<tr>
+<td><code>composite_key_unique</code></td>
+<td>Integrity</td>
+<td>Checks uniqueness of composite key.</td>
+</tr>
+<tr>
+<td><code>correlation_bounds</code></td>
+<td>Advanced</td>
+<td>Checks correlation between columns.</td>
+</tr>
+<tr>
+<td><code>cross_run_output_stability</code></td>
+<td>Stability</td>
+<td>Stability of ordered data.</td>
+</tr>
+<tr>
+<td><code>data_age_hours</code></td>
+<td>Table</td>
+<td>Age in hours since the newest timestamp.</td>
+</tr>
+<tr>
+<td><code>data_exists_in_slice</code></td>
+<td>Basic Stats</td>
+<td>Checks if data exists.</td>
+</tr>
+<tr>
+<td><code>date_format_consistency</code></td>
+<td>Validity</td>
+<td>Checks date format.</td>
+</tr>
+<tr>
+<td><code>duplicate_row_count</code></td>
+<td>Completeness</td>
+<td>Counts duplicate rows.</td>
+</tr>
+<tr>
+<td><code>duplicate_timestamps</code></td>
+<td>Completeness</td>
+<td>Counts duplicate timestamps.</td>
+</tr>
+<tr>
+<td><code>email_format</code></td>
+<td>Validity</td>
+<td>Validates email format.</td>
+</tr>
+<tr>
+<td><code>encoding_check</code></td>
+<td>Validity</td>
+<td>Checks for encoding errors.</td>
+</tr>
+<tr>
+<td><code>enum_check</code></td>
+<td>Validity</td>
+<td>Checks values against allowed set.</td>
+</tr>
+<tr>
+<td><code>expr_check</code></td>
+<td>Experimental</td>
+<td>Evaluates Polars expression.</td>
+</tr>
+<tr>
+<td><code>forbidden_values</code></td>
+<td>Validity</td>
+<td>Checks against forbidden blacklist.</td>
+</tr>
+<tr>
+<td><code>foreign_key_null_rate</code></td>
+<td>Integrity</td>
+<td>Null rate in foreign keys.</td>
+</tr>
+<tr>
+<td><code>freshness_check</code></td>
+<td>Table</td>
+<td>Checks data freshness.</td>
+</tr>
+<tr>
+<td><code>future_date_check</code></td>
+<td>Validity</td>
+<td>Checks for future dates.</td>
+</tr>
+<tr>
+<td><code>gap_detection</code></td>
+<td>Completeness</td>
+<td>Detects gaps in time series.</td>
+</tr>
+<tr>
+<td><code>join_key_uniqueness</code></td>
+<td>Integrity</td>
+<td>Pre-join validation of key uniqueness.</td>
+</tr>
+<tr>
+<td><code>json_parseable</code></td>
+<td>Validity</td>
+<td>Checks if strings are valid JSON.</td>
+</tr>
+<tr>
+<td><code>join_cardinality</code></td>
+<td>Integrity</td>
+<td>Detects whether a relationship is 1:1, 1:N, N:1, or N:M.</td>
+</tr>
+<tr>
+<td><code>judge_expert_score_consistency</code></td>
+<td>Research</td>
+<td>Consistency of judge vs expert scores.</td>
+</tr>
+<tr>
+<td><code>ks_test</code></td>
+<td>Advanced</td>
+<td>Kolmogorov-Smirnov distance between two numeric columns. Requires <code>heldtospec[stats]</code> (SciPy).</td>
+</tr>
+<tr>
+<td><code>late_arriving_data</code></td>
+<td>Completeness</td>
+<td>Checks for late data.</td>
+</tr>
+<tr>
+<td><code>leading_trailing_whitespace</code></td>
+<td>Validity</td>
+<td>Checks for whitespace issues.</td>
+</tr>
+<tr>
+<td><code>lookup_coverage</code></td>
+<td>Integrity</td>
+<td>Percentage of parent values referenced.</td>
+</tr>
+<tr>
+<td><code>monotonic_check</code></td>
+<td>Advanced</td>
+<td>Checks monotonic increase/decrease.</td>
+</tr>
+<tr>
+<td><code>no_extra_columns</code></td>
+<td>Completeness</td>
+<td>Checks for unexpected columns.</td>
+</tr>
+<tr>
+<td><code>numeric_precision</code></td>
+<td>Validity</td>
+<td>Checks decimal precision.</td>
+</tr>
+<tr>
+<td><code>orphan_count</code></td>
+<td>Integrity</td>
+<td>Count of orphan foreign keys.</td>
+</tr>
+<tr>
+<td><code>orphan_rows</code></td>
+<td>Integrity</td>
+<td>Returns orphan rows.</td>
+</tr>
+<tr>
+<td><code>outlier_count</code></td>
+<td>Advanced</td>
+<td>Counts outliers (IQR/Z-score).</td>
+</tr>
+<tr>
+<td><code>partition_balance</code></td>
+<td>Table</td>
+<td>Checks partition balance.</td>
+</tr>
+<tr>
+<td><code>pearson_r</code></td>
+<td>Correlation</td>
+<td>Pearson correlation from predictor columns to a target.</td>
+</tr>
+<tr>
+<td><code>percentile_bounds</code></td>
+<td>Advanced</td>
+<td>Checks if percentile is in range.</td>
+</tr>
+<tr>
+<td><code>phone_format</code></td>
+<td>Validity</td>
+<td>Validates phone number format.</td>
+</tr>
+<tr>
+<td><code>primary_key_valid</code></td>
+<td>Integrity</td>
+<td>Validates primary key (unique/non-null).</td>
+</tr>
+<tr>
+<td><code>population_stability_index</code></td>
+<td>Advanced</td>
+<td>Population Stability Index between two columns.</td>
+</tr>
+<tr>
+<td><code>range_check</code></td>
+<td>Validity</td>
+<td>Checks basic numeric range.</td>
+</tr>
+<tr>
+<td><code>referential_integrity</code></td>
+<td>Integrity</td>
+<td>Checks FK existence in parent.</td>
+</tr>
+<tr>
+<td><code>referential_integrity_legacy</code></td>
+<td>Integrity</td>
+<td>Legacy FK check.</td>
+</tr>
+<tr>
+<td><code>referential_integrity_percentage</code></td>
+<td>Integrity</td>
+<td>Percentage of FK violations.</td>
+</tr>
+<tr>
+<td><code>regex_match</code></td>
+<td>Validity</td>
+<td>Regex pattern matching.</td>
+</tr>
+<tr>
+<td><code>research_source_hallucination_proxy</code></td>
+<td>Experimental</td>
+<td>Substring/length heuristic for citations. Not an LLM check.</td>
+</tr>
+<tr>
+<td><code>research_source_url_validity</code></td>
+<td>Research</td>
+<td>HTTP-checks URLs in a column. Makes outbound network requests; requires <code>allow_network: true</code>.</td>
+</tr>
+<tr>
+<td><code>ResearchSourceUrlValidity</code></td>
+<td>Research</td>
+<td>Compatibility alias for <code>research_source_url_validity</code>.</td>
+</tr>
+<tr>
+<td><code>row_count</code></td>
+<td>Basic Stats</td>
+<td>Total row count.</td>
+</tr>
+<tr>
+<td><code>row_count_range</code></td>
+<td>Basic Stats</td>
+<td>Checks if row count is in range.</td>
+</tr>
+<tr>
+<td><code>schema_drift</code></td>
+<td>Table</td>
+<td>Compares the current schema with a reference schema.</td>
+</tr>
+<tr>
+<td><code>schema_match</code></td>
+<td>Table</td>
+<td>Checks schema consistency.</td>
+</tr>
+<tr>
+<td><code>sequence_gaps</code></td>
+<td>Completeness</td>
+<td>Detects gaps in integer sequence.</td>
+</tr>
+<tr>
+<td><code>string_length_range</code></td>
+<td>Basic Stats</td>
+<td>Checks string length range.</td>
+</tr>
+<tr>
+<td><code>timestamp_ordering</code></td>
+<td>Table</td>
+<td>Checks timestamp ordering.</td>
+</tr>
+<tr>
+<td><code>type_mismatch_check</code></td>
+<td>Validity</td>
+<td>Percentage of values stored as the wrong type. <strong>Higher is worse.</strong></td>
+</tr>
+<tr>
+<td><code>unique_key_check</code></td>
+<td>Integrity</td>
+<td>Checks uniqueness of keys.</td>
+</tr>
+<tr>
+<td><code>url_format</code></td>
+<td>Validity</td>
+<td>Validates URL format.</td>
+</tr>
+<tr>
+<td><code>uuid_format</code></td>
+<td>Validity</td>
+<td>Validates UUID format.</td>
+</tr>
+<tr>
+<td><code>value_anomaly_zscore</code></td>
+<td>Stability</td>
+<td>Z-Score anomaly detection.</td>
+</tr>
+<tr>
+<td><code>value_range</code></td>
+<td>Validity</td>
+<td>Counts rows outside one or two configured bounds.</td>
+</tr>
+<tr>
+<td><code>volume_anomaly</code></td>
+<td>Stability</td>
+<td>Compares row count with an expected baseline.</td>
+</tr>
+<tr>
+<td><code>zero_variance_check</code></td>
+<td>Advanced</td>
+<td>Checks for constant columns.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="basic-statistics">Basic statistics<a class="headerlink" href="#basic-statistics" title="Permanent link">&para;</a></h2>
+<p>Statistical aggregation metrics for numeric and general column analysis.</p>
+<ul>
+<li><strong><code>column_length_stats</code></strong>: Compute string length statistics (min/max/avg).</li>
+<li><strong><code>column_max</code></strong>: Calculates the maximum value.</li>
+<li><strong><code>column_max_length</code></strong>: Calculates the maximum string length.</li>
+<li><strong><code>column_mean</code></strong>: Calculates the mean.</li>
+<li><strong><code>column_median</code></strong>: Calculates the median.</li>
+<li><strong><code>column_min</code></strong>: Calculates the minimum value.</li>
+<li><strong><code>column_min_length</code></strong>: Calculates the minimum string length.</li>
+<li><strong><code>column_null_percentage</code></strong>: Calculates the percentage of null values.</li>
+<li><strong><code>column_percentile</code></strong> (Param: <code>p</code>): Computes the p-th percentile.</li>
+<li><strong><code>column_stddev</code></strong>: Calculates standard deviation.</li>
+<li><strong><code>column_sum</code></strong>: Calculates the sum.</li>
+<li><strong><code>column_uniqueness_percentage</code></strong>: Calculates percentage of unique values.</li>
+<li><strong><code>data_exists_in_slice</code></strong>: Checks if slice contains data (returns 0 or 1).</li>
+<li><strong><code>row_count</code></strong>: Counts total rows.</li>
+<li><strong><code>row_count_range</code></strong>: Checks if row count is within expected range.</li>
+<li><strong><code>string_length_range</code></strong>: Checks if string lengths are within range.</li>
+</ul>
+<h2 id="completeness">Completeness<a class="headerlink" href="#completeness" title="Permanent link">&para;</a></h2>
+<p>Metrics for assessing data coverage, gaps, and missing elements.</p>
+<ul>
+<li><strong><code>column_cardinality</code></strong>: Counts distinct values.</li>
+<li><strong><code>column_existence</code></strong>: Checks if specified columns exist.</li>
+<li><strong><code>duplicate_row_count</code></strong>: Counts duplicate rows.</li>
+<li><strong><code>duplicate_timestamps</code></strong>: Counts duplicate timestamps.</li>
+<li><strong><code>gap_detection</code></strong> (Param: <code>frequency</code>, <code>tolerance</code>): Finds missing intervals in time series.</li>
+<li><strong><code>late_arriving_data</code></strong> (Param: <code>cutoff_timestamp</code>): Checks for data arriving after cutoff.</li>
+<li><strong><code>no_extra_columns</code></strong>: Checks that no unexpected columns exist.</li>
+<li><strong><code>sequence_gaps</code></strong> (Param: <code>step</code>): Detects gaps in integer sequences.</li>
+</ul>
+<h2 id="validity-checks">Validity checks<a class="headerlink" href="#validity-checks" title="Permanent link">&para;</a></h2>
+<p>Metrics for validating data types, formats, and value constraints.</p>
+<blockquote>
+<p><strong>Two scales live in this section, and the value alone does not say which.</strong>
+Six metrics report a <strong>fraction from 0 to 1</strong>; six report a <strong>percentage from
+0 to 100</strong>. A threshold written on the wrong scale is accepted silently, and
+one direction fails open: <code>regex_match: {min: 0.95}</code> reads as "at least 95%"
+but passes on 25% matching, because <code>regex_match</code> returns <code>25.0</code> and
+<code>25.0 &gt;= 0.95</code>. The other direction fails closed - <code>email_format: {min: 95}</code>
+can never be satisfied, because that metric never exceeds <code>1.0</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Scale</th>
+<th>Metrics</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fraction <code>0.0</code>-<code>1.0</code></td>
+<td><code>email_format</code>, <code>url_format</code>, <code>uuid_format</code>, <code>phone_format</code>, <code>json_parseable</code>, <code>encoding_check</code></td>
+</tr>
+<tr>
+<td>Percentage <code>0.0</code>-<code>100.0</code></td>
+<td><code>regex_match</code>, <code>date_format_consistency</code>, <code>enum_check</code>, <code>type_mismatch_check</code>, <code>column_null_percentage</code>, <code>column_uniqueness_percentage</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>allowed_values</code>, <code>forbidden_values</code>, <code>leading_trailing_whitespace</code> and
+<code>future_date_check</code> are on neither scale: they return a <strong>count</strong> of
+offending values. A <code>max:</code> on one of these is a row budget, not a share.</p>
+</blockquote>
+<ul>
+<li><strong><code>allowed_values</code></strong>: Counts values that are <em>not</em> in the whitelist.</li>
+<li><strong><code>date_format_consistency</code></strong> (Param: <code>format</code>): Checks conformance to date format spec.</li>
+<li><strong><code>email_format</code></strong>: Validates email address format.</li>
+<li><strong><code>encoding_check</code></strong>: Checks for Unicode replacement characters (<code>U+FFFD</code>).</li>
+<li><strong><code>enum_check</code></strong> (Param: <code>allowed</code>): Checks percentage of values in allowed set.</li>
+<li><strong><code>forbidden_values</code></strong>: Checks if values are in a blacklist.</li>
+<li><strong><code>future_date_check</code></strong>: Counts dates in the future. This is a <strong>count of rows, not a percentage</strong> - <code>max: 5</code> permits five future-dated rows, whatever the table's size.</li>
+<li><strong><code>json_parseable</code></strong>: Checks if strings are valid JSON.</li>
+<li><strong><code>leading_trailing_whitespace</code></strong>: Checks for unstripped whitespace.</li>
+<li><strong><code>numeric_precision</code></strong> (Param: <code>decimals</code>): Checks max decimal places.</li>
+<li><strong><code>phone_format</code></strong>: Validates phone numbers.</li>
+<li><strong><code>range_check</code></strong> (Param: <code>min</code>, <code>max</code>): Checks values are within numeric range.</li>
+<li><strong><code>regex_match</code></strong> (Param: <code>pattern</code>): Checks match against regex.</li>
+<li><strong><code>type_mismatch_check</code></strong>: Percentage of a String column's non-null values that look numeric (e.g. a number stored as a string). <strong>Higher is worse — threshold it with <code>max:</code>, not <code>min:</code>.</strong> This is the one validity percentage that runs the opposite way to its neighbours above, all of which report the share that is <em>valid</em> (on one of the two scales in the note at the top of this section). "Looks numeric" is whatever Python's <code>float()</code> accepts, which includes <code>inf</code>, <code>nan</code>, <code>1e5</code> and <code>1_000</code>. A column with no non-null values reports no result rather than <code>0</code>.</li>
+<li><strong><code>url_format</code></strong>: Validates URL format.</li>
+<li><strong><code>uuid_format</code></strong>: Validates UUID strings.</li>
+<li><strong><code>value_range</code></strong> (Params: <code>min_value</code>, <code>max_value</code>; at least one required): Counts values outside the bounds.</li>
+</ul>
+<h2 id="referential-integrity">Referential integrity<a class="headerlink" href="#referential-integrity" title="Permanent link">&para;</a></h2>
+<p>Metrics for validating relationships between tables and keys.</p>
+<ul>
+<li><strong><code>cardinality_ratio</code></strong> (Params: <code>column</code>, <code>parent</code>, <code>parent_column</code>, <code>ignore_nulls</code>): Calculates FK:PK ratio (average children per parent). Useful for monitoring relationship types (one-to-one, one-to-many) and detecting unexpected join fan-out.</li>
+<li><strong><code>cardinality_match</code></strong>: Compares detected join cardinality with an expected relationship type.</li>
+<li><strong><code>cardinality_violations</code></strong>: Counts keys that violate the expected relationship type.</li>
+<li><strong><code>composite_key_unique</code></strong> (Param: <code>columns</code>): Checks uniqueness of composite key.</li>
+<li><strong><code>foreign_key_null_rate</code></strong> (Param: <code>column</code>): Percentage of nulls in FK column.</li>
+<li><strong><code>join_key_uniqueness</code></strong> (Params: <code>columns</code>, <code>side</code>, <code>parent</code>, <code>parent_columns</code>, <code>threshold</code>): Pre-join validation of key uniqueness on left, right, or both sides. Prevents unexpected join behavior by checking uniqueness ratios before join execution.</li>
+<li><strong><code>join_cardinality</code></strong>: Detects whether a relationship is 1:1, 1:N, N:1, or N:M.</li>
+<li><strong><code>lookup_coverage</code></strong>: Percentage of parent table values referenced by child.</li>
+<li><strong><code>orphan_count</code></strong>: Count of FK values missing in parent (orphans).</li>
+<li><strong><code>orphan_rows</code></strong>: Returns sample rows that are orphans (for debugging).</li>
+<li><strong><code>primary_key_valid</code></strong>: Validates a set of columns forms a valid PK.</li>
+<li><strong><code>referential_integrity</code></strong>: Checks FK validity (standard).</li>
+<li><strong><code>referential_integrity_legacy</code></strong>: Legacy FK check implementation.</li>
+<li><strong><code>referential_integrity_percentage</code></strong>: Returns percentage of violations.</li>
+<li><strong><code>unique_key_check</code></strong> (Param: <code>columns</code>): Checks uniqueness of key columns.</li>
+</ul>
+<h2 id="table-health">Table health<a class="headerlink" href="#table-health" title="Permanent link">&para;</a></h2>
+<p>Metrics for schema, partitions, and freshness.</p>
+<ul>
+<li><strong><code>business_hours_check</code></strong>: Checks timestamp alignment with business hours.</li>
+<li><strong><code>column_order_check</code></strong>: Verifies strict column ordering.</li>
+<li><strong><code>freshness_check</code></strong> (Param: <code>timestamp_col</code>, <code>max_age_seconds</code>): Verifies data is recent.</li>
+<li><strong><code>data_age_hours</code></strong>: Reports age in hours since the newest timestamp.</li>
+<li><strong><code>partition_balance</code></strong>: Checks for even distribution across partitions.</li>
+<li><strong><code>schema_match</code></strong>: validates DataFrame schema against expectation.</li>
+<li><strong><code>schema_drift</code></strong>: Compares current and reference schemas.</li>
+<li><strong><code>timestamp_ordering</code></strong>: Verifies chronological ordering of rows.</li>
+</ul>
+<h2 id="advanced-stability">Advanced &amp; stability<a class="headerlink" href="#advanced-stability" title="Permanent link">&para;</a></h2>
+<p>Metrics for statistical analysis, anomalies, and drift.</p>
+<ul>
+<li><strong><code>correlation_bounds</code></strong>: Checks correlation between columns.</li>
+<li><strong><code>column_entropy</code></strong>: Calculates Shannon entropy.</li>
+<li><strong><code>column_kurtosis</code></strong>: Calculates numeric kurtosis.</li>
+<li><strong><code>column_skewness</code></strong>: Calculates numeric skewness.</li>
+<li><strong><code>cross_run_output_stability</code></strong>: Checks stability across runs (drift, stddev).</li>
+<li><strong><code>monotonic_check</code></strong> (Param: <code>direction</code>): Checks if values are monotonic.</li>
+<li><strong><code>outlier_count</code></strong> (Param: <code>method</code>, <code>threshold</code>): Counts outliers via IQR/Z-Score.</li>
+<li><strong><code>percentile_bounds</code></strong>: Checks if a percentile falls within range.</li>
+<li><strong><code>pearson_r</code></strong>: Calculates predictor-to-target Pearson correlation.</li>
+<li><strong><code>population_stability_index</code></strong>: Measures distribution shift between two columns.</li>
+<li><strong><code>ks_test</code></strong>: Calculates the two-sample Kolmogorov-Smirnov statistic.
+  Requires SciPy: <code>python -m pip install "heldtospec[stats]"</code>.</li>
+<li><strong><code>value_anomaly_zscore</code></strong>: Z-Score based anomaly detection.</li>
+<li><strong><code>volume_anomaly</code></strong>: Compares row count with a configured baseline.</li>
+<li><strong><code>zero_variance_check</code></strong>: Checks if a column is constant.</li>
+</ul>
+<h2 id="research-experimental">Research &amp; experimental<a class="headerlink" href="#research-experimental" title="Permanent link">&para;</a></h2>
+<p>Metrics for specialized or LLM-based analysis.</p>
+<ul>
+<li><strong><code>expr_check</code></strong> (Param: <code>expression</code>): Evaluates custom Polars expression.</li>
+<li><strong><code>judge_expert_score_consistency</code></strong>: Compares judge vs. expert scores.</li>
+<li><strong><code>research_source_hallucination_proxy</code></strong>: placeholder heuristic (length over 10 plus one of "Journal", "Conf", "Vol" or a digit). No LLM is involved.</li>
+<li><strong><code>research_source_url_validity</code></strong>: Checks HTTP status of URLs. Opens
+  connections to addresses taken from your data, so it does nothing unless
+  <code>allow_network: true</code> is set. It refuses private or loopback addresses unless
+  <code>allow_private_hosts: true</code>, does not follow redirects, and checks at most
+  <code>max_urls</code> (100) per run. The old name <code>ResearchSourceUrlValidity</code> still
+  resolves.</li>
+</ul>
+<hr />
+<p>For implementation details, refer to <code>src/heldtospec/metrics/</code> and the optional
+packages under <code>packages/</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2025-2026 HeldToSpec Contributors
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/yzm1/heldtospec" target="_blank" rel="noopener" title="GitHub Repository" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "navigation.tracking", "search.suggest", "search.highlight", "search.share", "content.code.copy", "content.code.annotate", "toc.follow", "toc.integrate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title description">
+  <title id="title">Legacy HeldToSpec mark</title>
+  <desc id="description">The original check held between two specification brackets.</desc>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#121826" stroke="#2B354C"/>
+  <path d="M24 15H16v34h8" fill="none" stroke="#7180FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M40 15h8v34h-8" fill="none" stroke="#7180FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m23 32 6.5 6.5L42 24" fill="none" stroke="#35D0A0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
